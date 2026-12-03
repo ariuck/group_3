@@ -1,6 +1,6 @@
 # ── 저장소 공통 규칙 ──
-# 교과 7 전용 규칙(data/, manifests/, reports/ 등)은 subject7/.gitignore,
-# 교과 8 전용 규칙은 subject8/.gitignore 에 있다.
+# 교과 7 전용 규칙(data/, manifests/, reports/ 등)은 ai/subject7/.gitignore,
+# 교과 8 전용 규칙은 ai/subject8/.gitignore 에 있다.
 
 # ── 실수로 저장소 맨 위에 데이터셋 폴더를 놓은 경우도 막는다 ──
 /이물검출_학습데이터*/
