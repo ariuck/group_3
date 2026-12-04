@@ -2,7 +2,7 @@
 
 강사님 **AI 서빙 프로젝트 DB 설계 가이드** STEP 01~09 기준.
 
-- 피그마 (STEP 01~07 전체, 1페이지): https://www.figma.com/design/1AZCi3PmgqlANoTKmnptwy
+- 피그마 (STEP 01~07 전체, 1페이지): https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF
 - 설계 문서 01~11 (글): 팀 드라이브 `김치워리어/손상우` — **DB 설계 기준선 v1.0**
 
 ## STEP 진행 상태
