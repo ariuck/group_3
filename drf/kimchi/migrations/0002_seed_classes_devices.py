@@ -12,7 +12,7 @@ CLASSES = [
     (1, "plastic_stone_metal", "플라스틱류·돌·금속류", True, True),
     (2, "branch", "나뭇가지류", True, True),
     (3, "insect", "벌레류", True, True),
-    (4, "rubber_glove", "고무장갑", True, False),
+    (4, "rubber_glove_unused", "고무장갑", True, False),
     (5, "disease_browning", "병해·갈변", True, True),
     (6, "green_onion_pepper", "파·고추", True, True),
 ]
