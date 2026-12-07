@@ -21,6 +21,8 @@ from django.utils import timezone
 
 from .models import DetectionResult, InferenceEvent, InspectionJob, MartSnapshot
 
+TEST_DEVICE_PREFIX = "TEST-CAM"
+
 MART_FIELDNAMES = {
     "mart_shift": [
         "date", "shift", "task",
@@ -95,13 +97,19 @@ def _write_jsonl(path, records):
 
 def _collect_lakehouse_data():
     """원본 테이블을 읽어 Lakehouse 계층(Bronze·Silver·Gold Mart)과 요약 KPI 를 생성한다."""
-    jobs = list(InspectionJob.objects.select_related("device", "user").order_by("created_at", "id"))
+    jobs = list(
+        InspectionJob.objects.select_related("device", "user")
+        .exclude(device__device_id__startswith=TEST_DEVICE_PREFIX)
+        .order_by("created_at", "id")
+    )
     events = list(
         InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule")
+        .exclude(job__device__device_id__startswith=TEST_DEVICE_PREFIX)
         .order_by("captured_at", "id")
     )
     detections = list(
         DetectionResult.objects.select_related("inference_event__decision_rule", "detection_class")
+        .exclude(inference_event__job__device__device_id__startswith=TEST_DEVICE_PREFIX)
         .order_by("inference_event_id", "id")
     )
 
@@ -256,12 +264,16 @@ def _collect_lakehouse_data():
             }
         )
 
-    confirmed_qs = DetectionResult.objects.select_related(
-        "inference_event__decision_rule", "detection_class"
-    ).filter(
-        detection_class__is_defect=True,
-        detection_class__is_enabled=True,
-        confidence__gte=F("inference_event__decision_rule__ng_threshold"),
+    confirmed_qs = (
+        DetectionResult.objects.select_related(
+            "inference_event__decision_rule", "detection_class"
+        )
+        .exclude(inference_event__job__device__device_id__startswith=TEST_DEVICE_PREFIX)
+        .filter(
+            detection_class__is_defect=True,
+            detection_class__is_enabled=True,
+            confidence__gte=F("inference_event__decision_rule__ng_threshold"),
+        )
     )
     for det in confirmed_qs:
         day, shift = shift_of(det.inference_event.captured_at)

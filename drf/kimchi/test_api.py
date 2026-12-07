@@ -129,12 +129,20 @@ class LineAndInspectionAPITest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertFalse(res.data["is_running"])
 
-        # 사용 중지 라인 시작 -> 400 LINE_DISABLED
+        # 사용 중지 라인 시작/검사 -> 403 LINE_DISABLED (OPS-08)
         self.cam1.is_active = False
         self.cam1.save(update_fields=["is_active"])
         res = self.client.post(f"/api/v1/lines/{self.cam1.id}/start/")
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(res.data["code"], "LINE_DISABLED")
+
+        res_insp = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": "LINE1-CAM01", "input_ref": "frames/disabled.jpg", "detections": []},
+            format="json",
+        )
+        self.assertEqual(res_insp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res_insp.data["code"], "LINE_DISABLED")
 
     def test_inspections_events_jobs_and_ng_action(self):
         # I-01: OK
@@ -213,11 +221,38 @@ class LineAndInspectionAPITest(APITestCase):
                 "device_id": "LINE1-CAM01",
                 "input_ref": "frames/005.jpg",
                 "detections": [],
-                "details": {"mean_brightness": 18.0},
+                "details": {"mean_brightness": 10.0},
             },
             format="json",
         )
         self.assertEqual(r_unk3.data["event"]["decision"], "UNKNOWN")
+        self.assertTrue(any(r.startswith("IMAGE_TOO_DARK:") for r in r_unk3.data["event"]["reasons"]))
+
+        r_unk4 = self.client.post(
+            "/api/v1/inspections/",
+            {
+                "device_id": "LINE1-CAM01",
+                "input_ref": "frames/005b.jpg",
+                "detections": [],
+                "details": {"mean_brightness": 240.0},
+            },
+            format="json",
+        )
+        self.assertEqual(r_unk4.data["event"]["decision"], "UNKNOWN")
+        self.assertTrue(any(r.startswith("IMAGE_TOO_BRIGHT:") for r in r_unk4.data["event"]["reasons"]))
+
+        r_unk5 = self.client.post(
+            "/api/v1/inspections/",
+            {
+                "device_id": "LINE1-CAM01",
+                "input_ref": "frames/005c.jpg",
+                "detections": [],
+                "details": {"blur_score": 20.0},
+            },
+            format="json",
+        )
+        self.assertEqual(r_unk5.data["event"]["decision"], "UNKNOWN")
+        self.assertTrue(any(r.startswith("IMAGE_BLURRY:") for r in r_unk5.data["event"]["reasons"]))
 
         # I-01: FAILED 시뮬레이션
         r_fail = self.client.post(

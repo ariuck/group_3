@@ -169,7 +169,7 @@ class LineStartView(APIView):
             return error_response(
                 "LINE_DISABLED",
                 "사용 중지된 라인입니다.",
-                status.HTTP_400_BAD_REQUEST,
+                status.HTTP_403_FORBIDDEN,
             )
         if device.is_running:
             return error_response(
@@ -223,7 +223,7 @@ class InspectionCreateView(APIView):
             return error_response(
                 "LINE_DISABLED",
                 "사용 중지된 라인입니다.",
-                status.HTTP_400_BAD_REQUEST,
+                status.HTTP_403_FORBIDDEN,
             )
 
         job, event = execute_inspection(

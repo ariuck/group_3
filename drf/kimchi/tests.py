@@ -186,6 +186,46 @@ class Step07ScenarioV11Test(TestCase):
             self.assertEqual(MartSnapshot.objects.count(), 1)
 
 
+    def test_test_cam_excluded_from_marts(self):
+        test_dev = Device.objects.create(
+            device_id="TEST-CAM01", name="테스트 카메라", line_name="TEST", is_active=True
+        )
+        rule = DecisionRule.objects.get(is_active=True)
+        ai_model = AIModel.objects.get(is_active=True)
+        job = InspectionJob.objects.create(
+            device=test_dev,
+            input_ref="test/001.jpg",
+            status=InspectionJob.Status.SUCCESS,
+            durations_ms={"ai_http": 50.0, "total": 65.0},
+        )
+        ev = InferenceEvent.objects.create(
+            event_id="TEST-CAM01-20261203-100000-0001",
+            job=job,
+            ai_model=ai_model,
+            decision_rule=rule,
+            decision=InferenceEvent.Decision.NG,
+            predicted_label="worm",
+            confidence=0.95,
+            captured_at=job.created_at,
+        )
+        DetectionResult.objects.create(
+            inference_event=ev,
+            detection_class_id=3,
+            confidence=0.95,
+            bbox_x1=0.1,
+            bbox_y1=0.1,
+            bbox_x2=0.2,
+            bbox_y2=0.2,
+        )
+        marts, summary = build_marts()
+        self.assertEqual(summary["job_count"], 6)
+        self.assertEqual(summary["event_count"], 5)
+        self.assertEqual(summary["confirmed_defect_count"], 2)
+        self.assertFalse(any(r["device_id"] == "TEST-CAM01" for r in marts["mart_device"]))
+        by_cls = {r["class_id"]: r["detection_count"] for r in marts["mart_defect_type"]}
+        self.assertEqual(by_cls, {1: 1, 3: 1})
+
+
 class AdminTest(TestCase):
     def test_admin_login_accessible(self):
         res = self.client.get("/admin/login/")
