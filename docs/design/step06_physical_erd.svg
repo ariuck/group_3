@@ -4,11 +4,7 @@
 <text x="24" y="30" font-size="14" fill="#666666" font-weight="700">STEP 06 · 물리적 DB 설계 (v1.1)</text>
 <rect x="20" y="42" width="1680" height="1483" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1"/>
 <text x="40" y="78" font-size="18" fill="#111111" font-weight="700">물리 ERD (PostgreSQL 15 · Django ORM · 11개 테이블)</text>
-<text x="40" y="102" font-size="12" fill="#555555">v1.1 통일: 테이블 11개 | input_ref → inspections_inspectionjob | job.status → PENDING · RUNNING · SUCCESS · FAILED | event.device_id · api_key_hash 삭제</text>
-<rect x="1280" y="60" width="14" height="14" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.2"/>
-<text x="1300" y="72" font-size="11" fill="#1565C0" font-weight="700">v1.1 신규 테이블</text>
-<rect x="1420" y="60" width="14" height="14" fill="#FFF8E1" stroke="#F9A825" stroke-width="1.2"/>
-<text x="1440" y="72" font-size="11" fill="#B26A00" font-weight="700">v1.1 변경 · 통일 행 (input_ref · status)</text>
+<text x="40" y="102" font-size="12" fill="#555555">논리 ERD에 실제 테이블 이름 · PostgreSQL 자료형 · NULL · 제약을 적은 물리 설계서 (컬럼별 기본값 · 설명은 STEP 06-1 참조)</text>
 <rect x="40" y="124" width="375" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
 <rect x="40" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
 <text x="50" y="144" font-size="13" fill="#111111" font-weight="700">accounts_user</text>
@@ -43,10 +39,10 @@
 <text x="50" y="301" font-size="11" fill="#111111">date_joined</text>
 <text x="172" y="301" font-size="10" fill="#444444">TIMESTAMPTZ</text>
 <text x="405" y="301" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="40" y="360" width="375" height="102" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.6"/>
-<rect x="40" y="360" width="375" height="30" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.6"/>
+<rect x="40" y="360" width="375" height="102" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="40" y="360" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
 <text x="50" y="380" font-size="13" fill="#111111" font-weight="700">inspections_userline</text>
-<text x="405" y="380" font-size="10" fill="#1565C0" font-weight="700" text-anchor="end">USER_LINE (신규)</text>
+<text x="405" y="380" font-size="10" fill="#777777" text-anchor="end">USER_LINE</text>
 <text x="50" y="405" font-size="11" fill="#111111" font-weight="700">id</text>
 <text x="172" y="405" font-size="10" fill="#444444">BIGINT</text>
 <text x="278" y="405" font-size="10" fill="#C0392B" font-weight="700">PK</text>
@@ -61,10 +57,10 @@
 <text x="172" y="449" font-size="10" fill="#444444">BIGINT</text>
 <text x="278" y="449" font-size="10" fill="#1565C0" font-weight="700">FK·UK①</text>
 <text x="405" y="449" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="40" y="510" width="375" height="234" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.6"/>
-<rect x="40" y="510" width="375" height="30" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.6"/>
+<rect x="40" y="510" width="375" height="234" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="40" y="510" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
 <text x="50" y="530" font-size="13" fill="#111111" font-weight="700">inspections_handovernote</text>
-<text x="405" y="530" font-size="10" fill="#1565C0" font-weight="700" text-anchor="end">HANDOVER_NOTE (신규)</text>
+<text x="405" y="530" font-size="10" fill="#777777" text-anchor="end">HANDOVER_NOTE</text>
 <text x="50" y="555" font-size="11" fill="#111111" font-weight="700">id</text>
 <text x="172" y="555" font-size="10" fill="#444444">BIGINT</text>
 <text x="278" y="555" font-size="10" fill="#C0392B" font-weight="700">PK</text>
@@ -132,12 +128,10 @@
 <text x="587" y="257" font-size="10" fill="#444444">VARCHAR(30)</text>
 <text x="693" y="257" font-size="10" fill="#E65100" font-weight="700">CK</text>
 <text x="820" y="257" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="456" y="264" width="373" height="22" fill="#FFF8E1"/>
 <line x1="455" y1="264" x2="830" y2="264" stroke="#EEEEEE" stroke-width="1"/>
 <text x="465" y="279" font-size="11" fill="#111111">is_running</text>
 <text x="587" y="279" font-size="10" fill="#444444">BOOLEAN</text>
 <text x="820" y="279" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="456" y="286" width="373" height="22" fill="#FFF8E1"/>
 <line x1="455" y1="286" x2="830" y2="286" stroke="#EEEEEE" stroke-width="1"/>
 <text x="465" y="301" font-size="11" fill="#111111">is_active</text>
 <text x="587" y="301" font-size="10" fill="#444444">BOOLEAN</text>
@@ -168,13 +162,11 @@
 <text x="465" y="471" font-size="11" fill="#111111">task</text>
 <text x="587" y="471" font-size="10" fill="#444444">VARCHAR(32)</text>
 <text x="820" y="471" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="456" y="478" width="373" height="22" fill="#FFF8E1"/>
 <line x1="455" y1="478" x2="830" y2="478" stroke="#EEEEEE" stroke-width="1"/>
 <text x="465" y="493" font-size="11" fill="#111111">status</text>
 <text x="587" y="493" font-size="10" fill="#444444">VARCHAR(16)</text>
 <text x="693" y="493" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
 <text x="820" y="493" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="456" y="500" width="373" height="22" fill="#FFF8E1"/>
 <line x1="455" y1="500" x2="830" y2="500" stroke="#EEEEEE" stroke-width="1"/>
 <text x="465" y="515" font-size="11" fill="#111111">input_ref</text>
 <text x="587" y="515" font-size="10" fill="#444444">VARCHAR(255)</text>
@@ -192,7 +184,6 @@
 <text x="465" y="581" font-size="11" fill="#111111">error_message</text>
 <text x="587" y="581" font-size="10" fill="#444444">TEXT</text>
 <text x="820" y="581" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="456" y="588" width="373" height="22" fill="#F3F8FF"/>
 <line x1="455" y1="588" x2="830" y2="588" stroke="#EEEEEE" stroke-width="1"/>
 <text x="465" y="603" font-size="11" fill="#111111">retry_of</text>
 <text x="587" y="603" font-size="10" fill="#444444">UUID</text>
@@ -203,10 +194,10 @@
 <text x="587" y="625" font-size="10" fill="#444444">TIMESTAMPTZ</text>
 <text x="693" y="625" font-size="10" fill="#6A1B9A" font-weight="700">IX</text>
 <text x="820" y="625" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="455" y="670" width="375" height="190" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.6"/>
-<rect x="455" y="670" width="375" height="30" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.6"/>
+<rect x="455" y="670" width="375" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="455" y="670" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
 <text x="465" y="690" font-size="13" fill="#111111" font-weight="700">inspections_decisionrule</text>
-<text x="820" y="690" font-size="10" fill="#1565C0" font-weight="700" text-anchor="end">DECISION_RULE (신규)</text>
+<text x="820" y="690" font-size="10" fill="#777777" text-anchor="end">DECISION_RULE</text>
 <text x="465" y="715" font-size="11" fill="#111111" font-weight="700">id</text>
 <text x="587" y="715" font-size="10" fill="#444444">BIGINT</text>
 <text x="693" y="715" font-size="10" fill="#C0392B" font-weight="700">PK</text>
@@ -253,7 +244,6 @@
 <text x="1002" y="191" font-size="10" fill="#444444">VARCHAR(180)</text>
 <text x="1108" y="191" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
 <text x="1235" y="191" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="871" y="198" width="373" height="22" fill="#FFF8E1"/>
 <line x1="870" y1="198" x2="1245" y2="198" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="213" font-size="11" fill="#111111">job_id</text>
 <text x="1002" y="213" font-size="10" fill="#444444">UUID</text>
@@ -291,47 +281,39 @@
 <text x="1002" y="367" font-size="10" fill="#444444">VARCHAR(8)</text>
 <text x="1108" y="367" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
 <text x="1235" y="367" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="871" y="374" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="374" x2="1245" y2="374" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="389" font-size="11" fill="#111111">decision_rule_id</text>
 <text x="1002" y="389" font-size="10" fill="#444444">BIGINT</text>
 <text x="1108" y="389" font-size="10" fill="#1565C0" font-weight="700">FK</text>
 <text x="1235" y="389" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="871" y="396" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="396" x2="1245" y2="396" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="411" font-size="11" fill="#111111">final_decision</text>
 <text x="1002" y="411" font-size="10" fill="#444444">VARCHAR(8)</text>
 <text x="1108" y="411" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
 <text x="1235" y="411" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="418" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="418" x2="1245" y2="418" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="433" font-size="11" fill="#111111">reviewed_by</text>
 <text x="1002" y="433" font-size="10" fill="#444444">BIGINT</text>
 <text x="1108" y="433" font-size="10" fill="#1565C0" font-weight="700">FK</text>
 <text x="1235" y="433" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="440" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="440" x2="1245" y2="440" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="455" font-size="11" fill="#111111">reviewed_at</text>
 <text x="1002" y="455" font-size="10" fill="#444444">TIMESTAMPTZ</text>
 <text x="1235" y="455" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="462" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="462" x2="1245" y2="462" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="477" font-size="11" fill="#111111">review_reason</text>
 <text x="1002" y="477" font-size="10" fill="#444444">TEXT</text>
 <text x="1235" y="477" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="484" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="484" x2="1245" y2="484" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="499" font-size="11" fill="#111111">action_type</text>
 <text x="1002" y="499" font-size="10" fill="#444444">VARCHAR(16)</text>
 <text x="1108" y="499" font-size="10" fill="#E65100" font-weight="700">CK</text>
 <text x="1235" y="499" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="506" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="506" x2="1245" y2="506" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="521" font-size="11" fill="#111111">action_by</text>
 <text x="1002" y="521" font-size="10" fill="#444444">BIGINT</text>
 <text x="1108" y="521" font-size="10" fill="#1565C0" font-weight="700">FK</text>
 <text x="1235" y="521" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
-<rect x="871" y="528" width="373" height="22" fill="#F3F8FF"/>
 <line x1="870" y1="528" x2="1245" y2="528" stroke="#EEEEEE" stroke-width="1"/>
 <text x="880" y="543" font-size="11" fill="#111111">action_at</text>
 <text x="1002" y="543" font-size="10" fill="#444444">TIMESTAMPTZ</text>
@@ -375,7 +357,6 @@
 <text x="1295" y="235" font-size="11" fill="#111111">name</text>
 <text x="1417" y="235" font-size="10" fill="#444444">VARCHAR(100)</text>
 <text x="1650" y="235" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
-<rect x="1286" y="242" width="373" height="22" fill="#FFF8E1"/>
 <line x1="1285" y1="242" x2="1660" y2="242" stroke="#EEEEEE" stroke-width="1"/>
 <text x="1295" y="257" font-size="11" fill="#111111">is_active</text>
 <text x="1417" y="257" font-size="10" fill="#444444">BOOLEAN</text>
@@ -529,17 +510,16 @@
 <text x="1056" y="917" font-size="11" fill="#333333">집계용 인덱스</text>
 <text x="54" y="941" font-size="11" fill="#444444">선 = 1쪽 → N쪽 | L1 user→job SET NULL · L2 device→job PROTECT · L3 job→event 1:1 PROTECT · L5 aimodel→event SET NULL · L6 event→detection CASCADE · L7 class→detection PROTECT</text>
 <text x="54" y="959" font-size="11" fill="#444444">L8 decisionrule→event PROTECT · L11 job→job(retry_of) SET NULL · L12 device→handovernote PROTECT · L14 user/device→userline CASCADE · 기타 user FK(reviewed/action/created/written/confirmed_by)는 SET NULL</text>
-<text x="40" y="992" font-size="15" fill="#111111" font-weight="700">6-2 제약조건 · 인덱스 · 삭제 규칙 (v1.1)</text>
+<text x="40" y="992" font-size="15" fill="#111111" font-weight="700">6-2 제약조건 · 인덱스 · 삭제 규칙</text>
 <line x1="40" y1="1008" x2="1680" y2="1008" stroke="#333333" stroke-width="1"/>
 <text x="48" y="1028" font-size="11" fill="#111111" font-weight="700">구분</text>
 <text x="170" y="1028" font-size="11" fill="#111111" font-weight="700">대상</text>
 <text x="470" y="1028" font-size="11" fill="#111111" font-weight="700">내용</text>
 <text x="1110" y="1028" font-size="11" fill="#111111" font-weight="700">이유</text>
 <line x1="40" y1="1038" x2="1680" y2="1038" stroke="#333333" stroke-width="1"/>
-<rect x="40" y="1040" width="1640" height="28" fill="#FFF8E1"/>
-<text x="48" y="1058" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
-<text x="170" y="1058" font-size="11" fill="#111111" font-weight="700">job.status</text>
-<text x="470" y="1058" font-size="11" fill="#111111" font-weight="700">PENDING · RUNNING · SUCCESS · FAILED</text>
+<text x="48" y="1058" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1058" font-size="11" fill="#111111">job.status</text>
+<text x="470" y="1058" font-size="11" fill="#222222">PENDING · RUNNING · SUCCESS · FAILED</text>
 <text x="1110" y="1058" font-size="11" fill="#333333">작업 상태와 판정 분리 (FAILED ≠ NG · 실행 중 RUNNING 포함)</text>
 <rect x="40" y="1070" width="1640" height="28" fill="#FAFAFA"/>
 <text x="48" y="1088" font-size="11" fill="#222222">CHECK</text>
@@ -596,7 +576,7 @@
 <text x="470" y="1418" font-size="11" fill="#222222">device·class·rule·job→PROTECT | user·aimodel·retry_of→SET NULL | event→det, user/device→userline CASCADE</text>
 <text x="1110" y="1418" font-size="11" fill="#333333">감사 이력 보호 및 결과 삭제 시 검출 연쇄 정리</text>
 <line x1="40" y1="1436" x2="1680" y2="1436" stroke="#333333" stroke-width="1"/>
-<text x="40" y="1458" font-size="13" fill="#111111" font-weight="700">설계 원칙 · v1.1 반영 사항</text>
-<text x="40" y="1480" font-size="11" fill="#333333">· job.input_ref NOT NULL — 실패(FAILED) Job도 이미지 경로를 보존해야 관리자 재시도(R-03)가 가능하므로 event가 아닌 job에 두고 event.input_ref는 job에서 조회.</text>
+<text x="40" y="1458" font-size="13" fill="#111111" font-weight="700">설계 원칙 · 주요 기준</text>
+<text x="40" y="1480" font-size="11" fill="#333333">· job.input_ref NOT NULL — 실패(FAILED) Job도 이미지 경로를 보존해야 관리자 재시도(R-03)가 가능하므로 Job에 저장하고 Event는 Job을 통해 조회.</text>
 <text x="40" y="1500" font-size="11" fill="#333333">· event.job_id NOT NULL (1:1) — 모든 결과는 Job을 거침 (엣지·수동 업로드 없음) · event.captured_at 기준 교대 집계 · decisionrule 분리로 과거 판정 근거 보존.</text>
 </svg>
