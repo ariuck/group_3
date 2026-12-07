@@ -17,7 +17,7 @@
 | 06 | 물리 ERD + 테이블 명세서(6-1) + 제약·인덱스(6-2) | ✅ | 피그마 v1.1 · [design/step06_physical_erd.svg](design/step06_physical_erd.svg) · 문서 07 |
 | 07 | 검증 · 기준선 v1.1 | ✅ | 피그마 v1.1 · 문서 10, 11 |
 | 08 | DB 구현 (ORM · Admin · 시드 11개 테이블) | ✅ | [`drf/kimchi/models.py`](../drf/kimchi/models.py), [`admin.py`](../drf/kimchi/admin.py), `migrations/` |
-| 09 | Lakehouse · Data Mart 집계 | ✅ 집계 코드 / ⏳ 대시보드 API·UI | [`drf/kimchi/marts.py`](../drf/kimchi/marts.py) |
+| 09 | Lakehouse · Data Mart 집계 | ✅ 집계 · 대시보드 API / ⏳ 대시보드 UI | [`drf/kimchi/marts.py`](../drf/kimchi/marts.py) |
 
 ## 핵심 기준 (기준선 v1.1)
 
@@ -50,3 +50,16 @@ rm -f db.sqlite3
 ```
 
 PostgreSQL 은 환경변수 `POSTGRES_DB`(+ `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`)를 주면 사용한다. 없으면 sqlite3.
+
+## REST API (`/api/v1/`, 기준선 v1.1 · 26개)
+
+- **인증 방식**: **Django 세션 쿠키(`sessionid`) + `X-CSRFToken`** (`mysite/settings.py` `REST_FRAMEWORK` 설정에 격리되어 있어 추후 `JWTAuthentication` 추가 가능)
+- **권한**: `공개` / `작업자` (`UserLine` 담당 라인만) / `관리자` (`is_staff = TRUE`, 전체 라인 + 검토·재시도·대시보드)
+
+| 영역 | 엔드포인트 |
+| --- | --- |
+| 인증 (`A-01·02·05·06`) | `POST /api/v1/auth/signup/` · `login/` · `logout/`, `GET /api/v1/auth/me/` |
+| 라인·검사 (`L-01~03`, `I-01~03·05·06`) | `GET /api/v1/lines/`, `POST /api/v1/lines/{id}/start|stop/`, `POST /api/v1/inspections/`, `GET /api/v1/events/` · `{event_id}/`, `POST /api/v1/events/{id}/action/`, `GET /api/v1/jobs/{job_id}/` |
+| 판정 검토 (`R-01~03`) | `GET /api/v1/review/?type=unknown|failed`, `POST /api/v1/events/{id}/review/`, `POST /api/v1/jobs/{job_id}/retry/` |
+| 인수인계 (`H-01~03`) | `GET|POST /api/v1/handover/`, `POST /api/v1/handover/{id}/confirm/` |
+| Mart·대시보드 (`D-01~08`) | `POST /api/v1/marts/refresh/`, `GET /api/v1/marts/latest/`, `GET /api/v1/dashboard/{summary|shifts|defect-types|devices|models|failures}/` |

@@ -1,0 +1,261 @@
+"""배추 이물검출 도메인 서비스 — 판정 규칙 · 검사 실행(I-01) · 교대 인수인계 집계(H-01)."""
+
+import uuid
+from collections import Counter
+
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+
+from .marts import shift_of
+from .models import (
+    STORE_THRESHOLD,
+    AIModel,
+    DecisionRule,
+    DetectionClass,
+    DetectionResult,
+    Device,
+    HandoverNote,
+    InferenceEvent,
+    InspectionJob,
+)
+
+
+def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
+    """검출 목록과 품질 지표를 활성 DecisionRule 기준으로 평가하여 판정(OK/NG/UNKNOWN)을 내린다."""
+    details = details or {}
+    quality_reasons = []
+    mean_brightness = details.get("mean_brightness")
+    blur_score = details.get("blur_score")
+    if mean_brightness is not None and float(mean_brightness) < 30:
+        quality_reasons.append(f"조명 어두움 (mean_brightness={mean_brightness})")
+    if blur_score is not None and float(blur_score) < 50:
+        quality_reasons.append(f"초점 흐림 (blur_score={blur_score})")
+
+    storable = [d for d in raw_detections if float(d["confidence"]) >= STORE_THRESHOLD]
+    if storable:
+        top = max(storable, key=lambda d: float(d["confidence"]))
+        top_confidence = float(top["confidence"])
+        predicted_label = classes_by_id[top["class_id"]].class_name
+    else:
+        top_confidence = None
+        predicted_label = "normal"
+
+    confirmed_ng = [
+        d
+        for d in storable
+        if classes_by_id[d["class_id"]].is_defect
+        and classes_by_id[d["class_id"]].is_enabled
+        and float(d["confidence"]) >= rule.ng_threshold
+    ]
+    disabled_hits = [d for d in storable if not classes_by_id[d["class_id"]].is_enabled]
+    borderline = [
+        d
+        for d in storable
+        if classes_by_id[d["class_id"]].is_defect
+        and classes_by_id[d["class_id"]].is_enabled
+        and rule.review_threshold <= float(d["confidence"]) < rule.ng_threshold
+    ]
+
+    if confirmed_ng:
+        decision = InferenceEvent.Decision.NG
+        reasons = [
+            f"{classes_by_id[d['class_id']].class_label_ko} {float(d['confidence']):.2f}"
+            for d in sorted(confirmed_ng, key=lambda x: -float(x["confidence"]))
+        ]
+    elif disabled_hits or borderline or quality_reasons:
+        decision = InferenceEvent.Decision.UNKNOWN
+        reasons = []
+        for d in disabled_hits:
+            cls = classes_by_id[d["class_id"]]
+            reasons.append(f"{cls.class_label_ko} {float(d['confidence']):.2f} (미사용 클래스)")
+        for d in borderline:
+            cls = classes_by_id[d["class_id"]]
+            reasons.append(f"{cls.class_label_ko} {float(d['confidence']):.2f} (판정보류 구간)")
+        reasons.extend(quality_reasons)
+    else:
+        decision = InferenceEvent.Decision.OK
+        reasons = []
+
+    return decision, predicted_label, top_confidence, reasons, storable
+
+
+@transaction.atomic
+def execute_inspection(
+    device,
+    input_ref,
+    user=None,
+    job=None,
+    raw_detections=None,
+    details=None,
+    ai_http_ms=None,
+    simulate_error=None,
+):
+    """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장."""
+    if job is None:
+        job = InspectionJob.objects.create(
+            device=device,
+            user=user,
+            status=InspectionJob.Status.RUNNING,
+            input_ref=input_ref,
+        )
+    else:
+        job.status = InspectionJob.Status.RUNNING
+        job.save(update_fields=["status"])
+
+    if simulate_error:
+        job.status = InspectionJob.Status.FAILED
+        job.error_message = simulate_error
+        job.save(update_fields=["status", "error_message"])
+        return job, None
+
+    rule = DecisionRule.objects.get(is_active=True)
+    ai_model = AIModel.objects.filter(is_active=True).first()
+    classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}
+
+    raw_detections = raw_detections or []
+    details = details if details is not None else {"inference_ms": 25.0}
+    ai_http_ms = ai_http_ms if ai_http_ms is not None else 120
+
+    decision, predicted_label, top_confidence, reasons, storable = evaluate_detections(
+        raw_detections, rule, classes_by_id, details=details
+    )
+
+    now = timezone.now()
+    event_id = f"{device.device_id}-{timezone.localtime(now):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
+    event = InferenceEvent.objects.create(
+        event_id=event_id,
+        job=job,
+        ai_model=ai_model,
+        source_mode=InferenceEvent.SourceMode.CONVEYOR_SIM,
+        predicted_label=predicted_label,
+        confidence=top_confidence,
+        decision=decision,
+        decision_rule=rule,
+        reasons=reasons,
+        details=details,
+        captured_at=now,
+        recorded_at=now,
+    )
+
+    det_objs = []
+    for d in storable:
+        bbox = d.get("bbox") or [0.1, 0.1, 0.3, 0.3]
+        det_objs.append(
+            DetectionResult(
+                inference_event=event,
+                detection_class=classes_by_id[d["class_id"]],
+                confidence=float(d["confidence"]),
+                bbox_x1=float(bbox[0]),
+                bbox_y1=float(bbox[1]),
+                bbox_x2=float(bbox[2]),
+                bbox_y2=float(bbox[3]),
+            )
+        )
+    if det_objs:
+        DetectionResult.objects.bulk_create(det_objs)
+
+    job.status = InspectionJob.Status.SUCCESS
+    job.durations_ms = {"ai_http": ai_http_ms, "total": round(float(ai_http_ms) + 15, 1)}
+    job.save(update_fields=["status", "durations_ms"])
+
+    device.last_seen_at = now
+    device.save(update_fields=["last_seen_at"])
+    return job, event
+
+
+def build_handover_report(target_date, shift, line_name):
+    """운영 DB 에서 해당 날짜(KST)·교대·라인의 인수인계 보고서(H-01)를 직접 집계한다."""
+    line_devices = list(Device.objects.filter(line_name=line_name).order_by("id"))
+
+    all_events = InferenceEvent.objects.select_related("job__device").filter(
+        job__device__line_name=line_name
+    )
+    shift_events = [ev for ev in all_events if shift_of(ev.captured_at) == (target_date, shift)]
+
+    all_jobs = InspectionJob.objects.select_related("device").filter(device__line_name=line_name)
+    shift_jobs = [j for j in all_jobs if shift_of(j.created_at) == (target_date, shift)]
+
+    ok_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.OK)
+    ng_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.NG)
+    unk_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.UNKNOWN)
+    failed_cnt = sum(1 for j in shift_jobs if j.status == InspectionJob.Status.FAILED)
+
+    denom = ok_cnt + ng_cnt
+    ng_rate_pct = round(ng_cnt / denom * 100, 1) if denom else None
+
+    event_ids = [ev.id for ev in shift_events]
+    defect_counter = Counter()
+    if event_ids:
+        confirmed_dets = DetectionResult.objects.select_related("detection_class").filter(
+            inference_event_id__in=event_ids,
+            detection_class__is_defect=True,
+            detection_class__is_enabled=True,
+            confidence__gte=F("inference_event__decision_rule__ng_threshold"),
+        )
+        for det in confirmed_dets:
+            cls = det.detection_class
+            defect_counter[(cls.class_id, cls.class_label_ko)] += 1
+
+    top_defects = [
+        {"class_id": cid, "class_label_ko": label, "count": cnt}
+        for (cid, label), cnt in defect_counter.most_common(3)
+    ]
+
+    issues = []
+    for ev in shift_events:
+        if ev.decision == InferenceEvent.Decision.UNKNOWN:
+            msg = "; ".join(ev.reasons) if ev.reasons else "판정보류"
+            issues.append(
+                {
+                    "time": timezone.localtime(ev.captured_at).strftime("%H:%M"),
+                    "type": "UNKNOWN",
+                    "device_id": ev.job.device.device_id,
+                    "message": msg,
+                }
+            )
+    for j in shift_jobs:
+        if j.status == InspectionJob.Status.FAILED:
+            issues.append(
+                {
+                    "time": timezone.localtime(j.created_at).strftime("%H:%M"),
+                    "type": "FAILED",
+                    "device_id": j.device.device_id,
+                    "message": j.error_message or "FAILED",
+                }
+            )
+    issues.sort(key=lambda x: (x["time"], x["type"]))
+
+    note_obj = (
+        HandoverNote.objects.select_related("written_by", "confirmed_by")
+        .filter(date=target_date, shift=shift, device__in=line_devices)
+        .order_by("-written_at")
+        .first()
+    )
+    note_data = None
+    if note_obj is not None:
+        note_data = {
+            "id": note_obj.id,
+            "text": note_obj.note,
+            "written_by": note_obj.written_by.username if note_obj.written_by else None,
+            "written_at": note_obj.written_at.isoformat(),
+            "confirmed_by": note_obj.confirmed_by.username if note_obj.confirmed_by else None,
+            "confirmed_at": note_obj.confirmed_at.isoformat() if note_obj.confirmed_at else None,
+        }
+
+    return {
+        "date": target_date.isoformat(),
+        "shift": shift,
+        "line": line_name,
+        "cards": {
+            "total": len(shift_events),
+            "ok": ok_cnt,
+            "ng": ng_cnt,
+            "unknown": unk_cnt,
+            "ng_rate_pct": ng_rate_pct,
+            "failed_job": failed_cnt,
+        },
+        "top_defects": top_defects,
+        "issues": issues,
+        "note": note_data,
+    }
