@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1474" viewBox="0 0 1600 1474" font-family="Noto Sans KR, sans-serif">
+  <rect x="0" y="0" width="1600" height="1474" fill="#FFFFFF"/>
+  <text x="20" y="26" font-size="14" fill="#B3B3B3">STEP 04 · 개념적 DB 설계</text>
+  <rect x="20" y="40" width="1560" height="1414" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1"/>
+
+  <!-- ===== 4-1 엔티티 도출 ===== -->
+  <text x="50" y="82" font-size="16" font-weight="700" fill="#111111">4-1 엔티티 도출 (요구사항 → 엔티티)</text>
+  <line x1="50" y1="100" x2="1550" y2="100" stroke="#333333" stroke-width="0.8"/>
+  <g font-size="12" fill="#111111">
+    <text x="50" y="122">엔티티 ID</text><text x="140" y="122">엔티티</text><text x="330" y="122">근거 요구사항</text><text x="760" y="122">저장 단위 (한 줄의 뜻)</text><text x="1000" y="122">비고</text>
+  </g>
+  <line x1="50" y1="134" x2="1550" y2="134" stroke="#333333" stroke-width="0.8"/>
+  <g font-size="12" fill="#222222">
+    <text x="50" y="164">E1</text><text x="140" y="164">User</text><text x="330" y="164">가입 신청 · 로그인 · 가입 승인 (FR-01~03, 08)</text><text x="760" y="164">사용자 1명</text><text x="1000" y="164">approval_status로 대기 · 반려 · 퇴사 구분</text>
+    <text x="50" y="198">E2</text><text x="140" y="198">Device</text><text x="330" y="198">장치 등록 · 접속 상태 (FR-09, 10)</text><text x="760" y="198">검사 장치 1대</text><text x="1000" y="198">장치가 2대 이상 → 별도 관리</text>
+    <text x="50" y="232">E3</text><text x="140" y="232">AIModel</text><text x="330" y="232">AI 모델 버전 관리 (FR-11)</text><text x="760" y="232">모델 버전 1개</text><text x="1000" y="232"></text>
+    <text x="50" y="266">E4</text><text x="140" y="266">InspectionJob</text><text x="330" y="266">AI 이물 검사 요청 · 실행 · 실패 추적 (FR-04, 17)</text><text x="760" y="266">검사 요청 1회</text><text x="1000" y="266">실패(FAILED)한 요청도 기록</text>
+    <text x="50" y="300">E5</text><text x="140" y="300">InferenceEvent</text><text x="330" y="300">최종 판정 · 이력 조회 (FR-05, 06)</text><text x="760" y="300">검사 결과 1건</text><text x="1000" y="300">OK / NG / UNKNOWN</text>
+    <text x="50" y="334">E6</text><text x="140" y="334">DetectionResult</text><text x="330" y="334">검출 객체 확인 (FR-05)</text><text x="760" y="334">검출 객체 1개</text><text x="1000" y="334">사진 1장에 여러 개 → 결과와 분리</text>
+    <text x="50" y="368">E7</text><text x="140" y="368">DetectionClass</text><text x="330" y="368">이물 종류 관리 (FR-05, 14)</text><text x="760" y="368">클래스 1개</text><text x="1000" y="368">Class 0~6 유지, 4 고무장갑 미사용 (3NF 분리)</text>
+    <text x="50" y="402">E8</text><text x="140" y="402">MartSnapshot</text><text x="330" y="402">Data Mart 집계 실행 (FR-12)</text><text x="760" y="402">집계 실행 1회</text><text x="1000" y="402">Mart 4개는 운영 DB가 아닌 집계 파일</text>
+  </g>
+  <line x1="50" y1="420" x2="1550" y2="420" stroke="#333333" stroke-width="0.8"/>
+
+  <!-- ===== 4-2 관계 정의 ===== -->
+  <text x="50" y="472" font-size="16" font-weight="700" fill="#111111">4-2 관계 정의 (선 하나 = 관계 하나)</text>
+  <line x1="50" y1="490" x2="1550" y2="490" stroke="#333333" stroke-width="0.8"/>
+  <g font-size="12" fill="#111111">
+    <text x="50" y="512">관계 ID</text><text x="140" y="512">연결</text><text x="480" y="512">관계 (한 문장)</text><text x="900" y="512">근거 요구사항</text><text x="1100" y="512">상태</text>
+  </g>
+  <line x1="50" y1="524" x2="1550" y2="524" stroke="#333333" stroke-width="0.8"/>
+  <g font-size="12" fill="#222222">
+    <text x="50" y="554">L1</text><text x="140" y="554">User — InspectionJob</text><text x="480" y="554">사용자가 검사를 요청한다</text><text x="900" y="554">FR-04, 06</text><text x="1100" y="554">확정 (자동 촬영은 요청자 없음)</text>
+    <text x="50" y="588">L2</text><text x="140" y="588">Device — InspectionJob</text><text x="480" y="588">검사는 어떤 장치에서 실행된다</text><text x="900" y="588">FR-04, 17</text><text x="1100" y="588">확정 (실패하면 결과가 없어 장치를 따로 기록)</text>
+    <text x="50" y="622">L3</text><text x="140" y="622">InspectionJob — InferenceEvent</text><text x="480" y="622">요청이 성공하면 결과가 나온다</text><text x="900" y="622">FR-04, 05</text><text x="1100" y="622">확정 (FAILED는 결과 없음 → Job · Event 분리)</text>
+    <text x="50" y="656">L4</text><text x="140" y="656">Device — InferenceEvent</text><text x="480" y="656">결과는 어떤 장치가 찍은 사진이다</text><text x="900" y="656">FR-06, 15</text><text x="1100" y="656">확정 (Edge 직접 전송은 요청 없이 결과만 옴)</text>
+    <text x="50" y="690">L5</text><text x="140" y="690">AIModel — InferenceEvent</text><text x="480" y="690">결과는 어떤 모델이 추론했다</text><text x="900" y="690">FR-16</text><text x="1100" y="690">확정 (모델 버전별 결과 비교)</text>
+    <text x="50" y="724">L6</text><text x="140" y="724">InferenceEvent — DetectionResult</text><text x="480" y="724">결과 하나에 검출 객체들이 딸려 있다</text><text x="900" y="724">FR-05</text><text x="1100" y="724">확정 (사진 1장에 이물 0개 ~ 여러 개)</text>
+    <text x="50" y="758">L7</text><text x="140" y="758">DetectionClass — DetectionResult</text><text x="480" y="758">검출 객체의 종류를 알려 준다</text><text x="900" y="758">FR-05, 14</text><text x="1100" y="758">확정 (이물 이름 · 여부는 한 곳에서 관리)</text>
+    <text x="50" y="792">D1</text><text x="140" y="792">InferenceEvent ⋯ Data Mart</text><text x="480" y="792">결과를 교대 · 유형 · 장치 · 모델별로 집계한다</text><text x="900" y="792">FR-07, 13~16</text><text x="1100" y="792">확정 (집계 흐름, 점선)</text>
+    <text x="50" y="826">D2</text><text x="140" y="826">Data Mart ⋯ MartSnapshot</text><text x="480" y="826">집계할 때마다 실행 이력을 남긴다</text><text x="900" y="826">FR-12</text><text x="1100" y="826">확정 (집계 흐름, 점선)</text>
+    <text x="50" y="860">D3</text><text x="140" y="860">InspectionJob ⋯ Data Mart</text><text x="480" y="860">요청의 성공 · 실패와 처리 시간을 집계한다</text><text x="900" y="860">FR-17 (KPI-07, 12)</text><text x="1100" y="860">확정 (실패한 요청은 결과가 없어 D1로 못 셈, 점선)</text>
+  </g>
+  <line x1="50" y1="878" x2="1550" y2="878" stroke="#333333" stroke-width="0.8"/>
+  <g transform="translate(0,34)">
+
+  <!-- ===== 4-3 개념 ERD ===== -->
+  <text x="50" y="896" font-size="16" font-weight="700" fill="#111111">4-3 개념 ERD</text>
+  <text x="170" y="896" font-size="12" fill="#666666">실선: 업무 데이터 관계 · 점선: 분석용 집계 흐름 · 1:N, PK·FK는 논리 설계에서 표시</text>
+
+  <!-- 선 -->
+  <g stroke="#333333" stroke-width="1.2" fill="none">
+    <path d="M260 948 H340"/>
+    <path d="M520 948 H600"/>
+    <path d="M780 948 H860"/>
+    <path d="M430 1060 V976"/>
+    <path d="M520 1088 H560 V965 H600"/>
+    <path d="M730 1060 V976"/>
+    <path d="M950 1060 V976"/>
+  </g>
+  <g stroke="#777777" stroke-width="1.2" fill="none" stroke-dasharray="6 4">
+    <path d="M615 976 V1184"/>
+    <path d="M780 1218 H852"/>
+  </g>
+  <path d="M615 1192 L610 1182 L620 1182 Z" fill="#777777"/>
+  <path d="M860 1218 L850 1213 L850 1223 Z" fill="#777777"/>
+
+  <!-- 선 이름 -->
+  <path d="M340 965 H310 V1218 H590" stroke="#777777" stroke-width="1.2" fill="none" stroke-dasharray="6 4"/>
+  <path d="M600 1218 L590 1213 L590 1223 Z" fill="#777777"/>
+  <g font-size="11" fill="#666666">
+    <text x="440" y="1210">D3</text>
+    <text x="288" y="940">L1</text>
+    <text x="548" y="940">L3</text>
+    <text x="808" y="940">L6</text>
+    <text x="436" y="1024">L2</text>
+    <text x="566" y="1024">L4</text>
+    <text x="736" y="1024">L5</text>
+    <text x="956" y="1024">L7</text>
+    <text x="622" y="1124">D1</text>
+    <text x="808" y="1210">D2</text>
+  </g>
+
+  <!-- 엔티티 박스 -->
+  <g font-size="13" fill="#111111">
+    <rect x="80" y="920" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="94" y="944" font-weight="700">User</text><text x="94" y="964" font-size="11" fill="#666666">사용자</text>
+    <rect x="340" y="920" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="354" y="944" font-weight="700">InspectionJob</text><text x="354" y="964" font-size="11" fill="#666666">검사 요청</text>
+    <rect x="600" y="920" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="614" y="944" font-weight="700">InferenceEvent</text><text x="614" y="964" font-size="11" fill="#666666">검사 결과</text>
+    <rect x="860" y="920" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="874" y="944" font-weight="700">DetectionResult</text><text x="874" y="964" font-size="11" fill="#666666">검출 객체</text>
+    <rect x="340" y="1060" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="354" y="1084" font-weight="700">Device</text><text x="354" y="1104" font-size="11" fill="#666666">검사 장치</text>
+    <rect x="640" y="1060" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="654" y="1084" font-weight="700">AIModel</text><text x="654" y="1104" font-size="11" fill="#666666">AI 모델 버전</text>
+    <rect x="860" y="1060" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="874" y="1084" font-weight="700">DetectionClass</text><text x="874" y="1104" font-size="11" fill="#666666">이물 종류 (0~6)</text>
+    <rect x="600" y="1190" width="180" height="56" fill="#FFFFFF" stroke="#777777" stroke-width="1" stroke-dasharray="6 4"/>
+    <text x="614" y="1214" font-weight="700">Data Mart</text><text x="614" y="1234" font-size="11" fill="#666666">집계 파일 (mart_*)</text>
+    <rect x="860" y="1190" width="180" height="56" fill="#FFFFFF" stroke="#333333" stroke-width="1"/>
+    <text x="874" y="1214" font-weight="700">MartSnapshot</text><text x="874" y="1234" font-size="11" fill="#666666">집계 실행 이력</text>
+  </g>
+
+  <!-- 오른쪽 설명 -->
+  <g font-size="12" fill="#222222">
+    <text x="1120" y="944" font-weight="700" fill="#111111">한 문장 설명</text>
+    <text x="1120" y="968">작업자가 장치에서 검사를 요청하면</text>
+    <text x="1120" y="988">AI 모델이 추론한 결과와 검출 객체를 저장하고,</text>
+    <text x="1120" y="1008">이물 종류는 DetectionClass로 관리하며,</text>
+    <text x="1120" y="1028">관리자는 결과를 집계한 Data Mart로 통계를 본다.</text>
+    <text x="1120" y="1084" font-weight="700" fill="#111111">설계 판단</text>
+    <text x="1120" y="1108">1. Job · Event 분리 — 처리 실패(FAILED) ≠ 불량(NG)</text>
+    <text x="1120" y="1132">2. 장치 선 2개(L2 · L4) — 실패한 요청도,</text>
+    <text x="1134" y="1152">요청 없는 Edge 결과도 장치를 찾기 위해</text>
+    <text x="1120" y="1176">3. Class 4 고무장갑 — 학습 데이터 0장이라 판정 규칙 없음,</text>
+    <text x="1134" y="1196">번호는 유지하고 '미사용'으로만 표시</text>
+  </g>
+
+  <!-- ===== 4-4 이 단계에서 정하지 않은 것 ===== -->
+  <line x1="50" y1="1290" x2="1550" y2="1290" stroke="#333333" stroke-width="0.8"/>
+  <text x="50" y="1320" font-size="16" font-weight="700" fill="#111111">4-4 이 단계에서 정하지 않은 것 (논리 설계에서 정의)</text>
+  <g font-size="12" fill="#222222">
+    <text x="50" y="1350">· 관계의 개수(1:N)와 필수 · 선택 여부 — 요청자 없는 자동 촬영(L1), 요청 없는 Edge 결과(L4), 결과 없는 실패 요청(L3), 검출 0개(L6)</text>
+    <text x="50" y="1374">· 엔티티별 키(PK · FK)와 속성</text>
+    <text x="50" y="1398">· Data Mart 4개(교대 · 이물 종류 · 장치 · 모델별)의 구조</text>
+  </g>
+</g>
+</svg>

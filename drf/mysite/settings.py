@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -70,6 +71,20 @@ DATABASES = {
     }
 }
 
+# STEP 08: POSTGRES_DB 환경변수가 있으면 PostgreSQL 사용 (없으면 위 sqlite3)
+if os.environ.get('POSTGRES_DB'):
+    DATABASES['default'] = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ['POSTGRES_DB'],
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+    }
+
+# STEP 08: 사용자 모델 교체 (첫 migrate 전에 지정해야 함)
+AUTH_USER_MODEL = 'kimchi.User'
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -95,7 +110,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Seoul'   # 교대(DAY/NIGHT/OFF_SHIFT)는 KST 기준. DB 저장은 UTC (USE_TZ)
 
 USE_I18N = True
 
