@@ -1,7 +1,7 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.1 (6회차 최종 산출물 통합 기준 — 팀 피그마 v1.1 API 26개 + 5회차 JWT 인증 반영)  
+> **문서 버전:** v1.1 (6회차 최종 산출물 통합 기준 — 팀 피그마 v1.1 API 26개 + Django 세션·CSRF 인증 반영)  
 > **최종 수정일:** 2026-12-07
 
 ---
@@ -11,10 +11,9 @@
 | 분류 | API ID | 기능 ID | Method | Endpoint | 권한 | 요약 |
 | --- | --- | --- | :---: | --- | --- | --- |
 | 인증 | `A-01` | `F-001` | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
-| 인증 | `A-02` | `F-002` | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 및 JWT Access/Refresh 발급 |
-| 인증 | `A-03` | `F-002` | `POST` | `/api/v1/auth/token/refresh/` | 공개(Refresh) | Refresh Token으로 Access Token 재발급 |
+| 인증 | `A-02` | `F-002` | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (Django 세션 쿠키 발급) |
 | 인증 | `A-05` | `F-002` | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
-| 인증 | `A-06` | `F-002` | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (토큰 폐기·세션 종료) |
+| 인증 | `A-06` | `F-002` | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Django 세션 종료) |
 | 라인 | `L-01` | `F-003` | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | 라인 | `L-02` | `F-003` | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | 라인 | `L-03` | `F-003` | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
@@ -77,29 +76,31 @@
 
 ---
 
-## 4. 회원가입 · JWT 인증 API (5회차 추가)
+## 4. 회원가입 · 세션 인증 API (5회차 반영)
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
-- **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }`
+- **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(CSRF 토큰 포함)*
 - **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING", "message": "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다." }`
 - **오류 (`400`)**: 아이디 중복, 비밀번호 규칙 위반, `password != password2`
 
-### `A-02` 로그인 및 JWT 발급 (`POST /api/v1/auth/login/`)
-- **Request**: `{ "username": "worker01", "password": "********" }`
-- **Response (`200 OK`)**: `{ "access": "<JWT_ACCESS>", "refresh": "<JWT_REFRESH>", "user": { "id": 3, "username": "worker01", "is_staff": false } }`
+### `A-02` 로그인 (`POST /api/v1/auth/login/`)
+- **Request**: `{ "username": "worker01", "password": "********" }` *(CSRF 토큰 포함)*
+- **Response (`200 OK`)**: Django `sessionid` 쿠키 설정 + `{ "user": { "id": 3, "username": "worker01", "is_staff": false } }`
 - **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분)
 
-### `A-03` 토큰 재발급 (`POST /api/v1/auth/token/refresh/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
-- **재발급**: `{ "refresh": "<JWT_REFRESH>" }` → `200 OK` `{ "access": "<NEW_JWT_ACCESS>" }` (만료 시 `401` → `/login/` 이동)
-- **로그아웃**: `{ "refresh": "<JWT_REFRESH>" }` → Refresh 토큰 블랙리스트/무효화 후 `200`/`205` (브라우저 `localStorage` 토큰 삭제)
+### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
+- **내 정보 (`A-05`)**: 세션 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (미로그인 시 `401`/`403`)
+- **로그아웃 (`A-06`)**: Django `logout(request)`로 서버 세션 종료 후 `200`/`204` 반환 (브라우저는 `/login/` 이동)
 
 ---
 
 ## 5. API별 인증 및 접근 권한 요약 (5회차 보완)
 
+> 모든 `POST`/`PUT`/`PATCH`/`DELETE` 요청은 브라우저 쿠키의 `csrftoken` 값을 `X-CSRFToken` 헤더에 담아 전송한다 (`credentials: "same-origin"`).
+
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
-| 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
-| 로그인 사용자 | `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-02~06`, `H-01~02` | `401 Unauthorized` |
+| 공개 | `AllowAny` | `A-01`, `A-02` | - |
+| 로그인 사용자 | `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-02~06`, `H-01~02` | `401` / `403` |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
 | 관리자 전용 | `IsAdminUser` (`is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
