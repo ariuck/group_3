@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/03_build_split.py                 # 공식 Version(kimchi_v5) Manifest·설정·요약만
 python scripts/03_build_split.py --copy-files    # data/yolo, data/bridge_holdout 에 실제 파일까지 복사
 python scripts/03_build_split.py --version kimchi_v4 --copy-files   # 지난 Version 재현 — data/yolo_v4 · manifests/kimchi_v4/ 에 따로

@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/03_build_split.py --version kimchi_v4 --copy-files   # 먼저 그 Version 폴더 (data/yolo_v4)
 python scripts/10_train_v2.py                                # kimchi_v4 exp001
 python scripts/10_train_v2.py --exp exp002                   # kimchi_v4 exp002

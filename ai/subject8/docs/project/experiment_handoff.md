@@ -1,15 +1,20 @@
-# 실험 인수인계 · 3대 분산 학습 계획 (kimchi_v5)
+# 분산 실험 운영·결과 기록 (kimchi_v5)
 
 > 작성 2026-10-19 · 정리 담당 ariuck (`feature/ariuck`). 이 문서만 보고 다른 PC 에서 이어서 실험할 수 있게 쓴다.
 
-## 1. 지금까지 (요약)
+> **종료 상태 (2026-10-21)**: 교과 7·8은 종료했고 발표자료만 보완합니다. 아래는 진행 중인 실험 지시가 아닌 과거 운영 기록입니다. 기존 Final·점수는 유지합니다.
+> **확정 결과**: Final은 `exp050`(YOLO11s · 2240), Frozen Test mAP50–95는 0.639로 확정·기록되어 있습니다. [최종 선택 근거](../../reports/final_model_selection.md) · [현재 실행 가이드](guides/training.md) · [후속 활용 참고](handoff/subject14_handoff.md)
+>
+> 아래 1~3장은 2026-10-19에 세운 초기 계획이며, 뒤 장에 라운드별 결과가 이어집니다. 초기 계획의 "현재 최고"·"Final 미정"은 당시 상태입니다. 새로 실행할 절차는 현재 실행 가이드를 따릅니다.
 
-- **공식 Dataset `kimchi_v5`** — v4 Val 의 누수(132장 중 83장이 Train 과 같은 촬영 묶음)를 없앤 재분할. Train 558 / Val 104 / Test 82 / Bridge 156. 기준 [`kimchi_v5_split.md`](kimchi_v5_split.md)
+## 1. 초기 상태 요약 (2026-10-19)
+
+- **공식 Dataset `kimchi_v5`** — v4 Val 의 같은 촬영 묶음 공유(132장 중 83장)를 줄이기 위한 재분할. 잔여 공유와 예외는 분할 정책에 기록했다. Train 558 / Val 104 / Test 82 / Bridge 156. 기준 [`kimchi_v5_split.md`](kimchi_v5_split.md)
 - **실험 8개** (같은 Val 104장, mAP50-95): baseline 0.470 → 1280 0.646 → 1920 0.704 → **11s·1920·증강(exp007) 0.724 (현재 최고)**. 전체 표·개선점·한계: [`reports/04_improvement/baseline_vs_improved.md`](../../reports/04_improvement/baseline_vs_improved.md), 판정 [`experiment_log.csv`](../../reports/04_improvement/experiment_log.csv), 모델 목록 [`models/README.md`](../../models/README.md)
 - **Final Model 은 아직 정하지 않았다.** 아래 분산 실험 결과를 보고 8일차에 Val 근거로 정한다.
 - **Frozen Test(G07·G14)·Bridge Holdout 은 쓰지 않는다.** 예측 스크립트도 막혀 있다.
 
-## 2. 3대 분산 계획
+## 2. 3대 분산 계획 (당시 계획)
 
 세 PC 모두 학원 컴퓨터로 사양이 같다 (RTX 3060 12GB). 모든 실험은 **exp007 (YOLO11s · imgsz 1920 · batch 3 · 증강 flipud 0.5·hsv_v 0.6 · 50 epoch)** 에서 한 변수씩 바꾼다. 조건은 `scripts/11_train_v5.py` 의 `RUNS` · `scripts/14_train_tiles_v5.py` 의 `TILE_EXPS` 에 **이미 다 등록**돼 있어서, 각자 명령만 실행한다 (코드를 고치지 않으므로 브랜치끼리 충돌하지 않음).
 
@@ -41,7 +46,7 @@ git clone https://github.com/ariuck/group_3.git ~/group_3
 
 ```bash
 cd ~/group_3 && git fetch origin && git checkout feature/sonny && git pull
-cd subject8 && python3 scripts/00_setup.py                 # 마지막에 "같은 데이터 · 같은 분할 ✓"
+cd ai/subject8 && python3 scripts/00_setup.py                 # 마지막에 "같은 데이터 · 같은 분할 ✓"
 .venv/bin/python scripts/11_train_v5.py --run exp008 && \
 .venv/bin/python scripts/11_train_v5.py --run exp013 && \
 .venv/bin/python scripts/11_train_v5.py --run exp012       # 약 2시간 40분
@@ -51,7 +56,7 @@ cd subject8 && python3 scripts/00_setup.py                 # 마지막에 "같�
 
 ```bash
 cd ~/group_3 && git fetch origin && git checkout feature/ariuck && git pull
-cd subject8 && python3 scripts/00_setup.py
+cd ai/subject8 && python3 scripts/00_setup.py
 .venv/bin/python scripts/14_train_tiles_v5.py --exp exp010  # 조각 만들기 → 학습 → 원본 Val 채점, 약 3시간
 ```
 
@@ -59,7 +64,7 @@ cd subject8 && python3 scripts/00_setup.py
 
 ```bash
 cd ~/group_3 && git fetch origin && git checkout feat/hyesung && git merge origin/main   # 최신 main 반영
-cd subject8 && python3 scripts/00_setup.py
+cd ai/subject8 && python3 scripts/00_setup.py
 .venv/bin/python scripts/11_train_v5.py --run exp009 && \
 .venv/bin/python scripts/11_train_v5.py --run exp011       # 약 3시간 30분
 ```
@@ -108,7 +113,7 @@ git push origin feature/sonny               # 혜성: feat/hyesung · 동연: fe
 ```bash
 cd ~/group_3 && git checkout feature/ariuck && git fetch origin
 git merge origin/feature/sonny origin/feat/hyesung          # 실행 이름이 달라 충돌 없음
-cd subject8 && .venv/bin/python scripts/plot_runs.py          # 그래프 · runs_summary · models/README
+cd ai/subject8 && .venv/bin/python scripts/plot_runs.py          # 그래프 · runs_summary · models/README
 # experiment_log.csv 에 실험별 한 줄 + 판정, baseline_vs_improved.md 표·개선점 갱신
 .venv/bin/python ../subject7/tools/check_docs.py . && .venv/bin/python scripts/qa_acceptance_check.py
 cd .. && git add -A subject8 && git commit -m "…" && git fetch . feature/ariuck:main && git push origin main feature/ariuck
@@ -154,7 +159,7 @@ cd .. && git add -A subject8 && git commit -m "…" && git fetch . feature/ariuc
 
 ### 6명 배정 (각 PC 실험 1개 — 약 1~1.5시간, 모두 RTX 3060)
 
-| 담당 · 브랜치 | 실험 | 명령 (`cd ~/group_3/subject8` 에서) | 상태 |
+| 담당 · 브랜치 | 실험 | 명령 (`cd ~/group_3/ai/subject8` 에서) | 상태 |
 |---|---|---|---|
 | 혜성 · `feat/hyesung` | exp009 (후보 C seed 42) | `.venv/bin/python scripts/11_train_v5.py --run exp009` | 완료 0.730 |
 | 상우 · `feature/sonny` | exp011 (증강 끄기) | `.venv/bin/python scripts/11_train_v5.py --run exp011` | 완료 0.716 |
@@ -165,7 +170,7 @@ cd .. && git add -A subject8 && git commit -m "…" && git fetch . feature/ariuc
 
 - 동훈·석범은 실험을 서로 바꿔 돌렸다 (입력 실수). 결과는 누가 돌려도 같으므로(exp010·010b 재현성) 그대로 끝내고, **커밋할 때 실제로 돌린 실험 이름(R)을 쓰고 자기 브랜치로 푸시**한다. 팀원 5 의 브랜치는 GitHub 이름으로 짐작한 것 — 사람에 맞게 바꿔도 된다. 새 브랜치면 `git checkout -b <이름> origin/main`.
 - 학습은 Ubuntu(WSL) 터미널에서 **창에서 바로** 돌리는 것을 권한다 (진행 표시줄이 실시간으로 보임). `nohup … &` 로 돌렸다면 `tail -f` 는 진행 표시줄이 줄을 바꾸지 않아 멈춘 것처럼 보이니, 확인은 `pgrep -af 11_train_v5; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv; tr '\r' '\n' < train_exp0NN.log | grep '/50 ' | tail -1` 로 한다.
-- **새로 시작하는 4명은 먼저 최신 main 을 받는다** (exp014~017 조건이 main 에 있음): `cd ~/group_3 && git fetch origin && git checkout <브랜치> && git merge origin/main` → `cd subject8 && python3 scripts/00_setup.py` → 위 명령.
+- **새로 시작하는 4명은 먼저 최신 main 을 받는다** (exp014~017 조건이 main 에 있음): `cd ~/group_3 && git fetch origin && git checkout <브랜치> && git merge origin/main` → `cd ai/subject8 && python3 scripts/00_setup.py` → 위 명령.
 - 혜성·상우는 이미 돌리고 있는 exp009·exp011 을 그대로 끝낸다 (조건은 1라운드 때 등록된 것과 같음).
 - 끝나면 3·4장 방법대로 **자기 실험 이름이 들어간 파일만** 커밋·푸시 (`runs/<실행>/`, `models/improved/<실행>.pt`, `reports/04_improvement/<실행>_training_condition.md`). 실행 이름: `exp014_v5_s_imgsz1920_aug_seed123` · `exp015_v5_s_imgsz2240_aug` · `exp016_v5_s_imgsz2240_aug_seed7` · `exp017_v5_m_imgsz1920_aug_seed7` · `exp009_v5_m_imgsz1920_aug` · `exp011_v5_s_imgsz1920`
 
@@ -218,7 +223,7 @@ B 의 seed 3개가 0.726 · 0.732 · 0.746 으로 **0.02 흔들려 채택 기준
    ```
 3. 자기 실험을 차례로 (앞 실험이 실패해도 다음으로 넘어감, 기록은 `~/r4_logs/`). `<실험들>` 에 위 표의 번호를 순서대로:
    ```bash
-   mkdir -p ~/r4_logs && cd ~/group_3/subject8 && for r in <실험들>; do .venv/bin/python scripts/11_train_v5.py --run $r 2>&1 | tee ~/r4_logs/$r.log; done
+   mkdir -p ~/r4_logs && cd ~/group_3/ai/subject8 && for r in <실험들>; do .venv/bin/python scripts/11_train_v5.py --run $r 2>&1 | tee ~/r4_logs/$r.log; done
    ```
 4. **Ubuntu 창은 닫지 말고** 그대로 두고 퇴근 (창을 닫으면 학습이 멈출 수 있다).
 
@@ -226,7 +231,7 @@ B 의 seed 3개가 0.726 · 0.732 · 0.746 으로 **0.02 흔들려 채택 기준
 
 자기 실험 번호로 결과만 담는다:
 ```bash
-cd ~/group_3/subject8 && for k in <실험들>; do git add runs/${k}_* models/improved/${k}_*.pt reports/04_improvement/${k}_*_training_condition.md; done; git status --short
+cd ~/group_3/ai/subject8 && for k in <실험들>; do git add runs/${k}_* models/improved/${k}_*.pt reports/04_improvement/${k}_*_training_condition.md; done; git status --short
 ```
 `git status` 에 `.jpg`(labels.jpg 제외) 나 `weights/` 가 없으면:
 ```bash
@@ -289,7 +294,7 @@ git commit -m "feat(subject8): 4라운드 결과 (<실험들>)" && git push orig
 - **다음 버전에서 할 일**: P2 만 (exp051~055) · 변형 합성만 (exp056~060) 을 seed 3개 이상 돌려 효과를 나누고, 다른 Class 하락을 막는 방법(epoch 늘리기 · P2 갈래만 먼저 학습 등)을 본다. 실행 조건은 이미 `11_train_v5.py` 에 등록돼 있다.
 - 참고 (저장소 밖 진단 코드): 2단계 검사(어두운 점 후보 → 원본 crop 분류기, Train 만으로 학습)는 B 위에서 갈변 0.117 → 0.159 였지만, exp063 위에서는 0.198 → 0.207 로 거의 더해지지 않았다 — P2 가 후보를 이미 내기 때문.
 
-#### 다른 Class 가 떨어진 원인 (10-20 분석 · 발표자료 부록 A10)
+#### 다른 Class 가 떨어진 원인 (10-20 분석 · 발표자료 부록 A15)
 
 같은 seed 의 B(exp018) 와 Validation 104장에서 비교했다 (AP 는 Ultralytics val, 혼동 · IoU 는 conf 0.25 예측을 정답과 맞춰 셈).
 

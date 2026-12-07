@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/15_eval_inference_options.py                                   # 기본 후보 exp007 · exp008
 python scripts/15_eval_inference_options.py --models exp015_v5_s_imgsz2240_aug
 ```

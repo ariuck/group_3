@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime
 import numpy as np, pandas as pd, cv2
 
-ROOT = Path.home() / "group_3/subject8"
+ROOT = Path.home() / "group_3/ai/subject8"
 OUT = Path(sys.argv[1])
 
 man = pd.read_csv(ROOT / "manifests/split_manifest.csv", encoding="utf-8-sig")

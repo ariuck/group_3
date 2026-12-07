@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/make_split_worksheet.py              # 작업 시트 6개 + 사진판 18장 (약 25초)
 python scripts/make_split_worksheet.py --no-sheets  # 작업 시트만 (사진이 없는 PC)
 ```

@@ -7,4 +7,5 @@ db.sqlite3
 *.sqlite3
 media/
 .vscode/
+marts/
 lakehouse/

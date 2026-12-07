@@ -81,7 +81,7 @@
 크기별 Recall 과 CLASS_ERROR 재집계는 사진이 필요하다 (이 PC 에는 없음). 사진이 있는 PC 에서:
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/09_collect_failures.py --model exp001_v4_imgsz1280
 python scripts/09_collect_failures.py --model exp002_v4_imgsz1920
 ```

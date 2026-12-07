@@ -33,29 +33,29 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageEnhance, ImageTk   # Pillow: JPG 를 읽고 화면용으로 줄이는 데 사용
 
-from ai.subject7.src import settings
-from ai.subject7.src.bbox.bbox_diff import diff_boxes, diff_summary
-from ai.subject7.src.bbox.bbox_edit import HANDLE_CURSORS, handle_points, hit_handle, move_box, resize_box
-from ai.subject7.src.bbox.bbox_manager import MIN_DRAG_PX, box_problems, find_box_at, make_box
-from ai.subject7.src.bbox.history import History
-from ai.subject7.src.bbox.viewport import ZOOM_STEP, Viewport
-from ai.subject7.src.data_paths import find_raw_image, is_inside, locate_in_raw, remove_zone_markers, work_label_path
-from ai.subject7.src.manifest.manifest_writer import (STATUS_DONE, STATUS_EDITED, STATUS_REVIEW, ManifestError, read_human,
+from src import settings
+from src.bbox.bbox_diff import diff_boxes, diff_summary
+from src.bbox.bbox_edit import HANDLE_CURSORS, handle_points, hit_handle, move_box, resize_box
+from src.bbox.bbox_manager import MIN_DRAG_PX, box_problems, find_box_at, make_box
+from src.bbox.history import History
+from src.bbox.viewport import ZOOM_STEP, Viewport
+from src.data_paths import find_raw_image, is_inside, locate_in_raw, remove_zone_markers, work_label_path
+from src.manifest.manifest_writer import (STATUS_DONE, STATUS_EDITED, STATUS_REVIEW, ManifestError, read_human,
                                           read_status_map, record_save, status_of)
-from ai.subject7.src.ui.folder_drop import make_root, pick_target, register_drop
-from ai.subject7.src.ui.form_panel import SCENE_CHOICES, FormPanel
-from ai.subject7.src.ui import theme
-from ai.subject7.src.ui.class_picker import ClassPicker
-from ai.subject7.src.ui.help_dialog import show_shortcuts
-from ai.subject7.src.ui.tooltip import Tooltip, cancel_all as cancel_tooltips
-from ai.subject7.src.ui.session import load_session, save_session
-from ai.subject7.src.ui.thumb_strip import ThumbStrip
-from ai.subject7.src.ui.validation_dialog import show_validation_dialog
-from ai.subject7.src.validation.validator import inventory_markdown, scan_inventory, validate_dataset, write_report
-from ai.subject7.src.yolo.coords import pixel_to_yolo
-from ai.subject7.src.yolo.yolo_loader import find_raw_label, read_yolo_file
-from ai.subject7.src.yolo.yolo_writer import write_yolo_file
-from ai.subject7.src.ui.navigator import ImageNavigator
+from src.ui.folder_drop import make_root, pick_target, register_drop
+from src.ui.form_panel import SCENE_CHOICES, FormPanel
+from src.ui import theme
+from src.ui.class_picker import ClassPicker
+from src.ui.help_dialog import show_shortcuts
+from src.ui.tooltip import Tooltip, cancel_all as cancel_tooltips
+from src.ui.session import load_session, save_session
+from src.ui.thumb_strip import ThumbStrip
+from src.ui.validation_dialog import show_validation_dialog
+from src.validation.validator import inventory_markdown, scan_inventory, validate_dataset, write_report
+from src.yolo.coords import pixel_to_yolo
+from src.yolo.yolo_loader import find_raw_label, read_yolo_file
+from src.yolo.yolo_writer import write_yolo_file
+from src.ui.navigator import ImageNavigator
 
 
 class Day1Labeler:

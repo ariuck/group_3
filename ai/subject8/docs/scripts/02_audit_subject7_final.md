@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/02_audit_subject7_final.py
 ```
 

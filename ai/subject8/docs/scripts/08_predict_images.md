@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/08_predict_images.py                                  # 공식 Baseline × 그 Version 의 Validation
 python scripts/08_predict_images.py --model exp002_v5_imgsz1920      # 다른 모델 (models/README.md 의 실행 이름)
 python scripts/08_predict_images.py --model exp004_v5_tile2x2        # 타일링 모델은 조각 예측을 합쳐서

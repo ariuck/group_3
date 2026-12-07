@@ -1,6 +1,6 @@
-from django.urls import path, include
+from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("", views.index, name="ai_gateway_index"),
+    path("", views.index, name="ai-gateway-index"),
 ]

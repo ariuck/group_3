@@ -6,7 +6,8 @@ from dotenv import load_dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# drf/.env 의 DB 접속 정보를 환경변수로 읽는다 (.env 는 Git 제외, 예시는 .env.example)
+# drf/.env 의 접속 정보를 환경변수로 읽는다 (.env 는 Git 제외, 예시는 .env.example).
+# 이미 설정된 환경변수가 있으면 그 값이 우선한다.
 load_dotenv(BASE_DIR / '.env')
 
 
@@ -14,7 +15,7 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-y@_w&rsoa!-j3)a1sq56d7mwb$j7ll7r_if!_(&(m6sj2e(yop'
+SECRET_KEY = 'django-insecure-#5%j#ro7&5!4c!b^qpv_-@864qyh^%2!ui1elbfxfh7olz$vcj'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -25,32 +26,18 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    'rest_framework',                     # DRF
+    'kimchi.apps.KimchiConfig',           # 김치 앱 (모델 없음)
+    'accounts',                           # 사용자 accounts_user (DB 설계 v1.1)
+    'inspections',                        # 운영 DB inspections_* · Data Mart · 대시보드 (v1.1)
+    'ai_gateway.apps.AiGatewayConfig',    # AI 게이트웨이 앱
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'rest_framework',
-    # 김치워리어 운영 DB (DB 설계 v1.1)
-    'accounts',
-    'inspections',
 ]
-
-# 커스텀 사용자 (accounts_user). 첫 migrate 전에 지정해야 한다.
-AUTH_USER_MODEL = 'accounts.User'
-
-# 로그인 화면(SCR-02)을 만들기 전까지는 Django Admin 로그인을 쓴다
-LOGIN_URL = '/admin/login/'
-
-# DRF: 웹 화면은 세션 쿠키 인증 (POST 는 X-CSRFToken), 기본은 로그인 필요
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
-    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
-}
-
-# STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
-LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -85,25 +72,37 @@ WSGI_APPLICATION = 'mysite.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-# DB_ENGINE=postgresql 이면 PostgreSQL, 값이 없으면 기존 SQLite 를 쓴다.
-if os.getenv('DB_ENGINE', 'sqlite') == 'postgresql':
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.environ['DB_NAME'],
-            'USER': os.environ['DB_USER'],
-            'PASSWORD': os.environ['DB_PASSWORD'],
-            'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-            'PORT': os.getenv('DB_PORT', '5432'),
-        }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
     }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
+}
+
+# STEP 08: POSTGRES_DB 환경변수가 있으면 PostgreSQL 사용 (없으면 위 sqlite3)
+if os.environ.get('POSTGRES_DB'):
+    DATABASES['default'] = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ['POSTGRES_DB'],
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
+
+# STEP 08: 사용자 모델 (DB 설계 v1.1 accounts_user). 첫 migrate 전에 지정해야 한다.
+AUTH_USER_MODEL = 'accounts.User'
+
+# 로그인 화면(SCR-02)을 만들기 전까지는 Django Admin 로그인을 쓴다
+LOGIN_URL = '/admin/login/'
+
+# DRF: 웹 화면은 세션 쿠키 인증 (POST 는 X-CSRFToken). 권한은 뷰마다 지정한다 (대시보드 = IsAdminUser)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+}
+
+# STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
+LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
 
 # Password validation
@@ -130,7 +129,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Seoul'   # 교대(DAY/NIGHT/OFF_SHIFT)는 KST 기준. DB 저장은 UTC (USE_TZ)
 
 USE_I18N = True
 

@@ -50,7 +50,7 @@
 
 - Frozen Test 와 Bridge Holdout 은 학습·검증에 사용하지 않았다. 학습 전 `data/yolo/train·val` 이 manifest 와 정확히 같은지 확인했다.
 - kimchi_v5 = C안 재분할(묶음 통째 배정, 예외는 G00 하나) + 라벨 수정본 kimchi_v5(v3 + 이물 없는 박스 3개 삭제). 기준: `docs/project/kimchi_v5_split.md`. v4 와는 Val 이 달라 점수를 직접 비교하지 않는다.
-- Baseline(06) 조건에서 model_name yolo11n.pt → /home/user1/group_3/subject8/configs/yolo11s-p2.yaml, imgsz 640 → 2240, batch 16 → 1, flipud 0.0 → 0.5, hsv_v 0.4 → 0.6, transfer None → yolo11s.pt, seed 42 → 123 으로 바꿨다. 비교 대상: exp018_v5 (B · 같은 seed 123) · B seed 5개 평균 0.739 · 갈변 0.108.
+- Baseline(06) 조건에서 model_name yolo11n.pt → /home/user1/group_3/ai/subject8/configs/yolo11s-p2.yaml, imgsz 640 → 2240, batch 16 → 1, flipud 0.0 → 0.5, hsv_v 0.4 → 0.6, transfer None → yolo11s.pt, seed 42 → 123 으로 바꿨다. 비교 대상: exp018_v5 (B · 같은 seed 123) · B seed 5개 평균 0.739 · 갈변 0.108.
 - 5라운드(갈변 진단) 'P2 + 변형 반점 합성' 의 seed 123. Final(exp050) 확정 뒤의 진단 실험이라 Final 을 바꾸지 않는다. 클래스별 갈변 mAP 로 본다.
 - 변형 반점 합성 사진 150장을 Train 에 추가: 긴 변 200px 미만 Train 갈변(반점 + 중간 갈변)을 긴 변 18~45px 로 줄여, 하나씩 회전 · 찌그러뜨림 · 색 · 번짐을 바꾸고 반점 픽셀(둘레보다 어두운 곳)만 갈변 없는 Train 사진의 배추 위에 3개씩 붙임 (seed 0, `data/yolo_v5_r4/synth2`, Git 제외). Val 은 원본 그대로.
 - 모델 구조: `configs/yolo11s-p2.yaml` (YOLO11s + P2 검출층). COCO `yolo11s.pt` 에서 이름 · 모양이 같은 층만 이어받음 (backbone 전체 + head 앞부분, P2 갈래와 Detect 는 새로 학습).

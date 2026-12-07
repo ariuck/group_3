@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/plot_runs.py                                   # results.csv 가 있는 실행 전부
 python scripts/plot_runs.py --runs baseline_v4 exp001_v4_imgsz1280
 ```

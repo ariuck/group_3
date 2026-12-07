@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/04_import_label_fixes.py            # 확인만 — 바뀐 사진 수, Class 별 BBox 변화, 작업 목록 대조
 python scripts/04_import_label_fixes.py --apply    # 복사 + reports/01_data/label_fixes_kimchi_v3/label_changes_kimchi_v3.csv
 python scripts/03_build_split.py --version kimchi_v3 --copy-files
@@ -15,7 +15,7 @@ python scripts/03_build_split.py --version kimchi_v3 --copy-files
 
 | 입력 | 출력 |
 |---|---|
-| `--src` (기본 `group_3/subject7/data/work/_RAW밖/`), `subject7/data/final/labels/`, `reports/01_data/label_fixes_kimchi_v3/class5_relabel_worklist.csv` | `data/label_fixes/kimchi_v3/*.txt`, `reports/01_data/label_fixes_kimchi_v3/label_changes_kimchi_v3.csv` |
+| `--src` (기본 `group_3/ai/subject7/data/work/_RAW밖/`), `subject7/data/final/labels/`, `reports/01_data/label_fixes_kimchi_v3/class5_relabel_worklist.csv` | `data/label_fixes/kimchi_v3/*.txt`, `reports/01_data/label_fixes_kimchi_v3/label_changes_kimchi_v3.csv` |
 
 ## 주요 구성요소
 

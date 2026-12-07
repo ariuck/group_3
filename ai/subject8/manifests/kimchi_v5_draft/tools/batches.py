@@ -8,7 +8,7 @@ import numpy as np, pandas as pd
 
 d = sys.argv[1]
 df = pd.read_pickle(d + "/features.pkl")
-ws = Path.home() / "group_3/subject8/manifests/manual_split/worksheet_D.csv"
+ws = Path.home() / "group_3/ai/subject8/manifests/manual_split/worksheet_D.csv"
 human = {r["image"]: r["batch_id"] for r in csv.DictReader(open(ws, encoding="utf-8-sig")) if r["batch_id"].strip()}
 
 def sig(boxes):

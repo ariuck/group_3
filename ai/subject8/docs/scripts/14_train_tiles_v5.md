@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/14_train_tiles_v5.py                            # exp004: 조각 만들기(없으면) → 학습 → 채점
 python scripts/14_train_tiles_v5.py --exp exp010               # exp010: 11s · 증강 + 조각
 python scripts/14_train_tiles_v5.py --exp exp010 --eval-only   # 채점만

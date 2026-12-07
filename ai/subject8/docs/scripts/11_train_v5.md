@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/00_setup.py                                   # 먼저 data/yolo (v5) 준비
 python scripts/11_train_v5.py --run exp001                   # 하나만 (all = 차례로 전부, 이미 Weight 가 있으면 멈춤)
 python scripts/11_train_v5.py --run exp005 --report-only     # 학습은 끝났는데 조건 기록만 다시 쓸 때

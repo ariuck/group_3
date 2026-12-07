@@ -569,7 +569,7 @@ function render(){const n=sel.value,[a,b]=ASSIGN[n]||[1,1],c=cmds();
  $("startno").textContent=a+"번";document.querySelectorAll(".rng").forEach(e=>e.textContent=a+" ~ "+b+"번");
  document.querySelectorAll(".nm").forEach(e=>e.textContent=n);
  $("whoinfo").textContent="검수할 번호: "+a+" ~ "+b+" ("+(b-a+1)+"장)";
- $("packpath").textContent=term()==="wsl"?"탐색기 주소창에 \\\\wsl$\\Ubuntu\\home\\<사용자>\\group_3\\subject7\\data\\share 를 붙여넣으면 파일이 보입니다. (WSL 에 프로젝트가 있는 경우)":"프로젝트 폴더 안의 data\\share 폴더에 만들어집니다.";
+ $("packpath").textContent=term()==="wsl"?"탐색기 주소창에 \\\\wsl$\\Ubuntu\\home\\<사용자>\\group_3\\ai\\subject7\\data\\share 를 붙여넣으면 파일이 보입니다. (WSL 에 프로젝트가 있는 경우)":"프로젝트 폴더 안의 data\\share 폴더에 만들어집니다.";
  store.set("rv-who",n);store.set("rv-term",term())}
 sel.onchange=render;document.querySelectorAll("input[name=term]").forEach(r=>r.onchange=render);render();
 const steps=[...document.querySelectorAll("#tab-rv .step")];

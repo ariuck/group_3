@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/06_train_baseline.py                       # 공식 Version → baseline_v5
 python scripts/06_train_baseline.py --version kimchi_v4   # 지난 Version 재현 → baseline_v4
 ```

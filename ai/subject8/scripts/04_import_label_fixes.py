@@ -4,8 +4,8 @@
     python scripts/04_import_label_fixes.py --apply    # data/label_fixes/kimchi_v3/ 로 복사 + 변경 기록
 
 흐름:
-    group_3/subject7 라벨링 프로그램에서 data/final 폴더를 열어 고치고 저장
-      → group_3/subject7/data/work/_RAW밖/<사진이름>.txt   (RAW 밖 폴더라 검수표에는 기록되지 않음)
+    group_3/ai/subject7 라벨링 프로그램에서 data/final 폴더를 열어 고치고 저장
+      → group_3/ai/subject7/data/work/_RAW밖/<사진이름>.txt   (RAW 밖 폴더라 검수표에는 기록되지 않음)
       → 이 스크립트가 원본(subject7/data/final/labels)과 비교해 바뀐 TXT 만 data/label_fixes/kimchi_v3/ 로 복사
       → python scripts/03_build_split.py --version kimchi_v3 --copy-files
 
@@ -57,7 +57,7 @@ def compare(orig, new):
 
 def main():
     parser = argparse.ArgumentParser(description="라벨링 프로그램 수정본 → kimchi_v3 라벨 수정본")
-    parser.add_argument("--src", default=str(DEFAULT_SRC), help="고친 TXT 가 저장된 폴더 (기본: group_3/subject7/data/work/_RAW밖)")
+    parser.add_argument("--src", default=str(DEFAULT_SRC), help="고친 TXT 가 저장된 폴더 (기본: group_3/ai/subject7/data/work/_RAW밖)")
     parser.add_argument("--apply", action="store_true", help="실제로 복사하고 변경 기록을 쓴다")
     args = parser.parse_args()
 

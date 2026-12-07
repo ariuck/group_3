@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python manifests/kimchi_v5_draft/tools/features.py <작업폴더>/features.pkl
 ```
 

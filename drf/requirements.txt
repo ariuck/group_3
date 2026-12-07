@@ -1,7 +1,9 @@
 # drf (김치워리어 운영 DB · API) — 설치: pip install -r requirements.txt
-Django==6.1.3
+asgiref==3.13.0
+django==6.1.3
 djangorestframework==3.18.3
-psycopg2-binary==2.9.13   # PostgreSQL 드라이버
+sqlparse==0.6.1
+psycopg[binary]==3.3.2    # PostgreSQL 드라이버
 python-dotenv==1.2.4      # .env 의 DB 접속 정보 읽기
 pandas==3.1.0             # STEP 09 Silver · Gold 집계
 pyarrow==22.0.0           # Parquet 저장

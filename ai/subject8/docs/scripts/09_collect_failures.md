@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/09_collect_failures.py                                # 공식 Baseline → failure_*.csv
 python scripts/09_collect_failures.py --model exp002_v5_imgsz1920    # 다른 모델 → exp002_v5_imgsz1920_failure_*.csv
 ```

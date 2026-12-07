@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np, pandas as pd, cv2
 
 d = sys.argv[1]
-ROOT = Path.home() / "group_3/subject8"
+ROOT = Path.home() / "group_3/ai/subject8"
 df = pd.read_pickle(d + "/features.pkl")
 imgs = {p.name: p for p in list((ROOT / "data/yolo/images").rglob("*.jpg")) + list((ROOT / "data/bridge_holdout/images").glob("*.jpg"))}
 sift = cv2.SIFT_create(nfeatures=400)

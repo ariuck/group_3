@@ -7,7 +7,7 @@
 ## 사용법
 
 ```bash
-cd subject8
+cd ai/subject8
 python scripts/05_smoke_train.py              # 3 epoch, imgsz 640, batch 16
 python scripts/05_smoke_train.py --overwrite  # runs/smoke_v1 을 지우고 다시
 ```

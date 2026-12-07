@@ -1,4 +1,7 @@
-from django.http import HttpResponse
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
 
+
+@api_view(["GET"])
 def index(request):
-    return HttpResponse("Hello, world. You're at the ai_gateway index.")
+    return Response({"app": "ai_gateway", "message": "Hello, world. You're at the ai-gateway index."})
