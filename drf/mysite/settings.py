@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     # 김치워리어 운영 DB (DB 설계 v1.1)
     'accounts',
     'inspections',
@@ -38,6 +39,18 @@ INSTALLED_APPS = [
 
 # 커스텀 사용자 (accounts_user). 첫 migrate 전에 지정해야 한다.
 AUTH_USER_MODEL = 'accounts.User'
+
+# 로그인 화면(SCR-02)을 만들기 전까지는 Django Admin 로그인을 쓴다
+LOGIN_URL = '/admin/login/'
+
+# DRF: 웹 화면은 세션 쿠키 인증 (POST 는 X-CSRFToken), 기본은 로그인 필요
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+}
+
+# STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
+LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

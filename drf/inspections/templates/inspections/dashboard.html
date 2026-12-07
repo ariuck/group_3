@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관리자 대시보드 · 김치워리어</title>
+<style>
+  /* 색은 역할(token)로만 쓴다. 판정 3색 = 범주형 1·2·3번 (밝은/어두운 화면 각각 검증된 값) */
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f7f9; --surface-1: #ffffff; --border: #e3e5e8;
+    --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
+    --series-ok: #257de0; --series-ng: #f47230; --series-unknown: #00b894;
+    --accent: #257de0; --danger-text: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+      --series-ok: #338ced; --series-ng: #e76624; --series-unknown: #00a888;
+      --accent: #338ced; --danger-text: #f97066;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+    --series-ok: #338ced; --series-ng: #e76624; --series-unknown: #00a888;
+    --accent: #338ced; --danger-text: #f97066;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+  header.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px;
+               background: var(--surface-1); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header.top h1 { font-size: 16px; margin: 0; }
+  nav a { color: var(--text-secondary); text-decoration: none; margin-right: 16px; }
+  nav a.on { color: var(--text-primary); font-weight: 700; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+  .bar label { color: var(--text-secondary); }
+  .bar input, .bar select, button { font: inherit; color: var(--text-primary); background: var(--surface-1);
+       border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .spacer { flex: 1; }
+  .muted { color: var(--text-secondary); }
+  .msg { min-height: 20px; margin: -8px 0 12px; color: var(--danger-text); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .k { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .card .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .card .s { color: var(--text-secondary); font-size: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: 16px; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+  .panel h2 { font-size: 15px; margin: 0 0 2px; }
+  .panel .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 10px; }
+  .chart { position: relative; height: 280px; }
+  .empty { display: none; height: 280px; align-items: center; justify-content: center; color: var(--text-secondary); }
+  details { margin-top: 8px; }
+  summary { color: var(--text-secondary); cursor: pointer; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  td.num, th.num { text-align: right; }
+  td.msgcell { white-space: normal; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .table-wrap { overflow-x: auto; }
+  .failures { margin-top: 16px; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>배추 이물검출 · 품질 분석</h1>
+  <nav>
+    <a href="#" class="muted" title="SCR-03 (준비 중)">검사</a>
+    <a href="#" class="muted" title="SCR-05 (준비 중)">인수인계</a>
+    <a href="/dashboard/" class="on">대시보드</a>
+    <a href="/admin/">관리</a>
+  </nav>
+  <div class="spacer"></div>
+  <span class="muted">{{ request.user.username }}</span>
+</header>
+
+<main>
+  <div class="bar">
+    <label for="from">기간</label>
+    <input type="date" id="from"> <span class="muted">~</span> <input type="date" id="to">
+    <select id="shift" aria-label="교대">
+      <option value="">전체 교대</option>
+      <option value="DAY">주간 DAY 08~16</option>
+      <option value="NIGHT">야간 NIGHT 16~24</option>
+      <option value="OFF_SHIFT">심야 OFF_SHIFT 00~08</option>
+    </select>
+    <button id="btnLoad">조회</button>
+    <div class="spacer"></div>
+    <span class="muted" id="lastGen">마지막 생성: -</span>
+    <button class="primary" id="btnRefresh" title="D-01 Bronze → Silver → Gold 재집계">데이터 갱신</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+
+  <section class="cards" aria-label="KPI 카드">
+    <div class="card"><div class="k">전체 검사 <small>KPI-01</small></div><div class="v" id="kTotal">-</div><div class="s">결과가 나온 검사 수</div></div>
+    <div class="card"><div class="k"><span class="dot" style="background:var(--series-ok)"></span>정상 OK</div><div class="v" id="kOk">-</div></div>
+    <div class="card"><div class="k"><span class="dot" style="background:var(--series-ng)"></span>불량 NG</div><div class="v" id="kNg">-</div></div>
+    <div class="card"><div class="k"><span class="dot" style="background:var(--series-unknown)"></span>판정보류</div><div class="v" id="kUnk">-</div><div class="s" id="kUnkRate">판정보류율 -</div></div>
+    <div class="card"><div class="k">불량률 <small>KPI-05</small></div><div class="v" id="kNgRate">-</div><div class="s">NG ÷ (OK + NG)</div></div>
+    <div class="card"><div class="k">작업 실패율 <small>KPI-07</small></div><div class="v" id="kFail">-</div><div class="s" id="kFailSub">FAILED ÷ 끝난 작업</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>교대별 검사 현황</h2><div class="sub">D-04 · mart_shift · AI 판정 기준</div>
+      <div class="chart"><canvas id="cShift" aria-label="교대별 OK NG 판정보류 누적 막대"></canvas></div>
+      <div class="empty" id="eShift">해당 기간 데이터가 없어요</div>
+      <details><summary>표로 보기</summary><div class="table-wrap"><table id="tShift"></table></div></details>
+    </div>
+    <div class="panel">
+      <h2>이물 유형별 검출</h2><div class="sub">D-05 · mart_defect_type · 확정 이물(신뢰도 ≥ NG 기준) 수, 많은 순</div>
+      <div class="chart"><canvas id="cDefect" aria-label="이물 유형별 검출 수 가로 막대"></canvas></div>
+      <div class="empty" id="eDefect">해당 기간 데이터가 없어요</div>
+      <details><summary>표로 보기</summary><div class="table-wrap"><table id="tDefect"></table></div></details>
+    </div>
+    <div class="panel">
+      <h2>장치별 검사 현황</h2><div class="sub">D-06 · mart_device · 장치는 Job 기준 (KPI-09) · 판정보류율은 툴팁 · 표</div>
+      <div class="chart"><canvas id="cDevice" aria-label="장치별 OK NG 판정보류 누적 가로 막대"></canvas></div>
+      <div class="empty" id="eDevice">해당 기간 데이터가 없어요</div>
+      <details><summary>표로 보기</summary><div class="table-wrap"><table id="tDevice"></table></div></details>
+    </div>
+    <div class="panel">
+      <h2>모델별 평균 응답시간</h2><div class="sub">D-07 · mart_model · AI 서버 호출(ai_http) 평균 ms (KPI-08)</div>
+      <div class="chart"><canvas id="cModel" aria-label="모델 버전별 평균 응답시간 막대"></canvas></div>
+      <div class="empty" id="eModel">해당 기간 데이터가 없어요</div>
+      <details><summary>표로 보기</summary><div class="table-wrap"><table id="tModel"></table></div></details>
+    </div>
+  </section>
+
+  <section class="panel failures">
+    <h2>최근 작업 실패</h2><div class="sub">D-08 · InspectionJob status = FAILED · 재시도는 /review/ (R-03)</div>
+    <div class="table-wrap"><table id="tFail"></table></div>
+    <div class="pager"><button id="pPrev">이전</button><span class="muted" id="pInfo"></span><button id="pNext">다음</button></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  const API = "/api/v1";
+  const SHIFT_KO = { OFF_SHIFT: "심야", DAY: "주간", NIGHT: "야간" };
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n === null || n === undefined ? "N/A" : Number(n).toLocaleString("ko-KR"));
+  const pct = (n) => (n === null || n === undefined ? "N/A" : `${n.toFixed(1)}%`);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const csrf = () => (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
+  const charts = {};
+  let failPage = 1;
+
+  // 기본 기간: 이번 달 1일 ~ 오늘 (KST 브라우저 기준)
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("from").value = today.slice(0, 8) + "01";
+  $("to").value = today;
+
+  function query(extra = {}) {
+    const p = new URLSearchParams({ from: $("from").value, to: $("to").value, ...extra });
+    for (const [k, v] of [...p]) if (!v) p.delete(k);
+    return p.toString();
+  }
+  async function get(path, extra) {
+    const r = await fetch(`${API}${path}?${query(extra)}`, { credentials: "same-origin" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(body.message || r.statusText), { code: body.code, status: r.status });
+    return body;
+  }
+
+  // ── 공통 차트 옵션: 얇은 막대 · 4px 둥근 끝 · 흐린 격자 · 막대 사이 2px 표면색 간격 ──
+  function baseOptions({ horizontal = false, stacked = false, legend = false, unit = "" } = {}) {
+    const text = css("--text-secondary"), grid = css("--grid");
+    const valueAxis = { stacked, beginAtZero: true, grid: { color: grid }, border: { display: false },
+                        ticks: { color: text, precision: 0, callback: (v) => `${Number(v).toLocaleString("ko-KR")}${unit}` } };
+    const catAxis = { stacked, grid: { display: false }, border: { color: grid }, ticks: { color: text } };
+    return {
+      indexAxis: horizontal ? "y" : "x", maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: legend, position: "top", align: "start",
+                  labels: { color: css("--text-primary"), boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 3 } },
+        tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${Number(c.raw).toLocaleString("ko-KR")}${unit}` } },
+      },
+      scales: horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
+    };
+  }
+  function bar(label, data, colorVar, extra = {}) {
+    return { label, data, backgroundColor: css(colorVar), borderColor: css("--surface-1"), borderWidth: 2,
+             borderSkipped: false, borderRadius: 4, maxBarThickness: 28, ...extra };
+  }
+  function draw(key, config, hasData) {
+    $(`c${key}`).parentElement.style.display = hasData ? "block" : "none";
+    $(`e${key}`).style.display = hasData ? "none" : "flex";
+    charts[key]?.destroy();
+    if (hasData) charts[key] = new Chart($(`c${key}`), config);
+  }
+  function table(id, head, rows) {
+    $(id).innerHTML = `<thead><tr>${head.map((h) => `<th class="${h[1] || ""}">${h[0]}</th>`).join("")}</tr></thead>` +
+      `<tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${head[i][1] || ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  }
+
+  async function loadSummary() {
+    const s = await get("/dashboard/summary/", { shift: $("shift").value });
+    $("kTotal").textContent = fmt(s.total);
+    $("kOk").textContent = fmt(s.ok);
+    $("kNg").textContent = fmt(s.ng);
+    $("kUnk").textContent = fmt(s.unknown);
+    $("kUnkRate").textContent = `판정보류율 ${pct(s.unknown_rate_pct)} (KPI-06)`;
+    $("kNgRate").textContent = pct(s.ng_rate_pct);
+    $("kFail").textContent = pct(s.job_fail_rate_pct);
+    $("kFailSub").textContent = `FAILED ${fmt(s.failed_job_count)} ÷ 끝난 작업 ${fmt(s.finished_job_count)}`;
+  }
+
+  async function loadShifts() {
+    const d = await get("/dashboard/shifts/");
+    // 날짜 × 교대 → 막대 1개 = 한 교대 (OK · NG · 판정보류 누적)
+    const rows = d.rows;
+    // x축: 날짜는 그날 첫 교대 막대에만, 날짜가 많으면 건너뛰며 표시 (툴팁에는 날짜 + 교대 전체)
+    const firstOfDay = rows.map((r, i) => i === 0 || rows[i - 1].date !== r.date);
+    const days = firstOfDay.filter(Boolean).length, step = Math.max(1, Math.ceil(days / 10));
+    let dayNo = -1;
+    const tickText = rows.map((r, i) => (firstOfDay[i] && ++dayNo % step === 0 ? r.date.slice(5) : ""));
+    const opts = baseOptions({ stacked: true, legend: true });
+    Object.assign(opts.scales.x.ticks, { autoSkip: false, maxRotation: 0, callback: (v, i) => tickText[i] });
+    opts.plugins.tooltip.callbacks.title = (items) => {
+      const r = rows[items[0].dataIndex];
+      return `${r.date} ${SHIFT_KO[r.shift]} (${r.shift}) · 전체 ${fmt(r.total)} · 불량률 ${pct(r.ng_rate_pct)}`;
+    };
+    draw("Shift", { type: "bar", data: { labels: rows.map((r) => `${r.date} ${r.shift}`), datasets: [
+      bar("정상 OK", rows.map((r) => r.ok), "--series-ok", { borderRadius: 0, maxBarThickness: 18 }),
+      bar("불량 NG", rows.map((r) => r.ng), "--series-ng", { borderRadius: 0, maxBarThickness: 18 }),
+      bar("판정보류", rows.map((r) => r.unknown), "--series-unknown", { borderRadius: { topLeft: 4, topRight: 4 }, maxBarThickness: 18 }),
+    ] }, options: opts }, rows.length > 0);
+    table("tShift", [["교대"], ["OK", "num"], ["NG", "num"], ["판정보류", "num"], ["전체", "num"], ["불량률", "num"]],
+      d.by_shift.map((r) => [`${SHIFT_KO[r.shift]} ${r.shift}`, fmt(r.ok), fmt(r.ng), fmt(r.unknown), fmt(r.total), pct(r.ng_rate_pct)]));
+  }
+
+  async function loadDefects() {
+    const d = await get("/dashboard/defect-types/");
+    draw("Defect", { type: "bar", data: { labels: d.items.map((i) => i.class_label_ko),
+      datasets: [bar("검출 수", d.items.map((i) => i.count), "--series-ng")] },
+      options: baseOptions({ horizontal: true }) }, d.items.length > 0);
+    table("tDefect", [["클래스"], ["영문명"], ["검출 수", "num"]],
+      d.items.map((i) => [`${i.class_id} ${esc(i.class_label_ko)}`, esc(i.class_name), fmt(i.count)]));
+  }
+
+  async function loadDevices() {
+    const d = await get("/dashboard/devices/");
+    // 장치마다 OK · NG · 판정보류 누적 (교대별 차트와 같은 색 = 같은 판정)
+    const devOpts = baseOptions({ horizontal: true, stacked: true, legend: true });
+    devOpts.plugins.tooltip.callbacks.title = (items) => {
+      const i = d.items[items[0].dataIndex];
+      return `${i.device_id} (${i.line_name}) · 전체 ${fmt(i.total)} · 판정보류율 ${pct(i.unknown_rate_pct)}`;
+    };
+    draw("Device", { type: "bar", data: { labels: d.items.map((i) => i.device_id), datasets: [
+      bar("정상 OK", d.items.map((i) => i.total - i.ng - i.unknown), "--series-ok", { borderRadius: 0 }),
+      bar("불량 NG", d.items.map((i) => i.ng), "--series-ng", { borderRadius: 0 }),
+      bar("판정보류", d.items.map((i) => i.unknown), "--series-unknown",
+          { borderRadius: { topRight: 4, bottomRight: 4 } }),
+    ] }, options: devOpts }, d.items.length > 0);
+    table("tDevice", [["장치"], ["라인"], ["검사", "num"], ["NG", "num"], ["판정보류", "num"], ["판정보류율", "num"]],
+      d.items.map((i) => [esc(i.device_id), esc(i.line_name), fmt(i.total), fmt(i.ng), fmt(i.unknown), pct(i.unknown_rate_pct)]));
+  }
+
+  async function loadModels() {
+    const d = await get("/dashboard/models/");
+    const items = d.items.filter((i) => i.avg_ai_http_ms !== null);
+    draw("Model", { type: "bar", data: { labels: items.map((i) => `${i.model_key} ${i.model_version}`),
+      datasets: [bar("평균 ai_http", items.map((i) => i.avg_ai_http_ms), "--series-ok")] },
+      options: baseOptions({ horizontal: true, unit: " ms" }) }, items.length > 0);
+    table("tModel", [["모델"], ["버전"], ["추론 수", "num"], ["평균 ai_http", "num"], ["평균 추론", "num"]],
+      d.items.map((i) => [esc(i.model_key), esc(i.model_version), fmt(i.event_count),
+        i.avg_ai_http_ms === null ? "N/A" : `${i.avg_ai_http_ms} ms`, i.avg_inference_ms === null ? "N/A" : `${i.avg_inference_ms} ms`]));
+  }
+
+  async function loadFailures() {
+    const d = await get("/dashboard/failures/", { page: failPage, page_size: 10 });
+    if (!d.items.length) {
+      $("tFail").innerHTML = `<tbody><tr><td class="muted">실패한 작업이 없어요</td></tr></tbody>`;
+    } else {
+      table("tFail", [["발생 시각 (KST)"], ["교대"], ["장치"], ["라인"], ["오류 코드"], ["오류 메시지"], ["재시도"]],
+        d.items.map((i) => [new Date(i.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
+          SHIFT_KO[i.shift], esc(i.device_id), esc(i.line_name), esc(i.error_code),
+          `<span title="요청 ID ${esc(i.request_id)}">${esc(i.error_message)}</span>`, i.retried ? "함" : "-"]));
+      $("tFail").querySelectorAll("td:nth-child(6)").forEach((td) => td.classList.add("msgcell"));
+    }
+    $("pInfo").textContent = d.count ? `${d.page} / ${d.num_pages} 쪽 · ${fmt(d.count)}건` : "";
+    $("pPrev").disabled = d.page <= 1;
+    $("pNext").disabled = d.page >= d.num_pages;
+  }
+
+  async function loadLatest() {
+    try {
+      const s = await get("/marts/latest/");
+      const t = new Date(s.generated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
+      $("lastGen").textContent = `마지막 생성: ${t} · 원본 ${fmt(s.source_count)}건`;
+      return true;
+    } catch (e) {
+      if (e.code === "NO_SNAPSHOT") { $("lastGen").textContent = "마지막 생성: 없음"; return false; }
+      throw e;
+    }
+  }
+
+  async function loadAll() {
+    $("msg").textContent = "";
+    if ($("from").value && $("to").value && $("from").value > $("to").value) {
+      $("msg").textContent = "시작일이 종료일보다 늦어요."; return;
+    }
+    $("btnLoad").disabled = true;
+    try {
+      failPage = 1;
+      const has = await loadLatest();
+      if (!has) $("msg").textContent = "아직 Data Mart 가 없어요. [데이터 갱신]을 눌러 만들어 주세요.";
+      else await Promise.all([loadSummary(), loadShifts(), loadDefects(), loadDevices(), loadModels()]);
+      await loadFailures();
+    } catch (e) {
+      $("msg").textContent = e.status === 403 ? "관리자만 볼 수 있어요. 다시 로그인해 주세요." : `조회 실패: ${e.message}`;
+    } finally {
+      $("btnLoad").disabled = false;
+    }
+  }
+
+  $("btnLoad").addEventListener("click", loadAll);
+  $("shift").addEventListener("change", () => loadSummary().catch((e) => ($("msg").textContent = e.message)));
+  $("pPrev").addEventListener("click", () => { failPage--; loadFailures(); });
+  $("pNext").addEventListener("click", () => { failPage++; loadFailures(); });
+  $("btnRefresh").addEventListener("click", async () => {
+    if (!confirm("집계에 시간이 걸릴 수 있어요. 갱신할까요?")) return;
+    $("btnRefresh").disabled = true; $("msg").textContent = "집계 중…";
+    try {
+      const r = await fetch(`${API}/marts/refresh/`, { method: "POST", credentials: "same-origin",
+                                                     headers: { "X-CSRFToken": csrf() } });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.message || r.statusText);
+      await loadAll();
+      $("msg").textContent = "";
+    } catch (e) {
+      $("msg").textContent = `갱신에 실패했어요: ${e.message} (기존 데이터는 그대로예요)`;
+    } finally {
+      $("btnRefresh").disabled = false;
+    }
+  });
+  // 화면 테마가 바뀌면 차트 색도 다시
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", loadAll);
+  loadAll();
+})();
+</script>
+</body>
+</html>

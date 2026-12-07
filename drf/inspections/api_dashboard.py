@@ -1,0 +1,244 @@
+"""관리자 대시보드 API (API 명세서 v1.1 · 06 관리자 대시보드 D-01 ~ D-08, FR-17 ~ 23).
+
+- 권한: 관리자(is_staff) 전용 · 세션 인증 (POST 는 X-CSRFToken)
+- D-03 ~ D-07 은 마지막 MartSnapshot 의 Mart 파일을 읽는다. 스냅샷이 없으면 404 NO_SNAPSHOT
+- D-08 은 운영 DB(InspectionJob)를 직접 조회한다
+- 기간 ?from=YYYY-MM-DD&to=YYYY-MM-DD 는 KST 날짜, 생략하면 전체
+- 분모 0 비율은 null (화면에서 N/A)
+"""
+from datetime import datetime, time, timedelta
+
+import pandas as pd
+from django.core.paginator import Paginator
+from django.db.models import Exists, OuterRef
+from rest_framework import status
+from rest_framework.permissions import IsAdminUser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import InspectionJob, MartSnapshot
+from .services.lakehouse import MartValidationError, parse_date, read_mart, refresh_marts
+from .services.shifts import KST, SHIFT_ORDER, kst_date_shift
+
+
+def _rate(num, den):
+    return None if not den else round(num / den * 100, 1)
+
+
+def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
+    return Response({"code": code, "message": message}, status=http)
+
+
+def _snapshot_info(s: MartSnapshot):
+    return {
+        "id": s.id,
+        "generated_at": s.generated_at,
+        "source_count": s.source_count,
+        "output_dir": s.output_dir,
+        "range": s.summary.get("range"),
+        "rows": s.summary.get("rows"),
+    }
+
+
+class DashboardAPIView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def date_range(self, request):
+        try:
+            d_from = parse_date(request.query_params.get("from"))
+            d_to = parse_date(request.query_params.get("to"))
+        except ValueError:
+            return None, None, _error("INVALID_DATE", "날짜는 YYYY-MM-DD 형식이어야 합니다.")
+        if d_from and d_to and d_from > d_to:
+            return None, None, _error("INVALID_RANGE", "시작일이 종료일보다 늦습니다.")
+        return d_from, d_to, None
+
+    @staticmethod
+    def filter_dates(df, d_from, d_to):
+        if len(df) == 0:
+            return df
+        if d_from:
+            df = df[df["date"] >= d_from]
+        if d_to:
+            df = df[df["date"] <= d_to]
+        return df
+
+
+class MartViewMixin(DashboardAPIView):
+    """D-03 ~ D-07 공통: 스냅샷 확인 → 기간 필터 → self.build(df, request)."""
+
+    mart_name = ""
+
+    def get(self, request):
+        snapshot = MartSnapshot.objects.order_by("-generated_at").first()
+        if snapshot is None:
+            return _error("NO_SNAPSHOT", "아직 Data Mart 가 없습니다. 먼저 [데이터 갱신]을 실행하세요.",
+                          status.HTTP_404_NOT_FOUND)
+        d_from, d_to, err = self.date_range(request)
+        if err:
+            return err
+        df = self.filter_dates(read_mart(snapshot, self.mart_name), d_from, d_to)
+        body = self.build(df, request)
+        body["snapshot"] = {"id": snapshot.id, "generated_at": snapshot.generated_at}
+        body["from"], body["to"] = d_from, d_to
+        return Response(body)
+
+    def build(self, df, request):  # pragma: no cover - 하위 클래스가 구현
+        raise NotImplementedError
+
+
+class MartRefreshView(DashboardAPIView):
+    """D-01 POST /api/v1/marts/refresh/ — Bronze → Silver → Gold, MartSnapshot 1줄."""
+
+    def post(self, request):
+        try:
+            snapshot = refresh_marts()
+        except MartValidationError as e:
+            return _error("MART_VALIDATION_FAILED", str(e), status.HTTP_500_INTERNAL_SERVER_ERROR)
+        body = _snapshot_info(snapshot)
+        body["totals"] = snapshot.summary.get("totals")
+        body["elapsed_ms"] = snapshot.summary.get("elapsed_ms")
+        return Response(body, status=status.HTTP_201_CREATED)
+
+
+class MartLatestView(DashboardAPIView):
+    """D-02 GET /api/v1/marts/latest/ — 마지막 생성 정보."""
+
+    def get(self, request):
+        snapshot = MartSnapshot.objects.order_by("-generated_at").first()
+        if snapshot is None:
+            return _error("NO_SNAPSHOT", "아직 Data Mart 가 없습니다.", status.HTTP_404_NOT_FOUND)
+        return Response(_snapshot_info(snapshot))
+
+
+class SummaryView(MartViewMixin):
+    """D-03 GET /api/v1/dashboard/summary/?from=&to=&shift= — 상단 KPI 카드 (mart_shift)."""
+
+    mart_name = "mart_shift"
+
+    def build(self, df, request):
+        shift = request.query_params.get("shift")
+        if shift:
+            df = df[df["shift"] == shift] if len(df) else df
+        s = {c: int(df[c].sum()) if len(df) else 0 for c in
+             ["ok_count", "ng_count", "unknown_count", "total_count", "finished_job_count", "failed_job_count"]}
+        return {
+            "shift": shift or None,
+            "total": s["total_count"],                                        # KPI-01
+            "ok": s["ok_count"],                                              # KPI-02
+            "ng": s["ng_count"],                                              # KPI-03
+            "unknown": s["unknown_count"],                                    # KPI-04 판정보류 수
+            "ng_rate_pct": _rate(s["ng_count"], s["ok_count"] + s["ng_count"]),  # KPI-05
+            "unknown_rate_pct": _rate(s["unknown_count"], s["total_count"]),     # KPI-06
+            "finished_job_count": s["finished_job_count"],
+            "failed_job_count": s["failed_job_count"],
+            "job_fail_rate_pct": _rate(s["failed_job_count"], s["finished_job_count"]),  # KPI-07
+        }
+
+
+class ShiftsView(MartViewMixin):
+    """D-04 GET /api/v1/dashboard/shifts/?from=&to= — 날짜 × 교대별 OK / NG / UNKNOWN."""
+
+    mart_name = "mart_shift"
+
+    def build(self, df, request):
+        rows = [
+            {"date": r.date, "shift": r.shift, "ok": int(r.ok_count), "ng": int(r.ng_count),
+             "unknown": int(r.unknown_count), "total": int(r.total_count),
+             "ng_rate_pct": None if pd.isna(r.ng_rate_pct) else float(r.ng_rate_pct),
+             "failed_job_count": int(r.failed_job_count)}
+            for r in df.itertuples()
+        ]
+        by_shift = []
+        for sh in SHIFT_ORDER:
+            part = df[df["shift"] == sh] if len(df) else df
+            ok, ng, unk = (int(part[c].sum()) if len(part) else 0 for c in ("ok_count", "ng_count", "unknown_count"))
+            by_shift.append({"shift": sh, "ok": ok, "ng": ng, "unknown": unk, "total": ok + ng + unk,
+                             "ng_rate_pct": _rate(ng, ok + ng)})
+        return {"rows": rows, "by_shift": by_shift}
+
+
+class DefectTypesView(MartViewMixin):
+    """D-05 GET /api/v1/dashboard/defect-types/?from=&to= — 클래스별 확정 이물 수 (많은 순)."""
+
+    mart_name = "mart_defect_type"
+
+    def build(self, df, request):
+        if len(df) == 0:
+            return {"items": [], "total": 0}
+        g = (df.groupby(["class_id", "class_name", "class_label_ko"], as_index=False)["detection_count"].sum()
+             .sort_values(["detection_count", "class_id"], ascending=[False, True]))
+        items = [{"class_id": int(r.class_id), "class_name": r.class_name, "class_label_ko": r.class_label_ko,
+                  "count": int(r.detection_count)} for r in g.itertuples()]
+        return {"items": items, "total": int(g["detection_count"].sum())}
+
+
+class DevicesView(MartViewMixin):
+    """D-06 GET /api/v1/dashboard/devices/?from=&to= — 장치별 검사 · 판정보류 수 (장치는 Job 기준)."""
+
+    mart_name = "mart_device"
+
+    def build(self, df, request):
+        if len(df) == 0:
+            return {"items": []}
+        g = df.groupby(["device_id", "line_name"], as_index=False)[["total_count", "ng_count", "unknown_count"]].sum()
+        items = [{"device_id": r.device_id, "line_name": r.line_name, "total": int(r.total_count),
+                  "ng": int(r.ng_count), "unknown": int(r.unknown_count),
+                  "unknown_rate_pct": _rate(r.unknown_count, r.total_count)} for r in g.itertuples()]
+        return {"items": items}
+
+
+class ModelsView(MartViewMixin):
+    """D-07 GET /api/v1/dashboard/models/?from=&to= — 모델 버전별 추론 수 · 평균 ai_http (가중 평균)."""
+
+    mart_name = "mart_model"
+
+    def build(self, df, request):
+        if len(df) == 0:
+            return {"items": []}
+        g = df.groupby(["model_key", "model_version"], as_index=False)[
+            ["event_count", "sum_ai_http_ms", "ai_http_count", "sum_inference_ms", "inference_count"]].sum()
+        items = [{
+            "model_key": r.model_key, "model_version": r.model_version, "event_count": int(r.event_count),
+            "avg_ai_http_ms": None if not r.ai_http_count else round(r.sum_ai_http_ms / r.ai_http_count, 1),
+            "avg_inference_ms": None if not r.inference_count else round(r.sum_inference_ms / r.inference_count, 1),
+        } for r in g.itertuples()]
+        return {"items": items}
+
+
+class FailuresView(DashboardAPIView):
+    """D-08 GET /api/v1/dashboard/failures/?from=&to=&page=&page_size= — FAILED Job 목록 (최근 순)."""
+
+    def get(self, request):
+        d_from, d_to, err = self.date_range(request)
+        if err:
+            return err
+        qs = (
+            InspectionJob.objects.filter(status=InspectionJob.Status.FAILED)
+            .select_related("device")
+            .annotate(retried=Exists(InspectionJob.objects.filter(retry_of=OuterRef("pk"))))
+        )
+        if d_from:
+            qs = qs.filter(created_at__gte=datetime.combine(d_from, time.min, tzinfo=KST))
+        if d_to:
+            qs = qs.filter(created_at__lt=datetime.combine(d_to + timedelta(days=1), time.min, tzinfo=KST))
+        qs = qs.order_by("-created_at")
+        try:
+            page_size = min(max(int(request.query_params.get("page_size", 20)), 1), 100)
+            page_no = max(int(request.query_params.get("page", 1)), 1)
+        except ValueError:
+            return _error("INVALID_PAGE", "page · page_size 는 숫자여야 합니다.")
+        page = Paginator(qs, page_size).get_page(page_no)
+        items = []
+        for j in page.object_list:
+            msg = j.error_message or ""
+            d, sh = kst_date_shift(j.created_at)
+            items.append({
+                "job_id": j.id, "created_at": j.created_at, "date": d, "shift": sh,
+                "device_id": j.device.device_id, "line_name": j.device.line_name,
+                "error_code": msg.split(":", 1)[0].strip() if msg else None,  # 규칙: error_message 앞 코드
+                "error_message": msg, "request_id": j.request_id,
+                "retried": j.retried,
+            })
+        return Response({"count": page.paginator.count, "page": page.number,
+                         "page_size": page_size, "num_pages": page.paginator.num_pages, "items": items})
