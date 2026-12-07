@@ -1,8 +1,14 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# drf/.env 의 접속 정보를 환경변수로 읽는다 (.env 는 Git 제외, 예시는 .env.example).
+# 이미 설정된 환경변수가 있으면 그 값이 우선한다.
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -21,7 +27,7 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     'rest_framework',                     # DRF
-    'kimchi.apps.KimchiConfig',           # 김치 앱
+    'kimchi.apps.KimchiConfig',           # 김치 앱: 운영 DB 11개 테이블 · REST API · Data Mart · 대시보드 (v1.1)
     'ai_gateway.apps.AiGatewayConfig',    # AI 게이트웨이 앱
     'django.contrib.admin',
     'django.contrib.auth',
@@ -82,8 +88,14 @@ if os.environ.get('POSTGRES_DB'):
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 
-# STEP 08: 사용자 모델 교체 (첫 migrate 전에 지정해야 함)
+# STEP 08: 사용자 모델 (DB 설계 v1.1 accounts_user 테이블). 첫 migrate 전에 지정해야 한다.
 AUTH_USER_MODEL = 'kimchi.User'
+
+# 로그인 화면(SCR-02)을 만들기 전까지는 Django Admin 로그인을 쓴다
+LOGIN_URL = '/admin/login/'
+
+# STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
+LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
 
 # Password validation
@@ -130,4 +142,23 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
+}
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+# DRF: 1차 세션+CSRF 인증 (추후 JWTAuthentication 추가 시 이 설정만 확장)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
+    'PAGE_SIZE': 20,
 }
