@@ -1,7 +1,7 @@
 """시연·집계 검증용 검사 데이터 만들기 (STEP 09).
 
 컨베이어 라인이 하루 24시간(세 교대) 돌았다고 가정하고 Job · Event · DetectionResult 를 만든다.
-판정은 services.decision.decide() 로 계산하므로 실제 판정 규칙과 같다.
+판정은 kimchi.services.evaluate_detections() 로 계산하므로 실제 검사(I-01)와 같은 규칙이다.
 만든 데이터는 input_ref 가 'demo/' 로 시작해서 --clear 로 이것만 지울 수 있다.
 
     python manage.py seed_demo                 # 최근 14일, 장치당 하루 40건
@@ -14,7 +14,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from inspections.models import (
+from kimchi.models import (
     AIModel,
     DecisionRule,
     DetectionClass,
@@ -23,8 +23,8 @@ from inspections.models import (
     InferenceEvent,
     InspectionJob,
 )
-from inspections.services.decision import Box, decide
-from inspections.services.shifts import KST
+from kimchi.services import evaluate_detections
+from kimchi.shifts import KST
 
 DEMO_PREFIX = "demo/"
 DEMO_DEVICES = [  # (장치 코드, 이름, 라인)
@@ -117,39 +117,40 @@ class Command(BaseCommand):
         if rng.random() < 0.15:  # 버려지는 약한 박스
             boxes.append(self._box(rng, classes, rng.uniform(0.05, 0.24)))
 
-        verdict = decide(boxes, rule, classes)
+        decision, label, top_conf, reasons, saved = evaluate_detections(boxes, rule, classes)
         inference_ms = round(rng.uniform(18, 60), 1)
         event = InferenceEvent.objects.create(
             event_id=f"{dev.device_id}-{stamp:%Y%m%d-%H%M%S}-{seq:04d}",
             job=job,
             ai_model=model,
             decision_rule=rule,
-            predicted_label=verdict.predicted_label,
-            confidence=verdict.confidence,
-            decision=verdict.decision,
-            reasons=verdict.reasons,
+            predicted_label=label,
+            confidence=top_conf,
+            decision=decision,
+            reasons=reasons,
             details={"inference_ms": inference_ms, "width": 1280, "height": 720},
             captured_at=captured,
         )
         DetectionResult.objects.bulk_create(
             DetectionResult(
                 inference_event=event,
-                detection_class_id=b.class_id,
-                confidence=round(b.confidence, 4),
-                bbox_x1=b.bbox[0], bbox_y1=b.bbox[1], bbox_x2=b.bbox[2], bbox_y2=b.bbox[3],
+                detection_class_id=b["class_id"],
+                confidence=b["confidence"],
+                bbox_x1=b["bbox"][0], bbox_y1=b["bbox"][1], bbox_x2=b["bbox"][2], bbox_y2=b["bbox"][3],
             )
-            for b in verdict.saved
+            for b in saved
         )
         InspectionJob.objects.filter(pk=job.pk).update(
             status=InspectionJob.Status.SUCCESS,
             durations_ms={"ai_http": ai_http, "total": round(ai_http + rng.uniform(5, 30), 1)},
             created_at=captured,
         )
-        return verdict.decision
+        return decision
 
     @staticmethod
     def _box(rng, classes, conf):
         cid = rng.choices(list(CLASS_WEIGHTS), weights=list(CLASS_WEIGHTS.values()))[0]
         x1, y1 = rng.uniform(0, 0.8), rng.uniform(0, 0.8)
         w, h = rng.uniform(0.03, 0.15), rng.uniform(0.03, 0.15)
-        return Box(cid, conf, (round(x1, 4), round(y1, 4), round(min(x1 + w, 1), 4), round(min(y1 + h, 1), 4)))
+        return {"class_id": cid, "confidence": round(conf, 4),
+                "bbox": [round(x1, 4), round(y1, 4), round(min(x1 + w, 1), 4), round(min(y1 + h, 1), 4)]}

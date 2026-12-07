@@ -1,6 +1,6 @@
 """STEP 09 Data Mart · 대시보드 API 검증.
 
-실행: python manage.py test inspections
+실행: python manage.py test kimchi
 - 교대 경계(KST 07:59 / 08:00 / 15:59 / 16:00 / 23:59)와 UTC↔KST 날짜 바뀜
 - 운영 DB 건수 = Bronze = Silver = mart 합계 (정합성)
 - 확정 이물만 mart_defect_type 에 (0.25~0.50 · 사용 중지 클래스 제외)
@@ -18,15 +18,19 @@ from django.urls import reverse
 from .models import (
     AIModel, DecisionRule, DetectionClass, DetectionResult, Device, InferenceEvent, InspectionJob, MartSnapshot,
 )
-from .services.decision import Box, decide
-from .services.lakehouse import read_mart, refresh_marts
-from .services.shifts import KST, kst_date_shift
+from .lakehouse import read_mart, refresh_marts
+from .services import evaluate_detections
+from .shifts import KST, kst_date_shift
 
 TMP = tempfile.mkdtemp(prefix="lakehouse-test-")
 
 
 def kst(y, m, d, hh, mm=0):
     return datetime(y, m, d, hh, mm, tzinfo=KST)
+
+
+def boxes(pairs):
+    return [{"class_id": c, "confidence": p, "bbox": [0.1, 0.1, 0.2, 0.2]} for c, p in pairs]
 
 
 @override_settings(LAKEHOUSE_DIR=TMP)
@@ -54,27 +58,27 @@ class MartBuildTests(TestCase):
             (kst(2026, 12, 3, 23, 59), cls.dev1, [(2, 0.10)], 180),          # NIGHT · OK (0.25 미만 버림)
             (kst(2026, 12, 4, 0, 30), cls.dev1, [(5, 0.70)], None),          # 12-04 OFF_SHIFT · NG, UTC 로는 12-03
         ]
-        for when, dev, boxes, ai_http in samples:
-            cls.make_event(when, dev, [Box(c, p) for c, p in boxes], ai_http)
+        for when, dev, pairs, ai_http in samples:
+            cls.make_event(when, dev, boxes(pairs), ai_http)
         # 작업 실패 1건 (12-03 DAY), 결과 없음
         j = InspectionJob.objects.create(device=cls.dev1, input_ref="t/fail.jpg", status="FAILED",
                                          error_message="AI_TIMEOUT: 5000ms 초과")
         InspectionJob.objects.filter(pk=j.pk).update(created_at=kst(2026, 12, 3, 10, 0))
 
     @classmethod
-    def make_event(cls, when, dev, boxes, ai_http):
+    def make_event(cls, when, dev, raw, ai_http):
         cls.seq += 1
-        v = decide(boxes, cls.rule, cls.classes)
+        decision, label, conf, reasons, saved = evaluate_detections(raw, cls.rule, cls.classes)
         job = InspectionJob.objects.create(device=dev, input_ref=f"t/{cls.seq}.jpg", status="SUCCESS",
                                            durations_ms={"ai_http": ai_http} if ai_http else {})
         InspectionJob.objects.filter(pk=job.pk).update(created_at=when)
         ev = InferenceEvent.objects.create(
-            event_id=f"T-{cls.seq}", job=job, ai_model=cls.model, decision_rule=cls.rule, decision=v.decision,
-            confidence=v.confidence, predicted_label=v.predicted_label, reasons=v.reasons,
+            event_id=f"T-{cls.seq}", job=job, ai_model=cls.model, decision_rule=cls.rule, decision=decision,
+            confidence=conf, predicted_label=label, reasons=reasons,
             details={"inference_ms": 30.0}, captured_at=when,
         )
-        for b in v.saved:
-            DetectionResult.objects.create(inference_event=ev, detection_class_id=b.class_id, confidence=b.confidence,
+        for b in saved:
+            DetectionResult.objects.create(inference_event=ev, detection_class_id=b["class_id"], confidence=b["confidence"],
                                            bbox_x1=0.1, bbox_y1=0.1, bbox_x2=0.2, bbox_y2=0.2)
 
     def build(self):
@@ -90,7 +94,7 @@ class MartBuildTests(TestCase):
         self.assertEqual(str(kst_date_shift(kst(2026, 12, 4, 0, 30))[0]), "2026-12-04")
 
     def test_decide_rules(self):
-        d = lambda boxes: decide([Box(c, p) for c, p in boxes], self.rule, self.classes).decision
+        d = lambda pairs: evaluate_detections(boxes(pairs), self.rule, self.classes)[0]
         self.assertEqual(d([]), "OK")
         self.assertEqual(d([(2, 0.24)]), "OK")
         self.assertEqual(d([(3, 0.25)]), "UNKNOWN")
@@ -171,57 +175,58 @@ class MartBuildTests(TestCase):
     def test_api_requires_staff(self):
         worker = get_user_model().objects.create_user("worker", password="pw-12345678")
         self.client.force_login(worker)
-        self.assertEqual(self.client.get(reverse("dashboard-summary")).status_code, 403)
-        self.assertEqual(self.client.post(reverse("mart-refresh")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("api-mart-refresh")).status_code, 403)
         self.client.logout()
-        self.assertEqual(self.client.get(reverse("dashboard-summary")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 403)
         self.assertEqual(self.client.get("/dashboard/").status_code, 302)  # 로그인 화면으로
 
     def test_api_no_snapshot(self):
         c = self.admin_client()
-        r = c.get(reverse("dashboard-summary"))
+        r = c.get(reverse("api-dashboard-summary"))
         self.assertEqual((r.status_code, r.json()["code"]), (404, "NO_SNAPSHOT"))
+        self.assertIsNone(c.get(reverse("api-mart-latest")).json()["id"])
 
     def test_api_flow(self):
         c = self.admin_client()
-        r = c.post(reverse("mart-refresh"))
+        r = c.post(reverse("api-mart-refresh"))
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.json()["source_count"], 6)
-        self.assertEqual(c.get(reverse("mart-latest")).json()["source_count"], 6)
+        self.assertEqual(c.get(reverse("api-mart-latest")).json()["source_count"], 6)
 
-        s = c.get(reverse("dashboard-summary"), {"from": "2026-12-03", "to": "2026-12-03"}).json()
+        s = c.get(reverse("api-dashboard-summary"), {"from": "2026-12-03", "to": "2026-12-03"}).json()
         self.assertEqual((s["total"], s["ok"], s["ng"], s["unknown"]), (5, 2, 1, 2))
         self.assertEqual((s["ng_rate_pct"], s["unknown_rate_pct"], s["job_fail_rate_pct"]), (33.3, 40.0, 16.7))
-        s_day = c.get(reverse("dashboard-summary"), {"from": "2026-12-03", "to": "2026-12-03", "shift": "OFF_SHIFT"}).json()
+        s_day = c.get(reverse("api-dashboard-summary"), {"from": "2026-12-03", "to": "2026-12-03", "shift": "OFF_SHIFT"}).json()
         self.assertEqual((s_day["total"], s_day["ng_rate_pct"]), (1, 0.0))
 
-        sh = c.get(reverse("dashboard-shifts")).json()
+        sh = c.get(reverse("api-dashboard-shifts")).json()
         self.assertEqual(len(sh["rows"]), 4)
         self.assertEqual([b["shift"] for b in sh["by_shift"]], ["OFF_SHIFT", "DAY", "NIGHT"])
 
-        dt = c.get(reverse("dashboard-defect-types")).json()
+        dt = c.get(reverse("api-dashboard-defect-types")).json()
         self.assertEqual(dt["total"], 4)
         self.assertEqual(dt["items"][0]["count"], 1)
 
-        dv = c.get(reverse("dashboard-devices")).json()["items"]
+        dv = c.get(reverse("api-dashboard-devices")).json()["items"]
         self.assertEqual({i["device_id"]: i["unknown"] for i in dv}, {"LINE1-CAM01": 0, "LINE2-CAM01": 2})
 
-        md = c.get(reverse("dashboard-models")).json()["items"]
+        md = c.get(reverse("api-dashboard-models")).json()["items"]
         self.assertEqual(md[0]["event_count"], 6)
         self.assertEqual(md[0]["avg_ai_http_ms"], 140.0)  # ai_http 있는 5건 가중 평균
 
-        f = c.get(reverse("dashboard-failures"), {"from": "2026-12-03", "to": "2026-12-03"}).json()
+        f = c.get(reverse("api-dashboard-failures"), {"from": "2026-12-03", "to": "2026-12-03"}).json()
         self.assertEqual(f["count"], 1)
         self.assertEqual(f["items"][0]["error_code"], "AI_TIMEOUT")
         self.assertEqual(f["items"][0]["shift"], "DAY")
-        self.assertEqual(c.get(reverse("dashboard-failures"), {"from": "2026-12-04"}).json()["count"], 0)
+        self.assertEqual(c.get(reverse("api-dashboard-failures"), {"from": "2026-12-04"}).json()["count"], 0)
 
     def test_api_bad_range(self):
         c = self.admin_client()
-        c.post(reverse("mart-refresh"))
-        r = c.get(reverse("dashboard-summary"), {"from": "2026-12-05", "to": "2026-12-01"})
+        c.post(reverse("api-mart-refresh"))
+        r = c.get(reverse("api-dashboard-summary"), {"from": "2026-12-05", "to": "2026-12-01"})
         self.assertEqual((r.status_code, r.json()["code"]), (400, "INVALID_RANGE"))
-        r = c.get(reverse("dashboard-summary"), {"from": "12/01"})
+        r = c.get(reverse("api-dashboard-summary"), {"from": "12/01"})
         self.assertEqual(r.json()["code"], "INVALID_DATE")
 
     def test_dashboard_page_for_staff(self):

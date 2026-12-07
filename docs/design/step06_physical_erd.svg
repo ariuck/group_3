@@ -1,410 +1,582 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1560" viewBox="0 0 1600 1560" font-family="Noto Sans KR, sans-serif">
-<rect x="0" y="0" width="1600" height="1560" fill="#FFFFFF"/>
-<text x="20" y="26" font-size="14" fill="#B3B3B3">STEP 06 · 물리적 DB 설계</text>
-<rect x="20" y="40" width="1560" height="1500" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1"/>
-<text x="40" y="82" font-size="16" font-weight="700" fill="#111111">물리 ERD (PostgreSQL 15 · Django ORM)</text>
-<text x="380" y="82" font-size="12" fill="#666666">논리 ERD에 실제 테이블 이름 · PostgreSQL 자료형 · NULL · 제약을 적은 그림 (칸별 기본값 · 설명은 STEP 06-1 테이블 명세서)</text>
-<rect x="40" y="110" width="440" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="40" y="110" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="52" y="130" font-size="14" font-weight="700" fill="#111111">accounts_user</text>
-<text x="468" y="130" font-size="11" fill="#888888" text-anchor="end">USER</text>
-<text x="52" y="156" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="190" y="156" font-size="12" fill="#444444">BIGINT</text>
-<text x="330" y="156" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="400" y="156" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="166" x2="480" y2="166" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="178" font-size="12" fill="#111111">username</text>
-<text x="190" y="178" font-size="12" fill="#444444">VARCHAR(150)</text>
-<text x="330" y="178" font-size="11" font-weight="700" fill="#2E7D32">UK</text>
-<text x="400" y="178" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="188" x2="480" y2="188" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="200" font-size="12" fill="#111111">password</text>
-<text x="190" y="200" font-size="12" fill="#444444">VARCHAR(128)</text>
-<text x="400" y="200" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="210" x2="480" y2="210" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="222" font-size="12" fill="#111111">is_active</text>
-<text x="190" y="222" font-size="12" fill="#444444">BOOLEAN</text>
-<text x="400" y="222" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="232" x2="480" y2="232" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="244" font-size="12" fill="#111111">approval_status</text>
-<text x="190" y="244" font-size="12" fill="#444444">VARCHAR(16)</text>
-<text x="330" y="244" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="400" y="244" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="254" x2="480" y2="254" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="266" font-size="12" fill="#111111">is_staff</text>
-<text x="190" y="266" font-size="12" fill="#444444">BOOLEAN</text>
-<text x="400" y="266" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="276" x2="480" y2="276" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="288" font-size="12" fill="#111111">date_joined</text>
-<text x="190" y="288" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="400" y="288" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="40" y="380" width="440" height="234" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="40" y="380" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="52" y="400" font-size="14" font-weight="700" fill="#111111">inspections_inspectionjob</text>
-<text x="468" y="400" font-size="11" fill="#888888" text-anchor="end">INSPECTION_JOB</text>
-<text x="52" y="426" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="190" y="426" font-size="12" fill="#444444">UUID</text>
-<text x="330" y="426" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="400" y="426" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="436" x2="480" y2="436" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="448" font-size="12" fill="#111111">user_id</text>
-<text x="190" y="448" font-size="12" fill="#444444">BIGINT</text>
-<text x="330" y="448" font-size="11" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="400" y="448" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="40" y1="458" x2="480" y2="458" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="470" font-size="12" fill="#111111">device_id</text>
-<text x="190" y="470" font-size="12" fill="#444444">BIGINT</text>
-<text x="330" y="470" font-size="11" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="400" y="470" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="480" x2="480" y2="480" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="492" font-size="12" fill="#111111">task</text>
-<text x="190" y="492" font-size="12" fill="#444444">VARCHAR(32)</text>
-<text x="400" y="492" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="502" x2="480" y2="502" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="514" font-size="12" fill="#111111">status</text>
-<text x="190" y="514" font-size="12" fill="#444444">VARCHAR(16)</text>
-<text x="330" y="514" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="400" y="514" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="524" x2="480" y2="524" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="536" font-size="12" fill="#111111">request_id</text>
-<text x="190" y="536" font-size="12" fill="#444444">UUID</text>
-<text x="400" y="536" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="546" x2="480" y2="546" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="558" font-size="12" fill="#111111">durations_ms</text>
-<text x="190" y="558" font-size="12" fill="#444444">JSONB</text>
-<text x="400" y="558" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="40" y1="568" x2="480" y2="568" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="580" font-size="12" fill="#111111">error_message</text>
-<text x="190" y="580" font-size="12" fill="#444444">TEXT</text>
-<text x="400" y="580" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="40" y1="590" x2="480" y2="590" stroke="#EEEEEE" stroke-width="1"/>
-<text x="52" y="602" font-size="12" fill="#111111">created_at</text>
-<text x="190" y="602" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="330" y="602" font-size="11" font-weight="700" fill="#6A1B9A">IX</text>
-<text x="400" y="602" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="580" y="110" width="440" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="580" y="110" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="592" y="130" font-size="14" font-weight="700" fill="#111111">inspections_device</text>
-<text x="1008" y="130" font-size="11" fill="#888888" text-anchor="end">DEVICE</text>
-<text x="592" y="156" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="730" y="156" font-size="12" fill="#444444">BIGINT</text>
-<text x="870" y="156" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="940" y="156" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="166" x2="1020" y2="166" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="178" font-size="12" fill="#111111">device_id</text>
-<text x="730" y="178" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="870" y="178" font-size="11" font-weight="700" fill="#2E7D32">UK</text>
-<text x="940" y="178" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="188" x2="1020" y2="188" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="200" font-size="12" fill="#111111">name</text>
-<text x="730" y="200" font-size="12" fill="#444444">VARCHAR(100)</text>
-<text x="940" y="200" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="210" x2="1020" y2="210" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="222" font-size="12" fill="#111111">line_name</text>
-<text x="730" y="222" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="940" y="222" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="232" x2="1020" y2="232" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="244" font-size="12" fill="#111111">device_type</text>
-<text x="730" y="244" font-size="12" fill="#444444">VARCHAR(30)</text>
-<text x="870" y="244" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="940" y="244" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="254" x2="1020" y2="254" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="266" font-size="12" fill="#111111">api_key_hash</text>
-<text x="730" y="266" font-size="12" fill="#444444">VARCHAR(128)</text>
-<text x="940" y="266" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="580" y1="276" x2="1020" y2="276" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="288" font-size="12" fill="#111111">last_seen_at</text>
-<text x="730" y="288" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="940" y="288" font-size="11" fill="#999999">NULL 허용</text>
-<rect x="580" y="360" width="440" height="124" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="580" y="360" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="592" y="380" font-size="14" font-weight="700" fill="#111111">inspections_aimodel</text>
-<text x="1008" y="380" font-size="11" fill="#888888" text-anchor="end">AI_MODEL</text>
-<text x="592" y="406" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="730" y="406" font-size="12" fill="#444444">BIGINT</text>
-<text x="870" y="406" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="940" y="406" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="416" x2="1020" y2="416" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="428" font-size="12" fill="#111111">model_key</text>
-<text x="730" y="428" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="870" y="428" font-size="11" font-weight="700" fill="#2E7D32">UK①</text>
-<text x="940" y="428" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="438" x2="1020" y2="438" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="450" font-size="12" fill="#111111">version</text>
-<text x="730" y="450" font-size="12" fill="#444444">VARCHAR(32)</text>
-<text x="870" y="450" font-size="11" font-weight="700" fill="#2E7D32">UK①</text>
-<text x="940" y="450" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="460" x2="1020" y2="460" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="472" font-size="12" fill="#111111">name</text>
-<text x="730" y="472" font-size="12" fill="#444444">VARCHAR(100)</text>
-<text x="940" y="472" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="580" y="560" width="440" height="410" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="580" y="560" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="592" y="580" font-size="14" font-weight="700" fill="#111111">inspections_inferenceevent</text>
-<text x="1008" y="580" font-size="11" fill="#888888" text-anchor="end">INFERENCE_EVENT</text>
-<text x="592" y="606" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="730" y="606" font-size="12" fill="#444444">BIGINT</text>
-<text x="870" y="606" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="940" y="606" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="616" x2="1020" y2="616" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="628" font-size="12" fill="#111111">event_id</text>
-<text x="730" y="628" font-size="12" fill="#444444">VARCHAR(180)</text>
-<text x="870" y="628" font-size="11" font-weight="700" fill="#2E7D32">UK</text>
-<text x="940" y="628" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="638" x2="1020" y2="638" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="650" font-size="12" fill="#111111">job_id</text>
-<text x="730" y="650" font-size="12" fill="#444444">UUID</text>
-<text x="870" y="650" font-size="11" font-weight="700" fill="#1F5FBF">FK·UK</text>
-<text x="940" y="650" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="580" y1="660" x2="1020" y2="660" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="672" font-size="12" fill="#111111">device_id</text>
-<text x="730" y="672" font-size="12" fill="#444444">BIGINT</text>
-<text x="870" y="672" font-size="11" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="940" y="672" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="682" x2="1020" y2="682" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="694" font-size="12" fill="#111111">ai_model_id</text>
-<text x="730" y="694" font-size="12" fill="#444444">BIGINT</text>
-<text x="870" y="694" font-size="11" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="940" y="694" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="580" y1="704" x2="1020" y2="704" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="716" font-size="12" fill="#111111">task</text>
-<text x="730" y="716" font-size="12" fill="#444444">VARCHAR(32)</text>
-<text x="940" y="716" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="726" x2="1020" y2="726" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="738" font-size="12" fill="#111111">source_mode</text>
-<text x="730" y="738" font-size="12" fill="#444444">VARCHAR(30)</text>
-<text x="870" y="738" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="940" y="738" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="748" x2="1020" y2="748" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="760" font-size="12" fill="#111111">input_ref</text>
-<text x="730" y="760" font-size="12" fill="#444444">VARCHAR(255)</text>
-<text x="940" y="760" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="770" x2="1020" y2="770" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="782" font-size="12" fill="#111111">predicted_label</text>
-<text x="730" y="782" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="940" y="782" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="792" x2="1020" y2="792" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="804" font-size="12" fill="#111111">expected_label</text>
-<text x="730" y="804" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="940" y="804" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="580" y1="814" x2="1020" y2="814" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="826" font-size="12" fill="#111111">confidence</text>
-<text x="730" y="826" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="870" y="826" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="940" y="826" font-size="11" fill="#999999">NULL 허용</text>
-<line x1="580" y1="836" x2="1020" y2="836" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="848" font-size="12" fill="#111111">decision</text>
-<text x="730" y="848" font-size="12" fill="#444444">VARCHAR(8)</text>
-<text x="870" y="848" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="940" y="848" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="858" x2="1020" y2="858" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="870" font-size="12" fill="#111111">rule_version</text>
-<text x="730" y="870" font-size="12" fill="#444444">VARCHAR(32)</text>
-<text x="940" y="870" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="880" x2="1020" y2="880" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="892" font-size="12" fill="#111111">reasons</text>
-<text x="730" y="892" font-size="12" fill="#444444">JSONB</text>
-<text x="940" y="892" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="902" x2="1020" y2="902" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="914" font-size="12" fill="#111111">details</text>
-<text x="730" y="914" font-size="12" fill="#444444">JSONB</text>
-<text x="940" y="914" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="924" x2="1020" y2="924" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="936" font-size="12" fill="#111111">captured_at</text>
-<text x="730" y="936" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="870" y="936" font-size="11" font-weight="700" fill="#6A1B9A">IX</text>
-<text x="940" y="936" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="580" y1="946" x2="1020" y2="946" stroke="#EEEEEE" stroke-width="1"/>
-<text x="592" y="958" font-size="12" fill="#111111">recorded_at</text>
-<text x="730" y="958" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="940" y="958" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="1120" y="110" width="440" height="146" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="1120" y="110" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="1132" y="130" font-size="14" font-weight="700" fill="#111111">inspections_martsnapshot</text>
-<text x="1548" y="130" font-size="11" fill="#888888" text-anchor="end">MART_SNAPSHOT</text>
-<text x="1132" y="156" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="1270" y="156" font-size="12" fill="#444444">BIGINT</text>
-<text x="1410" y="156" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="1480" y="156" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="166" x2="1560" y2="166" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="178" font-size="12" fill="#111111">generated_at</text>
-<text x="1270" y="178" font-size="12" fill="#444444">TIMESTAMPTZ</text>
-<text x="1480" y="178" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="188" x2="1560" y2="188" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="200" font-size="12" fill="#111111">source_count</text>
-<text x="1270" y="200" font-size="12" fill="#444444">INTEGER</text>
-<text x="1410" y="200" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="200" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="210" x2="1560" y2="210" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="222" font-size="12" fill="#111111">output_dir</text>
-<text x="1270" y="222" font-size="12" fill="#444444">VARCHAR(255)</text>
-<text x="1480" y="222" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="232" x2="1560" y2="232" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="244" font-size="12" fill="#111111">summary</text>
-<text x="1270" y="244" font-size="12" fill="#444444">JSONB</text>
-<text x="1480" y="244" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="1120" y="500" width="440" height="146" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="1120" y="500" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="1132" y="520" font-size="14" font-weight="700" fill="#111111">inspections_detectionclass</text>
-<text x="1548" y="520" font-size="11" fill="#888888" text-anchor="end">DETECTION_CLASS</text>
-<text x="1132" y="546" font-size="12" fill="#111111" font-weight="700">class_id</text>
-<text x="1270" y="546" font-size="12" fill="#444444">SMALLINT</text>
-<text x="1410" y="546" font-size="11" font-weight="700" fill="#C0392B">PK·CK</text>
-<text x="1480" y="546" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="556" x2="1560" y2="556" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="568" font-size="12" fill="#111111">class_name</text>
-<text x="1270" y="568" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="1410" y="568" font-size="11" font-weight="700" fill="#2E7D32">UK</text>
-<text x="1480" y="568" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="578" x2="1560" y2="578" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="590" font-size="12" fill="#111111">class_label_ko</text>
-<text x="1270" y="590" font-size="12" fill="#444444">VARCHAR(64)</text>
-<text x="1480" y="590" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="600" x2="1560" y2="600" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="612" font-size="12" fill="#111111">is_defect</text>
-<text x="1270" y="612" font-size="12" fill="#444444">BOOLEAN</text>
-<text x="1480" y="612" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="622" x2="1560" y2="622" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="634" font-size="12" fill="#111111">is_enabled</text>
-<text x="1270" y="634" font-size="12" fill="#444444">BOOLEAN</text>
-<text x="1480" y="634" font-size="11" fill="#333333">NOT NULL</text>
-<rect x="1120" y="740" width="440" height="212" fill="#FFFFFF" stroke="#555555" stroke-width="1"/>
-<rect x="1120" y="740" width="440" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1"/>
-<text x="1132" y="760" font-size="14" font-weight="700" fill="#111111">inspections_detectionresult</text>
-<text x="1548" y="760" font-size="11" fill="#888888" text-anchor="end">DETECTION_RESULT</text>
-<text x="1132" y="786" font-size="12" fill="#111111" font-weight="700">id</text>
-<text x="1270" y="786" font-size="12" fill="#444444">BIGINT</text>
-<text x="1410" y="786" font-size="11" font-weight="700" fill="#C0392B">PK</text>
-<text x="1480" y="786" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="796" x2="1560" y2="796" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="808" font-size="12" fill="#111111">inference_event_id</text>
-<text x="1270" y="808" font-size="12" fill="#444444">BIGINT</text>
-<text x="1410" y="808" font-size="11" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="1480" y="808" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="818" x2="1560" y2="818" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="830" font-size="12" fill="#111111">class_id</text>
-<text x="1270" y="830" font-size="12" fill="#444444">SMALLINT</text>
-<text x="1410" y="830" font-size="11" font-weight="700" fill="#1F5FBF">FK·IX</text>
-<text x="1480" y="830" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="840" x2="1560" y2="840" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="852" font-size="12" fill="#111111">confidence</text>
-<text x="1270" y="852" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="1410" y="852" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="852" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="862" x2="1560" y2="862" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="874" font-size="12" fill="#111111">bbox_x1</text>
-<text x="1270" y="874" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="1410" y="874" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="874" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="884" x2="1560" y2="884" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="896" font-size="12" fill="#111111">bbox_y1</text>
-<text x="1270" y="896" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="1410" y="896" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="896" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="906" x2="1560" y2="906" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="918" font-size="12" fill="#111111">bbox_x2</text>
-<text x="1270" y="918" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="1410" y="918" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="918" font-size="11" fill="#333333">NOT NULL</text>
-<line x1="1120" y1="928" x2="1560" y2="928" stroke="#EEEEEE" stroke-width="1"/>
-<text x="1132" y="940" font-size="12" fill="#111111">bbox_y2</text>
-<text x="1270" y="940" font-size="12" fill="#444444">DOUBLE PRECISION</text>
-<text x="1410" y="940" font-size="11" font-weight="700" fill="#7A5A00">CK</text>
-<text x="1480" y="940" font-size="11" fill="#333333">NOT NULL</text>
-<path d="M200 300 V380" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="210" y="344" font-size="11" fill="#333333" text-anchor="start">L1  1 : N  ·  job.user_id  ·  ON DELETE SET NULL</text>
-<path d="M200 380 L195 370 L205 370 Z" fill="#333333"/>
-<path d="M580 240 H530 V430 H480" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="488" y="222" font-size="11" fill="#333333" text-anchor="start">L2  1 : N</text>
-<text x="488" y="452" font-size="11" fill="#333333">PROTECT</text>
-<path d="M480 430 L490 425 L490 435 Z" fill="#333333"/>
-<path d="M200 614 V644 H580" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="210" y="662" font-size="11" fill="#333333" text-anchor="start">L3  0..1 : 0..1  ·  event.job_id (UNIQUE)  ·  SET NULL</text>
-<path d="M580 644 L570 639 L570 649 Z" fill="#333333"/>
-<path d="M1020 240 H1070 V664 H1020" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="1030" y="230" font-size="11" fill="#333333" text-anchor="start">L4  1 : N</text>
-<text x="1030" y="686" font-size="11" fill="#333333">PROTECT</text>
-<path d="M1020 664 L1030 659 L1030 669 Z" fill="#333333"/>
-<path d="M800 484 V560" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="810" y="526" font-size="11" fill="#333333" text-anchor="start">L5  1 : N  ·  event.ai_model_id  ·  SET NULL</text>
-<path d="M800 560 L795 550 L805 550 Z" fill="#333333"/>
-<path d="M1020 800 H1120" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="1030" y="792" font-size="11" fill="#333333" text-anchor="start">L6  1 : N</text>
-<text x="1030" y="818" font-size="11" fill="#333333">CASCADE</text>
-<path d="M1120 800 L1110 795 L1110 805 Z" fill="#333333"/>
-<path d="M1480 646 V740" stroke="#333333" stroke-width="1.2" fill="none"/>
-<text x="1470" y="707" font-size="11" fill="#333333" text-anchor="end">L7  1 : N  ·  PROTECT</text>
-<path d="M1480 740 L1475 730 L1485 730 Z" fill="#333333"/>
-<text x="1120" y="276" font-size="11" fill="#777777">FK 없음 · Data Mart 파일을 만들 때마다 1줄 (D2)</text>
-<text x="1120" y="666" font-size="11" fill="#777777">초기 데이터 7행 (0~6) · is_enabled = FALSE 는 4번만</text>
-<rect x="40" y="720" width="440" height="190" fill="#FAFAFA" stroke="#CCCCCC" stroke-width="1"/>
-<text x="54" y="744" font-size="13" font-weight="700" fill="#111111">읽는 법</text>
-<text x="54" y="770" font-size="12" font-weight="700" fill="#C0392B">PK</text>
-<text x="94" y="770" font-size="12" fill="#333333">기본키</text>
-<text x="54" y="792" font-size="12" font-weight="700" fill="#1F5FBF">FK</text>
-<text x="94" y="792" font-size="12" fill="#333333">외래키 (선으로 연결)</text>
-<text x="54" y="814" font-size="12" font-weight="700" fill="#2E7D32">UK</text>
-<text x="94" y="814" font-size="12" fill="#333333">UNIQUE (① = 두 칸 묶어서 UNIQUE)</text>
-<text x="54" y="836" font-size="12" font-weight="700" fill="#7A5A00">CK</text>
-<text x="94" y="836" font-size="12" fill="#333333">CHECK 제약 (허용값 · 범위)</text>
-<text x="54" y="858" font-size="12" font-weight="700" fill="#6A1B9A">IX</text>
-<text x="94" y="858" font-size="12" fill="#333333">집계용 인덱스 시작 칸</text>
-<text x="54" y="890" font-size="12" fill="#333333">선 = 1쪽 → N쪽 (화살표 끝이 FK를 가진 테이블)</text>
-<text x="40" y="990" font-size="16" font-weight="700" fill="#111111">6-2 제약조건 · 인덱스 · 삭제 규칙</text>
-<line x1="40" y1="1008" x2="1560" y2="1008" stroke="#333333" stroke-width="0.8"/>
-<text x="40" y="1030" font-size="12" fill="#111111">구분</text>
-<text x="200" y="1030" font-size="12" fill="#111111">대상</text>
-<text x="520" y="1030" font-size="12" fill="#111111">내용</text>
-<text x="1040" y="1030" font-size="12" fill="#111111">이유</text>
-<line x1="40" y1="1042" x2="1560" y2="1042" stroke="#333333" stroke-width="0.8"/>
-<text x="40" y="1068" font-size="12" fill="#222222">CHECK</text>
-<text x="200" y="1068" font-size="12" fill="#222222">job.status</text>
-<text x="520" y="1068" font-size="12" fill="#222222">PENDING · SUCCESS · FAILED</text>
-<text x="1040" y="1068" font-size="12" fill="#222222">작업 상태와 판정을 분리 (FAILED ≠ NG)</text>
-<text x="40" y="1098" font-size="12" fill="#222222">CHECK</text>
-<text x="200" y="1098" font-size="12" fill="#222222">event.decision</text>
-<text x="520" y="1098" font-size="12" fill="#222222">OK · NG · UNKNOWN</text>
-<text x="1040" y="1098" font-size="12" fill="#222222">판정값 표준화</text>
-<text x="40" y="1128" font-size="12" fill="#222222">CHECK</text>
-<text x="200" y="1128" font-size="12" fill="#222222">event.confidence</text>
-<text x="520" y="1128" font-size="12" fill="#222222">NULL 또는 0 ~ 1</text>
-<text x="1040" y="1128" font-size="12" fill="#222222">잘못된 값 저장 방지</text>
-<text x="40" y="1158" font-size="12" fill="#222222">CHECK</text>
-<text x="200" y="1158" font-size="12" fill="#222222">detection.confidence · bbox</text>
-<text x="520" y="1158" font-size="12" fill="#222222">0.25 ~ 1 · 0 ≤ x1 ≤ x2 ≤ 1</text>
-<text x="1040" y="1158" font-size="12" fill="#222222">저장 기준 0.25, 좌표 범위</text>
-<text x="40" y="1188" font-size="12" fill="#222222">CHECK</text>
-<text x="200" y="1188" font-size="12" fill="#222222">user · device · event</text>
-<text x="520" y="1188" font-size="12" fill="#222222">approval_status · device_type · source_mode 허용값</text>
-<text x="1040" y="1188" font-size="12" fill="#222222">입력값 표준화</text>
-<text x="40" y="1218" font-size="12" fill="#222222">UNIQUE</text>
-<text x="200" y="1218" font-size="12" fill="#222222">aimodel</text>
-<text x="520" y="1218" font-size="12" fill="#222222">(model_key, version)</text>
-<text x="1040" y="1218" font-size="12" fill="#222222">같은 모델의 여러 버전 저장</text>
-<text x="40" y="1248" font-size="12" fill="#222222">UNIQUE</text>
-<text x="200" y="1248" font-size="12" fill="#222222">event</text>
-<text x="520" y="1248" font-size="12" fill="#222222">event_id · job_id</text>
-<text x="1040" y="1248" font-size="12" fill="#222222">같은 결과 중복 저장 방지, 요청 1건 = 결과 최대 1건</text>
-<text x="40" y="1278" font-size="12" fill="#222222">INDEX</text>
-<text x="200" y="1278" font-size="12" fill="#222222">event</text>
-<text x="520" y="1278" font-size="12" fill="#222222">(captured_at) · (device_id, captured_at) · (ai_model_id, captured_at)</text>
-<text x="1040" y="1278" font-size="12" fill="#222222">Data Mart 교대 · 장치 · 모델별 집계</text>
-<text x="40" y="1308" font-size="12" fill="#222222">INDEX</text>
-<text x="200" y="1308" font-size="12" fill="#222222">job · detection</text>
-<text x="520" y="1308" font-size="12" fill="#222222">(status, created_at) · (class_id, confidence)</text>
-<text x="1040" y="1308" font-size="12" fill="#222222">작업 실패율 · 이물 종류별 집계</text>
-<text x="40" y="1338" font-size="12" fill="#222222">ON DELETE</text>
-<text x="200" y="1338" font-size="12" fill="#222222">PROTECT</text>
-<text x="520" y="1338" font-size="12" fill="#222222">device · detectionclass를 참조하는 FK</text>
-<text x="1040" y="1338" font-size="12" fill="#222222">기록이 있는 장치 · 클래스는 못 지움 (미사용은 is_enabled)</text>
-<text x="40" y="1368" font-size="12" fill="#222222">ON DELETE</text>
-<text x="200" y="1368" font-size="12" fill="#222222">SET NULL / CASCADE</text>
-<text x="520" y="1368" font-size="12" fill="#222222">user · job · aimodel → SET NULL,  event → detection CASCADE</text>
-<text x="1040" y="1368" font-size="12" fill="#222222">결과는 남기고, 결과가 지워지면 검출도 같이 삭제</text>
-<line x1="40" y1="1384" x2="1560" y2="1384" stroke="#333333" stroke-width="0.8"/>
-<text x="40" y="1420" font-size="13" font-weight="700" fill="#111111">가이드 예시와 다르게 정한 곳</text>
-<text x="40" y="1446" font-size="12" fill="#333333">· event.device_id NOT NULL — 모든 결과에 촬영 장치가 있음 (웹 업로드도 web_upload 장치). 장치별 Mart 합계 = 전체 합계</text>
-<text x="40" y="1470" font-size="12" fill="#333333">· event.expected_label NULL 허용 — 운영 사진은 정답이 없음. 가짜 값을 넣으면 정확도가 왜곡됨</text>
-<text x="40" y="1494" font-size="12" fill="#333333">· event.captured_at 추가 — 교대 집계는 저장 시각(recorded_at)이 아니라 촬영 시각 기준</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="1545" viewBox="0 0 1720 1545" font-family="Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+<rect x="0" y="0" width="1720" height="1545" fill="#FFFFFF"/>
+<text x="24" y="30" font-size="14" fill="#666666" font-weight="700">STEP 06 · 물리적 DB 설계 (v1.1)</text>
+<rect x="20" y="42" width="1680" height="1483" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1"/>
+<text x="40" y="78" font-size="18" fill="#111111" font-weight="700">물리 ERD (PostgreSQL 15 · Django ORM · 11개 테이블)</text>
+<text x="40" y="102" font-size="12" fill="#555555">논리 ERD에 실제 테이블 이름 · PostgreSQL 자료형 · NULL · 제약을 적은 물리 설계서 (컬럼별 기본값 · 설명은 STEP 06-1 참조)</text>
+<rect x="40" y="124" width="375" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="40" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="50" y="144" font-size="13" fill="#111111" font-weight="700">accounts_user</text>
+<text x="405" y="144" font-size="10" fill="#777777" text-anchor="end">USER</text>
+<text x="50" y="169" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="172" y="169" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="169" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="405" y="169" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="176" x2="415" y2="176" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="191" font-size="11" fill="#111111">username</text>
+<text x="172" y="191" font-size="10" fill="#444444">VARCHAR(150)</text>
+<text x="278" y="191" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="405" y="191" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="198" x2="415" y2="198" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="213" font-size="11" fill="#111111">password</text>
+<text x="172" y="213" font-size="10" fill="#444444">VARCHAR(128)</text>
+<text x="405" y="213" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="220" x2="415" y2="220" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="235" font-size="11" fill="#111111">is_active</text>
+<text x="172" y="235" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="405" y="235" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="242" x2="415" y2="242" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="257" font-size="11" fill="#111111">approval_status</text>
+<text x="172" y="257" font-size="10" fill="#444444">VARCHAR(16)</text>
+<text x="278" y="257" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
+<text x="405" y="257" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="264" x2="415" y2="264" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="279" font-size="11" fill="#111111">is_staff</text>
+<text x="172" y="279" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="405" y="279" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="286" x2="415" y2="286" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="301" font-size="11" fill="#111111">date_joined</text>
+<text x="172" y="301" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="405" y="301" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="40" y="360" width="375" height="102" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="40" y="360" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="50" y="380" font-size="13" fill="#111111" font-weight="700">inspections_userline</text>
+<text x="405" y="380" font-size="10" fill="#777777" text-anchor="end">USER_LINE</text>
+<text x="50" y="405" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="172" y="405" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="405" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="405" y="405" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="412" x2="415" y2="412" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="427" font-size="11" fill="#111111">user_id</text>
+<text x="172" y="427" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="427" font-size="10" fill="#1565C0" font-weight="700">FK·UK①</text>
+<text x="405" y="427" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="434" x2="415" y2="434" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="449" font-size="11" fill="#111111">device_id</text>
+<text x="172" y="449" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="449" font-size="10" fill="#1565C0" font-weight="700">FK·UK①</text>
+<text x="405" y="449" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="40" y="510" width="375" height="234" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="40" y="510" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="50" y="530" font-size="13" fill="#111111" font-weight="700">inspections_handovernote</text>
+<text x="405" y="530" font-size="10" fill="#777777" text-anchor="end">HANDOVER_NOTE</text>
+<text x="50" y="555" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="172" y="555" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="555" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="405" y="555" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="562" x2="415" y2="562" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="577" font-size="11" fill="#111111">date</text>
+<text x="172" y="577" font-size="10" fill="#444444">DATE</text>
+<text x="278" y="577" font-size="10" fill="#2E7D32" font-weight="700">UK①</text>
+<text x="405" y="577" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="584" x2="415" y2="584" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="599" font-size="11" fill="#111111">shift</text>
+<text x="172" y="599" font-size="10" fill="#444444">VARCHAR(16)</text>
+<text x="278" y="599" font-size="10" fill="#E65100" font-weight="700">CK·UK①</text>
+<text x="405" y="599" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="606" x2="415" y2="606" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="621" font-size="11" fill="#111111">device_id</text>
+<text x="172" y="621" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="621" font-size="10" fill="#1565C0" font-weight="700">FK·UK①</text>
+<text x="405" y="621" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="628" x2="415" y2="628" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="643" font-size="11" fill="#111111">note</text>
+<text x="172" y="643" font-size="10" fill="#444444">TEXT</text>
+<text x="405" y="643" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="650" x2="415" y2="650" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="665" font-size="11" fill="#111111">written_by</text>
+<text x="172" y="665" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="665" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="405" y="665" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="40" y1="672" x2="415" y2="672" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="687" font-size="11" fill="#111111">written_at</text>
+<text x="172" y="687" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="405" y="687" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="40" y1="694" x2="415" y2="694" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="709" font-size="11" fill="#111111">confirmed_by</text>
+<text x="172" y="709" font-size="10" fill="#444444">BIGINT</text>
+<text x="278" y="709" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="405" y="709" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="40" y1="716" x2="415" y2="716" stroke="#EEEEEE" stroke-width="1"/>
+<text x="50" y="731" font-size="11" fill="#111111">confirmed_at</text>
+<text x="172" y="731" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="405" y="731" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<rect x="455" y="124" width="375" height="212" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="455" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="465" y="144" font-size="13" fill="#111111" font-weight="700">inspections_device</text>
+<text x="820" y="144" font-size="10" fill="#777777" text-anchor="end">DEVICE</text>
+<text x="465" y="169" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="587" y="169" font-size="10" fill="#444444">BIGINT</text>
+<text x="693" y="169" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="820" y="169" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="176" x2="830" y2="176" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="191" font-size="11" fill="#111111">device_id</text>
+<text x="587" y="191" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="693" y="191" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="820" y="191" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="198" x2="830" y2="198" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="213" font-size="11" fill="#111111">name</text>
+<text x="587" y="213" font-size="10" fill="#444444">VARCHAR(100)</text>
+<text x="820" y="213" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="220" x2="830" y2="220" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="235" font-size="11" fill="#111111">line_name</text>
+<text x="587" y="235" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="820" y="235" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="242" x2="830" y2="242" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="257" font-size="11" fill="#111111">device_type</text>
+<text x="587" y="257" font-size="10" fill="#444444">VARCHAR(30)</text>
+<text x="693" y="257" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="820" y="257" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="264" x2="830" y2="264" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="279" font-size="11" fill="#111111">is_running</text>
+<text x="587" y="279" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="820" y="279" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="286" x2="830" y2="286" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="301" font-size="11" fill="#111111">is_active</text>
+<text x="587" y="301" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="820" y="301" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="308" x2="830" y2="308" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="323" font-size="11" fill="#111111">last_seen_at</text>
+<text x="587" y="323" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="820" y="323" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<rect x="455" y="360" width="375" height="278" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="455" y="360" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="465" y="380" font-size="13" fill="#111111" font-weight="700">inspections_inspectionjob</text>
+<text x="820" y="380" font-size="10" fill="#777777" text-anchor="end">INSPECTION_JOB</text>
+<text x="465" y="405" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="587" y="405" font-size="10" fill="#444444">UUID</text>
+<text x="693" y="405" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="820" y="405" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="412" x2="830" y2="412" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="427" font-size="11" fill="#111111">user_id</text>
+<text x="587" y="427" font-size="10" fill="#444444">BIGINT</text>
+<text x="693" y="427" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="820" y="427" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="455" y1="434" x2="830" y2="434" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="449" font-size="11" fill="#111111">device_id</text>
+<text x="587" y="449" font-size="10" fill="#444444">BIGINT</text>
+<text x="693" y="449" font-size="10" fill="#1565C0" font-weight="700">FK·IX</text>
+<text x="820" y="449" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="456" x2="830" y2="456" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="471" font-size="11" fill="#111111">task</text>
+<text x="587" y="471" font-size="10" fill="#444444">VARCHAR(32)</text>
+<text x="820" y="471" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="478" x2="830" y2="478" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="493" font-size="11" fill="#111111">status</text>
+<text x="587" y="493" font-size="10" fill="#444444">VARCHAR(16)</text>
+<text x="693" y="493" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
+<text x="820" y="493" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="500" x2="830" y2="500" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="515" font-size="11" fill="#111111">input_ref</text>
+<text x="587" y="515" font-size="10" fill="#444444">VARCHAR(255)</text>
+<text x="820" y="515" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="522" x2="830" y2="522" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="537" font-size="11" fill="#111111">request_id</text>
+<text x="587" y="537" font-size="10" fill="#444444">UUID</text>
+<text x="693" y="537" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="820" y="537" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="544" x2="830" y2="544" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="559" font-size="11" fill="#111111">durations_ms</text>
+<text x="587" y="559" font-size="10" fill="#444444">JSONB</text>
+<text x="820" y="559" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="566" x2="830" y2="566" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="581" font-size="11" fill="#111111">error_message</text>
+<text x="587" y="581" font-size="10" fill="#444444">TEXT</text>
+<text x="820" y="581" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="455" y1="588" x2="830" y2="588" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="603" font-size="11" fill="#111111">retry_of</text>
+<text x="587" y="603" font-size="10" fill="#444444">UUID</text>
+<text x="693" y="603" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="820" y="603" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="455" y1="610" x2="830" y2="610" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="625" font-size="11" fill="#111111">created_at</text>
+<text x="587" y="625" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="693" y="625" font-size="10" fill="#6A1B9A" font-weight="700">IX</text>
+<text x="820" y="625" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="455" y="670" width="375" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="455" y="670" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="465" y="690" font-size="13" fill="#111111" font-weight="700">inspections_decisionrule</text>
+<text x="820" y="690" font-size="10" fill="#777777" text-anchor="end">DECISION_RULE</text>
+<text x="465" y="715" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="587" y="715" font-size="10" fill="#444444">BIGINT</text>
+<text x="693" y="715" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="820" y="715" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="722" x2="830" y2="722" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="737" font-size="11" fill="#111111">version</text>
+<text x="587" y="737" font-size="10" fill="#444444">VARCHAR(32)</text>
+<text x="693" y="737" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="820" y="737" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="744" x2="830" y2="744" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="759" font-size="11" fill="#111111">ng_threshold</text>
+<text x="587" y="759" font-size="10" fill="#444444">DOUBLE</text>
+<text x="693" y="759" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="820" y="759" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="766" x2="830" y2="766" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="781" font-size="11" fill="#111111">review_threshold</text>
+<text x="587" y="781" font-size="10" fill="#444444">DOUBLE</text>
+<text x="693" y="781" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="820" y="781" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="788" x2="830" y2="788" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="803" font-size="11" fill="#111111">is_active</text>
+<text x="587" y="803" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="693" y="803" font-size="10" fill="#2E7D32" font-weight="700">UK(부분)</text>
+<text x="820" y="803" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="455" y1="810" x2="830" y2="810" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="825" font-size="11" fill="#111111">created_by</text>
+<text x="587" y="825" font-size="10" fill="#444444">BIGINT</text>
+<text x="693" y="825" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="820" y="825" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="455" y1="832" x2="830" y2="832" stroke="#EEEEEE" stroke-width="1"/>
+<text x="465" y="847" font-size="11" fill="#111111">created_at</text>
+<text x="587" y="847" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="820" y="847" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="870" y="124" width="375" height="520" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="870" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="880" y="144" font-size="13" fill="#111111" font-weight="700">inspections_inferenceevent</text>
+<text x="1235" y="144" font-size="10" fill="#777777" text-anchor="end">INFERENCE_EVENT</text>
+<text x="880" y="169" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="1002" y="169" font-size="10" fill="#444444">BIGINT</text>
+<text x="1108" y="169" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="1235" y="169" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="176" x2="1245" y2="176" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="191" font-size="11" fill="#111111">event_id</text>
+<text x="1002" y="191" font-size="10" fill="#444444">VARCHAR(180)</text>
+<text x="1108" y="191" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="1235" y="191" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="198" x2="1245" y2="198" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="213" font-size="11" fill="#111111">job_id</text>
+<text x="1002" y="213" font-size="10" fill="#444444">UUID</text>
+<text x="1108" y="213" font-size="10" fill="#1565C0" font-weight="700">FK·UK</text>
+<text x="1235" y="213" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="220" x2="1245" y2="220" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="235" font-size="11" fill="#111111">ai_model_id</text>
+<text x="1002" y="235" font-size="10" fill="#444444">BIGINT</text>
+<text x="1108" y="235" font-size="10" fill="#1565C0" font-weight="700">FK·IX</text>
+<text x="1235" y="235" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="242" x2="1245" y2="242" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="257" font-size="11" fill="#111111">task</text>
+<text x="1002" y="257" font-size="10" fill="#444444">VARCHAR(32)</text>
+<text x="1235" y="257" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="264" x2="1245" y2="264" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="279" font-size="11" fill="#111111">source_mode</text>
+<text x="1002" y="279" font-size="10" fill="#444444">VARCHAR(30)</text>
+<text x="1108" y="279" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1235" y="279" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="286" x2="1245" y2="286" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="301" font-size="11" fill="#111111">predicted_label</text>
+<text x="1002" y="301" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="1235" y="301" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="308" x2="1245" y2="308" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="323" font-size="11" fill="#111111">expected_label</text>
+<text x="1002" y="323" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="1235" y="323" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="330" x2="1245" y2="330" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="345" font-size="11" fill="#111111">confidence</text>
+<text x="1002" y="345" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1108" y="345" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1235" y="345" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="352" x2="1245" y2="352" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="367" font-size="11" fill="#111111">decision</text>
+<text x="1002" y="367" font-size="10" fill="#444444">VARCHAR(8)</text>
+<text x="1108" y="367" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
+<text x="1235" y="367" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="374" x2="1245" y2="374" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="389" font-size="11" fill="#111111">decision_rule_id</text>
+<text x="1002" y="389" font-size="10" fill="#444444">BIGINT</text>
+<text x="1108" y="389" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="1235" y="389" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="396" x2="1245" y2="396" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="411" font-size="11" fill="#111111">final_decision</text>
+<text x="1002" y="411" font-size="10" fill="#444444">VARCHAR(8)</text>
+<text x="1108" y="411" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
+<text x="1235" y="411" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="418" x2="1245" y2="418" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="433" font-size="11" fill="#111111">reviewed_by</text>
+<text x="1002" y="433" font-size="10" fill="#444444">BIGINT</text>
+<text x="1108" y="433" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="1235" y="433" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="440" x2="1245" y2="440" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="455" font-size="11" fill="#111111">reviewed_at</text>
+<text x="1002" y="455" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="1235" y="455" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="462" x2="1245" y2="462" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="477" font-size="11" fill="#111111">review_reason</text>
+<text x="1002" y="477" font-size="10" fill="#444444">TEXT</text>
+<text x="1235" y="477" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="484" x2="1245" y2="484" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="499" font-size="11" fill="#111111">action_type</text>
+<text x="1002" y="499" font-size="10" fill="#444444">VARCHAR(16)</text>
+<text x="1108" y="499" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1235" y="499" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="506" x2="1245" y2="506" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="521" font-size="11" fill="#111111">action_by</text>
+<text x="1002" y="521" font-size="10" fill="#444444">BIGINT</text>
+<text x="1108" y="521" font-size="10" fill="#1565C0" font-weight="700">FK</text>
+<text x="1235" y="521" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="528" x2="1245" y2="528" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="543" font-size="11" fill="#111111">action_at</text>
+<text x="1002" y="543" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="1235" y="543" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<line x1="870" y1="550" x2="1245" y2="550" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="565" font-size="11" fill="#111111">reasons</text>
+<text x="1002" y="565" font-size="10" fill="#444444">JSONB</text>
+<text x="1235" y="565" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="572" x2="1245" y2="572" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="587" font-size="11" fill="#111111">details</text>
+<text x="1002" y="587" font-size="10" fill="#444444">JSONB</text>
+<text x="1235" y="587" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="594" x2="1245" y2="594" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="609" font-size="11" fill="#111111">captured_at</text>
+<text x="1002" y="609" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="1108" y="609" font-size="10" fill="#6A1B9A" font-weight="700">IX</text>
+<text x="1235" y="609" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="870" y1="616" x2="1245" y2="616" stroke="#EEEEEE" stroke-width="1"/>
+<text x="880" y="631" font-size="11" fill="#111111">recorded_at</text>
+<text x="1002" y="631" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="1235" y="631" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="1285" y="124" width="375" height="146" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1285" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1295" y="144" font-size="13" fill="#111111" font-weight="700">inspections_aimodel</text>
+<text x="1650" y="144" font-size="10" fill="#777777" text-anchor="end">AI_MODEL</text>
+<text x="1295" y="169" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="1417" y="169" font-size="10" fill="#444444">BIGINT</text>
+<text x="1523" y="169" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="1650" y="169" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="176" x2="1660" y2="176" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="191" font-size="11" fill="#111111">model_key</text>
+<text x="1417" y="191" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="1523" y="191" font-size="10" fill="#2E7D32" font-weight="700">UK①</text>
+<text x="1650" y="191" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="198" x2="1660" y2="198" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="213" font-size="11" fill="#111111">version</text>
+<text x="1417" y="213" font-size="10" fill="#444444">VARCHAR(32)</text>
+<text x="1523" y="213" font-size="10" fill="#2E7D32" font-weight="700">UK①</text>
+<text x="1650" y="213" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="220" x2="1660" y2="220" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="235" font-size="11" fill="#111111">name</text>
+<text x="1417" y="235" font-size="10" fill="#444444">VARCHAR(100)</text>
+<text x="1650" y="235" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="242" x2="1660" y2="242" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="257" font-size="11" fill="#111111">is_active</text>
+<text x="1417" y="257" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="1523" y="257" font-size="10" fill="#2E7D32" font-weight="700">UK(부분)</text>
+<text x="1650" y="257" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="1285" y="292" width="375" height="146" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1285" y="292" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1295" y="312" font-size="13" fill="#111111" font-weight="700">inspections_martsnapshot</text>
+<text x="1650" y="312" font-size="10" fill="#777777" text-anchor="end">MART_SNAPSHOT</text>
+<text x="1295" y="337" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="1417" y="337" font-size="10" fill="#444444">BIGINT</text>
+<text x="1523" y="337" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="1650" y="337" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="344" x2="1660" y2="344" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="359" font-size="11" fill="#111111">generated_at</text>
+<text x="1417" y="359" font-size="10" fill="#444444">TIMESTAMPTZ</text>
+<text x="1650" y="359" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="366" x2="1660" y2="366" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="381" font-size="11" fill="#111111">source_count</text>
+<text x="1417" y="381" font-size="10" fill="#444444">INTEGER</text>
+<text x="1523" y="381" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1650" y="381" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="388" x2="1660" y2="388" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="403" font-size="11" fill="#111111">output_dir</text>
+<text x="1417" y="403" font-size="10" fill="#444444">VARCHAR(255)</text>
+<text x="1650" y="403" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="410" x2="1660" y2="410" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="425" font-size="11" fill="#111111">summary</text>
+<text x="1417" y="425" font-size="10" fill="#444444">JSONB</text>
+<text x="1650" y="425" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="1285" y="470" width="375" height="146" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1285" y="470" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1295" y="490" font-size="13" fill="#111111" font-weight="700">inspections_detectionclass</text>
+<text x="1650" y="490" font-size="10" fill="#777777" text-anchor="end">DETECTION_CLASS</text>
+<text x="1295" y="515" font-size="11" fill="#111111" font-weight="700">class_id</text>
+<text x="1417" y="515" font-size="10" fill="#444444">SMALLINT</text>
+<text x="1523" y="515" font-size="10" fill="#C0392B" font-weight="700">PK·CK</text>
+<text x="1650" y="515" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="522" x2="1660" y2="522" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="537" font-size="11" fill="#111111">class_name</text>
+<text x="1417" y="537" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="1523" y="537" font-size="10" fill="#2E7D32" font-weight="700">UK</text>
+<text x="1650" y="537" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="544" x2="1660" y2="544" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="559" font-size="11" fill="#111111">class_label_ko</text>
+<text x="1417" y="559" font-size="10" fill="#444444">VARCHAR(64)</text>
+<text x="1650" y="559" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="566" x2="1660" y2="566" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="581" font-size="11" fill="#111111">is_defect</text>
+<text x="1417" y="581" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="1650" y="581" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="588" x2="1660" y2="588" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="603" font-size="11" fill="#111111">is_enabled</text>
+<text x="1417" y="603" font-size="10" fill="#444444">BOOLEAN</text>
+<text x="1650" y="603" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<rect x="1285" y="644" width="375" height="212" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1285" y="644" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1295" y="664" font-size="13" fill="#111111" font-weight="700">inspections_detectionresult</text>
+<text x="1650" y="664" font-size="10" fill="#777777" text-anchor="end">DETECTION_RESULT</text>
+<text x="1295" y="689" font-size="11" fill="#111111" font-weight="700">id</text>
+<text x="1417" y="689" font-size="10" fill="#444444">BIGINT</text>
+<text x="1523" y="689" font-size="10" fill="#C0392B" font-weight="700">PK</text>
+<text x="1650" y="689" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="696" x2="1660" y2="696" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="711" font-size="11" fill="#111111">inference_event_id</text>
+<text x="1417" y="711" font-size="10" fill="#444444">BIGINT</text>
+<text x="1523" y="711" font-size="10" fill="#1565C0" font-weight="700">FK·IX</text>
+<text x="1650" y="711" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="718" x2="1660" y2="718" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="733" font-size="11" fill="#111111">class_id</text>
+<text x="1417" y="733" font-size="10" fill="#444444">SMALLINT</text>
+<text x="1523" y="733" font-size="10" fill="#1565C0" font-weight="700">FK·IX</text>
+<text x="1650" y="733" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="740" x2="1660" y2="740" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="755" font-size="11" fill="#111111">confidence</text>
+<text x="1417" y="755" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1523" y="755" font-size="10" fill="#E65100" font-weight="700">CK·IX</text>
+<text x="1650" y="755" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="762" x2="1660" y2="762" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="777" font-size="11" fill="#111111">bbox_x1</text>
+<text x="1417" y="777" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1523" y="777" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1650" y="777" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="784" x2="1660" y2="784" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="799" font-size="11" fill="#111111">bbox_y1</text>
+<text x="1417" y="799" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1523" y="799" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1650" y="799" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="806" x2="1660" y2="806" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="821" font-size="11" fill="#111111">bbox_x2</text>
+<text x="1417" y="821" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1523" y="821" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1650" y="821" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<line x1="1285" y1="828" x2="1660" y2="828" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1295" y="843" font-size="11" fill="#111111">bbox_y2</text>
+<text x="1417" y="843" font-size="10" fill="#444444">DOUBLE</text>
+<text x="1523" y="843" font-size="10" fill="#E65100" font-weight="700">CK</text>
+<text x="1650" y="843" font-size="10" fill="#333333" text-anchor="end">NOT NULL</text>
+<text x="1289" y="454" font-size="10" fill="#666666">※ FK 없음 · Data Mart 생성 시 1줄 기록 (D2)</text>
+<path d="M 415,165.0 L 435,165.0 L 435,423.0 L 455,423.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="455,423.0 448,419.0 448,427.0" fill="#1565C0"/>
+<rect x="416" y="250" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="418" y="260" font-size="10" fill="#1565C0" font-weight="700">L1</text>
+<path d="M 80,314 L 80,360" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="80,360 76,353 84,353" fill="#1565C0"/>
+<rect x="82" y="326" width="27" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="84" y="336" font-size="10" fill="#1565C0" font-weight="700">L14</text>
+<path d="M 640,336 L 640,360" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="640,360 636,353 644,353" fill="#1565C0"/>
+<rect x="643" y="338" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="645" y="348" font-size="10" fill="#1565C0" font-weight="700">L2</text>
+<path d="M 455,165.0 L 426,165.0 L 426,617.0 L 415,617.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="415,617.0 422,613.0 422,621.0" fill="#1565C0"/>
+<rect x="416" y="550" width="27" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="418" y="560" font-size="10" fill="#1565C0" font-weight="700">L12</text>
+<path d="M 830,401.0 L 850,401.0 L 850,209.0 L 870,209.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="870,209.0 863,205.0 863,213.0" fill="#1565C0"/>
+<rect x="834" y="295" width="62" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="836" y="305" font-size="10" fill="#1565C0" font-weight="700">L3 (1:1)</text>
+<path d="M 830,599.0 L 846,599.0 L 846,575.0 L 830,575.0" fill="none" stroke="#555555" stroke-width="1.3"/>
+<polygon points="830,575.0 837,571.0 837,579.0" fill="#555555"/>
+<rect x="832" y="561.0" width="27" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="834" y="571.0" font-size="10" fill="#555555" font-weight="700">L11</text>
+<path d="M 830,711.0 L 854,711.0 L 854,385.0 L 870,385.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="870,385.0 863,381.0 863,389.0" fill="#1565C0"/>
+<rect x="844" y="510" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="846" y="520" font-size="10" fill="#1565C0" font-weight="700">L8</text>
+<path d="M 1285,165.0 L 1265,165.0 L 1265,231.0 L 1245,231.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="1245,231.0 1252,227.0 1252,235.0" fill="#1565C0"/>
+<rect x="1252" y="165" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="1254" y="175" font-size="10" fill="#1565C0" font-weight="700">L5</text>
+<path d="M 1245,165.0 L 1260,165.0 L 1260,707.0 L 1285,707.0" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="1285,707.0 1278,703.0 1278,711.0" fill="#1565C0"/>
+<rect x="1250" y="405" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="1252" y="415" font-size="10" fill="#1565C0" font-weight="700">L6</text>
+<path d="M 1470,616 L 1470,644" fill="none" stroke="#1565C0" stroke-width="1.3"/>
+<polygon points="1470,644 1466,637 1474,637" fill="#1565C0"/>
+<rect x="1473" y="622" width="20" height="13" fill="#FFFFFF" opacity="0.9"/>
+<text x="1475" y="632" font-size="10" fill="#1565C0" font-weight="700">L7</text>
+<rect x="40" y="895" width="1640" height="74" fill="#FAFAFA" stroke="#CCCCCC" stroke-width="1"/>
+<text x="54" y="917" font-size="12" fill="#111111" font-weight="700">읽는 법</text>
+<text x="130" y="917" font-size="11" fill="#C0392B" font-weight="700">PK</text>
+<text x="156" y="917" font-size="11" fill="#333333">기본키</text>
+<text x="260" y="917" font-size="11" fill="#1565C0" font-weight="700">FK</text>
+<text x="286" y="917" font-size="11" fill="#333333">외래키 (선 연결)</text>
+<text x="430" y="917" font-size="11" fill="#2E7D32" font-weight="700">UK</text>
+<text x="456" y="917" font-size="11" fill="#333333">UNIQUE (① 묶어서 UNIQUE · 부분 UNIQUE)</text>
+<text x="760" y="917" font-size="11" fill="#E65100" font-weight="700">CK</text>
+<text x="786" y="917" font-size="11" fill="#333333">CHECK 제약 (허용값 · 범위)</text>
+<text x="1030" y="917" font-size="11" fill="#6A1B9A" font-weight="700">IX</text>
+<text x="1056" y="917" font-size="11" fill="#333333">집계용 인덱스</text>
+<text x="54" y="941" font-size="11" fill="#444444">선 = 1쪽 → N쪽 | L1 user→job SET NULL · L2 device→job PROTECT · L3 job→event 1:1 PROTECT · L5 aimodel→event SET NULL · L6 event→detection CASCADE · L7 class→detection PROTECT</text>
+<text x="54" y="959" font-size="11" fill="#444444">L8 decisionrule→event PROTECT · L11 job→job(retry_of) SET NULL · L12 device→handovernote PROTECT · L14 user/device→userline CASCADE · 기타 user FK(reviewed/action/created/written/confirmed_by)는 SET NULL</text>
+<text x="40" y="992" font-size="15" fill="#111111" font-weight="700">6-2 제약조건 · 인덱스 · 삭제 규칙</text>
+<line x1="40" y1="1008" x2="1680" y2="1008" stroke="#333333" stroke-width="1"/>
+<text x="48" y="1028" font-size="11" fill="#111111" font-weight="700">구분</text>
+<text x="170" y="1028" font-size="11" fill="#111111" font-weight="700">대상</text>
+<text x="470" y="1028" font-size="11" fill="#111111" font-weight="700">내용</text>
+<text x="1110" y="1028" font-size="11" fill="#111111" font-weight="700">이유</text>
+<line x1="40" y1="1038" x2="1680" y2="1038" stroke="#333333" stroke-width="1"/>
+<text x="48" y="1058" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1058" font-size="11" fill="#111111">job.status</text>
+<text x="470" y="1058" font-size="11" fill="#222222">PENDING · RUNNING · SUCCESS · FAILED</text>
+<text x="1110" y="1058" font-size="11" fill="#333333">작업 상태와 판정 분리 (FAILED ≠ NG · 실행 중 RUNNING 포함)</text>
+<rect x="40" y="1070" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1088" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1088" font-size="11" fill="#111111">event.decision · final_decision</text>
+<text x="470" y="1088" font-size="11" fill="#222222">OK · NG · UNKNOWN (final_decision은 NULL 허용)</text>
+<text x="1110" y="1088" font-size="11" fill="#333333">AI 판정 · 사람 정정 판정 값 표준화</text>
+<text x="48" y="1118" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1118" font-size="11" fill="#111111">event.action_type</text>
+<text x="470" y="1118" font-size="11" fill="#222222">REMOVED · REINSERTED 또는 NULL</text>
+<text x="1110" y="1118" font-size="11" fill="#333333">NG 조치값 표준화</text>
+<rect x="40" y="1130" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1148" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1148" font-size="11" fill="#111111">event.confidence</text>
+<text x="470" y="1148" font-size="11" fill="#222222">NULL 또는 0 ~ 1</text>
+<text x="1110" y="1148" font-size="11" fill="#333333">잘못된 신뢰도 저장 방지</text>
+<text x="48" y="1178" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1178" font-size="11" fill="#111111">detection.confidence · bbox</text>
+<text x="470" y="1178" font-size="11" fill="#222222">0.25 ~ 1 · 0 ≤ x1 ≤ x2 ≤ 1 · 0 ≤ y1 ≤ y2 ≤ 1</text>
+<text x="1110" y="1178" font-size="11" fill="#333333">저장 기준 0.25, 정규화 좌표 범위</text>
+<rect x="40" y="1190" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1208" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1208" font-size="11" fill="#111111">decisionrule</text>
+<text x="470" y="1208" font-size="11" fill="#222222">0 ≤ review_threshold &lt; ng_threshold ≤ 1</text>
+<text x="1110" y="1208" font-size="11" fill="#333333">보류/불량 임계값이 뒤집히지 않게 보장</text>
+<text x="48" y="1238" font-size="11" fill="#222222">CHECK</text>
+<text x="170" y="1238" font-size="11" fill="#111111">user · device · event · handovernote</text>
+<text x="470" y="1238" font-size="11" fill="#222222">approval_status · device_type(conveyor_sim) · source_mode(conveyor_sim) · shift</text>
+<text x="1110" y="1238" font-size="11" fill="#333333">허용 문자열 값 표준화</text>
+<rect x="40" y="1250" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1268" font-size="11" fill="#222222">UNIQUE</text>
+<text x="170" y="1268" font-size="11" fill="#111111">aimodel · decisionrule</text>
+<text x="470" y="1268" font-size="11" fill="#222222">(model_key, version) · rule.version · is_active=TRUE 각 1개 (부분 UNIQUE)</text>
+<text x="1110" y="1268" font-size="11" fill="#333333">사용 모델 버전 · 활성 판정 규칙은 각 하나만 허용</text>
+<text x="48" y="1298" font-size="11" fill="#222222">UNIQUE</text>
+<text x="170" y="1298" font-size="11" fill="#111111">event</text>
+<text x="470" y="1298" font-size="11" fill="#222222">event_id · job_id</text>
+<text x="1110" y="1298" font-size="11" fill="#333333">같은 결과 중복 저장 방지, Job 1건 = Event 1건</text>
+<rect x="40" y="1310" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1328" font-size="11" fill="#222222">UNIQUE</text>
+<text x="170" y="1328" font-size="11" fill="#111111">handovernote · userline</text>
+<text x="470" y="1328" font-size="11" fill="#222222">(date, shift, device_id) · (user_id, device_id)</text>
+<text x="1110" y="1328" font-size="11" fill="#333333">교대·라인당 메모 1건, 담당 라인 배정 중복 방지</text>
+<text x="48" y="1358" font-size="11" fill="#222222">INDEX</text>
+<text x="170" y="1358" font-size="11" fill="#111111">event</text>
+<text x="470" y="1358" font-size="11" fill="#222222">(captured_at) · (ai_model_id, captured_at) · (decision, captured_at) · (final_decision)</text>
+<text x="1110" y="1358" font-size="11" fill="#333333">Data Mart 교대·모델별 집계 및 검토 대기(/review/) 조회</text>
+<rect x="40" y="1370" width="1640" height="28" fill="#FAFAFA"/>
+<text x="48" y="1388" font-size="11" fill="#222222">INDEX</text>
+<text x="170" y="1388" font-size="11" fill="#111111">job · detection</text>
+<text x="470" y="1388" font-size="11" fill="#222222">(status, created_at) · (device_id, created_at) · (inference_event_id) · (class_id, confidence)</text>
+<text x="1110" y="1388" font-size="11" fill="#333333">작업 실패율 · 라인별 집계 · 이물 종류별 집계</text>
+<text x="48" y="1418" font-size="11" fill="#222222">ON DELETE</text>
+<text x="170" y="1418" font-size="11" fill="#111111">PROTECT / SET NULL / CASCADE</text>
+<text x="470" y="1418" font-size="11" fill="#222222">device·class·rule·job→PROTECT | user·aimodel·retry_of→SET NULL | event→det, user/device→userline CASCADE</text>
+<text x="1110" y="1418" font-size="11" fill="#333333">감사 이력 보호 및 결과 삭제 시 검출 연쇄 정리</text>
+<line x1="40" y1="1436" x2="1680" y2="1436" stroke="#333333" stroke-width="1"/>
+<text x="40" y="1458" font-size="13" fill="#111111" font-weight="700">설계 원칙 · 주요 기준</text>
+<text x="40" y="1480" font-size="11" fill="#333333">· job.input_ref NOT NULL — 실패(FAILED) Job도 이미지 경로를 보존해야 관리자 재시도(R-03)가 가능하므로 Job에 저장하고 Event는 Job을 통해 조회.</text>
+<text x="40" y="1500" font-size="11" fill="#333333">· event.job_id NOT NULL (1:1) — 모든 결과는 Job을 거침 (엣지·수동 업로드 없음) · event.captured_at 기준 교대 집계 · decisionrule 분리로 과거 판정 근거 보존.</text>
 </svg>

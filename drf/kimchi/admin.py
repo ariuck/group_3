@@ -1,1 +1,130 @@
-# 관리 화면은 accounts · inspections 앱의 admin.py 에 있다 (DB 설계 v1.1).
+"""SCR-07 관리 화면 (Django Admin · M-01 ~ M-07)."""
+
+from django.contrib import admin, messages
+from django.contrib.auth.admin import UserAdmin
+from django.db import transaction
+
+from .models import (
+    AIModel,
+    DecisionRule,
+    DetectionClass,
+    DetectionResult,
+    Device,
+    HandoverNote,
+    InferenceEvent,
+    InspectionJob,
+    MartSnapshot,
+    User,
+    UserLine,
+)
+
+
+@admin.register(User)
+class KimchiUserAdmin(UserAdmin):
+    list_display = ("username", "email", "approval_status", "is_staff", "is_active", "date_joined")
+    list_filter = ("approval_status", "is_staff", "is_active")
+    fieldsets = UserAdmin.fieldsets + (
+        ("승인 상태", {"fields": ("approval_status",)}),
+    )
+    actions = ("approve_users", "reject_users")
+
+    @admin.action(description="선택한 사용자 가입 승인")
+    def approve_users(self, request, queryset):
+        updated = queryset.update(approval_status=User.ApprovalStatus.APPROVED, is_active=True)
+        self.message_user(request, f"{updated}명의 가입을 승인했습니다.")
+
+    @admin.action(description="선택한 사용자 가입 반려")
+    def reject_users(self, request, queryset):
+        updated = queryset.update(approval_status=User.ApprovalStatus.REJECTED, is_active=False)
+        self.message_user(request, f"{updated}명의 가입을 반려했습니다.")
+
+
+@admin.register(Device)
+class DeviceAdmin(admin.ModelAdmin):
+    list_display = ("device_id", "name", "line_name", "is_running", "is_active", "last_seen_at")
+    list_filter = ("line_name", "is_running", "is_active")
+    actions = ("deactivate_devices",)
+
+    @admin.action(description="선택한 라인·장치 사용 중지")
+    def deactivate_devices(self, request, queryset):
+        updated = queryset.update(is_active=False, is_running=False)
+        self.message_user(request, f"{updated}대 장치를 사용 중지했습니다.")
+
+
+@admin.register(UserLine)
+class UserLineAdmin(admin.ModelAdmin):
+    list_display = ("user", "device")
+    list_filter = ("device",)
+
+
+@admin.register(AIModel)
+class AIModelAdmin(admin.ModelAdmin):
+    list_display = ("model_key", "version", "name", "is_active")
+    list_filter = ("is_active",)
+    actions = ("activate_model",)
+
+    @admin.action(description="선택한 모델을 사용 버전으로 전환")
+    def activate_model(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, "활성화할 모델을 1개만 선택해 주세요.", level=messages.WARNING)
+            return
+        with transaction.atomic():
+            AIModel.objects.filter(is_active=True).update(is_active=False)
+            queryset.update(is_active=True)
+        self.message_user(request, f"활성 모델을 {queryset.first()}로 전환했습니다.")
+
+
+@admin.register(DecisionRule)
+class DecisionRuleAdmin(admin.ModelAdmin):
+    list_display = ("version", "ng_threshold", "review_threshold", "is_active", "created_by", "created_at")
+    list_filter = ("is_active",)
+    actions = ("activate_rule",)
+
+    @admin.action(description="선택한 판정 기준을 활성 규칙으로 전환")
+    def activate_rule(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, "활성화할 판정 규칙을 1개만 선택해 주세요.", level=messages.WARNING)
+            return
+        with transaction.atomic():
+            DecisionRule.objects.filter(is_active=True).update(is_active=False)
+            queryset.update(is_active=True)
+        self.message_user(request, f"활성 판정 규칙을 {queryset.first().version}로 전환했습니다.")
+
+
+@admin.register(DetectionClass)
+class DetectionClassAdmin(admin.ModelAdmin):
+    list_display = ("class_id", "class_name", "class_label_ko", "is_defect", "is_enabled")
+    list_editable = ("is_enabled",)
+
+
+@admin.register(InspectionJob)
+class InspectionJobAdmin(admin.ModelAdmin):
+    list_display = ("id", "device", "user", "status", "retry_of", "created_at")
+    list_filter = ("status", "device")
+
+
+class DetectionResultInline(admin.TabularInline):
+    model = DetectionResult
+    extra = 0
+
+
+@admin.register(InferenceEvent)
+class InferenceEventAdmin(admin.ModelAdmin):
+    list_display = ("event_id", "device_code", "ai_model", "decision", "final_decision", "action_type", "captured_at")
+    list_filter = ("decision", "final_decision", "action_type")
+    inlines = [DetectionResultInline]
+
+    @admin.display(description="장치")
+    def device_code(self, obj):
+        return obj.job.device.device_id
+
+
+@admin.register(HandoverNote)
+class HandoverNoteAdmin(admin.ModelAdmin):
+    list_display = ("date", "shift", "device", "written_by", "confirmed_by", "confirmed_at")
+    list_filter = ("shift", "device")
+
+
+@admin.register(MartSnapshot)
+class MartSnapshotAdmin(admin.ModelAdmin):
+    list_display = ("id", "generated_at", "source_count", "output_dir")

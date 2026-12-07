@@ -1,6 +1,7 @@
-"""STEP 07 설계 검증을 실제 DB 제약으로 확인하는 테스트.
+"""STEP 06-1 테이블 명세서와 실제 DB 가 같은지 확인 — 컬럼 이름 · DB DEFAULT · ON DELETE.
 
-실행: python manage.py test inspections
+실행: python manage.py test kimchi
+(CHECK · UNIQUE 제약은 tests.py ConstraintTest)
 """
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
@@ -9,7 +10,6 @@ from django.test import TestCase
 from .models import (
     AIModel,
     DecisionRule,
-    DetectionClass,
     DetectionResult,
     Device,
     HandoverNote,
@@ -19,7 +19,7 @@ from .models import (
 )
 
 
-class SchemaConstraintTests(TestCase):
+class SpecSchemaTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("worker1", password="pw-12345678")
@@ -46,17 +46,12 @@ class SchemaConstraintTests(TestCase):
             obj.delete()
             connection.check_constraints()
 
-    # ── 시드 ──
-    def test_seed(self):
-        self.assertEqual(DetectionClass.objects.count(), 7)
-        self.assertFalse(DetectionClass.objects.get(class_id=4).is_enabled)
-        self.assertTrue(self.rule.is_active)
-
     # ── 컬럼 이름이 명세서와 같은지 ──
     def test_column_names_match_spec(self):
         cols = lambda m: {f.column for f in m._meta.concrete_fields}
         self.assertTrue({"retry_of", "input_ref", "device_id", "user_id"} <= cols(InspectionJob))
         self.assertTrue({"job_id", "reviewed_by", "action_by", "decision_rule_id"} <= cols(InferenceEvent))
+        self.assertIn("created_by", cols(DecisionRule))
         self.assertNotIn("input_ref", cols(InferenceEvent))  # v1.1: Job 으로 이동
         self.assertTrue({"inference_event_id", "class_id"} <= cols(DetectionResult))
         self.assertTrue({"written_by", "confirmed_by"} <= cols(HandoverNote))
@@ -78,58 +73,7 @@ class SchemaConstraintTests(TestCase):
         job = InspectionJob.objects.get(input_ref="media/b.jpg")
         self.assertEqual((job.status, job.task, job.durations_ms), ("PENDING", "cabbage_inspection", {}))
         self.assertIsNotNone(job.created_at)
-
-    # ── UNIQUE ──
-    def test_duplicate_event_id_rejected(self):
-        self.make_event(self.make_job(), "dup")
-        self.assertRejected(lambda: self.make_event(self.make_job(), "dup"))
-
-    def test_one_event_per_job(self):
-        job = self.make_job()
-        self.make_event(job, "a")
-        self.assertRejected(lambda: self.make_event(job, "b"))
-
-    def test_only_one_active_rule(self):
-        self.assertRejected(lambda: DecisionRule.objects.create(version="v2.0", is_active=True))
-
-    def test_only_one_active_model(self):
-        self.assertRejected(
-            lambda: AIModel.objects.create(model_key="yolo11s_cabbage", version="exp051", name="x", is_active=True)
-        )
-
-    def test_handover_unique_per_date_shift_device(self):
-        kw = dict(date="2026-12-07", shift="DAY", device=self.device, written_by=self.user)
-        HandoverNote.objects.create(note="1", **kw)
-        self.assertRejected(lambda: HandoverNote.objects.create(note="2", **kw))
-
-    def test_userline_unique(self):
-        UserLine.objects.create(user=self.user, device=self.device)
-        self.assertRejected(lambda: UserLine.objects.create(user=self.user, device=self.device))
-
-    # ── CHECK ──
-    def test_threshold_order_check(self):
-        self.assertRejected(
-            lambda: DecisionRule.objects.create(version="bad", ng_threshold=0.3, review_threshold=0.4)
-        )
-
-    def test_decision_value_check(self):
-        self.assertRejected(lambda: self.make_event(self.make_job(), "x", decision="FAIL"))
-
-    def test_job_status_check(self):
-        self.assertRejected(lambda: self.make_job(status="NG"))  # FAILED ≠ NG
-
-    def test_detection_confidence_and_bbox_check(self):
-        ev = self.make_event(self.make_job(), "d")
-        cls = DetectionClass.objects.get(class_id=1)
-        box = dict(bbox_x1=0.1, bbox_y1=0.1, bbox_x2=0.2, bbox_y2=0.2)
-        self.assertRejected(
-            lambda: DetectionResult.objects.create(inference_event=ev, detection_class=cls, confidence=0.2, **box)
-        )
-        self.assertRejected(
-            lambda: DetectionResult.objects.create(
-                inference_event=ev, detection_class=cls, confidence=0.9, **{**box, "bbox_x2": 0.05}
-            )
-        )
+        self.assertIsNotNone(job.request_id)   # UUID4() DB DEFAULT
 
     # ── ON DELETE ──
     def test_protect_device_with_jobs(self):

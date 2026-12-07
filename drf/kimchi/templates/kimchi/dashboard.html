@@ -301,6 +301,7 @@
   async function loadLatest() {
     try {
       const s = await get("/marts/latest/");
+      if (s.id === null) { $("lastGen").textContent = "마지막 생성: 없음"; return false; }
       const t = new Date(s.generated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
       $("lastGen").textContent = `마지막 생성: ${t} · 원본 ${fmt(s.source_count)}건`;
       return true;

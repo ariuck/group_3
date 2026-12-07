@@ -3,7 +3,7 @@ import json
 
 from django.core.management.base import BaseCommand, CommandError
 
-from inspections.services.lakehouse import MartValidationError, refresh_marts
+from kimchi.lakehouse import MartValidationError, refresh_marts
 
 
 class Command(BaseCommand):

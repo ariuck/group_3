@@ -15,6 +15,8 @@
 - 장치는 Event → Job → Device 로 찾는다 (Event 에 장치 FK 없음)
 - 확정 이물 = conf ≥ 판정 당시 규칙 ng_threshold AND is_defect AND is_enabled
 - 분모가 0 인 비율은 None (API 에서 null → 화면 N/A)
+- 시험용 장치(TEST-CAM*)의 Job · Event · 검출은 Silver 에서 뺀다 (Bronze 는 원본 그대로)
+- KPI-11 판정 정정률 · KPI-12 NG 조치율은 Silver 의 final_decision · action_type 으로 D-03 에서 계산한다
 """
 import json
 from datetime import datetime
@@ -25,13 +27,13 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import DetectionClass, DetectionResult, InferenceEvent, InspectionJob, MartSnapshot
-from .shifts import KST, SHIFT_ORDER
+from .models import DetectionClass, DetectionResult, InferenceEvent, InspectionJob, MartSnapshot
+from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX
 
 MART_NAMES = ["mart_shift", "mart_defect_type", "mart_device", "mart_model"]
 
 EVENT_COLS = [
-    "id", "event_id", "job_id", "task", "decision", "final_decision", "confidence", "captured_at",
+    "id", "event_id", "job_id", "task", "decision", "final_decision", "action_type", "confidence", "captured_at",
     "device_code", "line_name", "model_key", "model_version", "rule_version", "ng_threshold",
     "ai_http_ms", "inference_ms",
 ]
@@ -61,7 +63,7 @@ def extract_bronze(out: Path) -> dict:
     events = (
         InferenceEvent.objects.order_by("id")
         .values(
-            "id", "event_id", "job_id", "task", "decision", "final_decision", "confidence",
+            "id", "event_id", "job_id", "task", "decision", "final_decision", "action_type", "confidence",
             "captured_at", "recorded_at", "details",
             "job__device__device_id", "job__device__line_name", "job__durations_ms",
             "ai_model__model_key", "ai_model__version",
@@ -116,10 +118,12 @@ def _json_num(series: pd.Series, key: str) -> pd.Series:
 def build_silver(out: Path) -> dict:
     """Bronze 파일 → 정제(Parquet). 컬럼 이름을 분석용으로 정리하고 KST 날짜 · 교대를 붙인다."""
     ev = _read_jsonl(out / "bronze_events.jsonl")
+    n_ev_raw = len(ev)
     if ev.empty:
         ev = pd.DataFrame(columns=EVENT_COLS + ["date", "shift"])
     else:
         ev = ev.drop_duplicates("event_id", keep="last")
+        ev = ev[~ev["job__device__device_id"].str.startswith(TEST_DEVICE_PREFIX)]
         ev["captured_at"], ev["date"], ev["shift"] = _kst_date_shift(ev["captured_at"])
         ev = ev.rename(columns={
             "job__device__device_id": "device_code", "job__device__line_name": "line_name",
@@ -135,16 +139,20 @@ def build_silver(out: Path) -> dict:
         ev = ev[EVENT_COLS + ["date", "shift"]]
 
     jobs = _read_jsonl(out / "bronze_jobs.jsonl")
+    n_job_raw = len(jobs)
     if jobs.empty:
         jobs = pd.DataFrame(columns=JOB_COLS + ["date", "shift"])
     else:
         jobs = jobs.drop_duplicates("id", keep="last")
+        jobs = jobs[~jobs["device__device_id"].str.startswith(TEST_DEVICE_PREFIX)]
         jobs["created_at"], jobs["date"], jobs["shift"] = _kst_date_shift(jobs["created_at"])
         jobs = jobs.rename(columns={"device__device_id": "device_code", "device__line_name": "line_name"})
         jobs = jobs[JOB_COLS + ["date", "shift"]]
 
     dets = _read_jsonl(out / "bronze_detections.jsonl")
     classes = _read_jsonl(out / "bronze_classes.jsonl")
+    if not dets.empty:
+        dets = dets[dets["inference_event_id"].isin(set(ev["id"]))]
     if dets.empty:
         dets = pd.DataFrame(columns=DET_COLS)
     else:
@@ -153,9 +161,10 @@ def build_silver(out: Path) -> dict:
             on="class_id", how="left",
         )[DET_COLS]
 
+    excluded = {"events": n_ev_raw - len(ev), "jobs": n_job_raw - len(jobs)}
     for name, df in [("silver_events", ev), ("silver_jobs", jobs), ("silver_detections", dets)]:
         df.to_parquet(out / f"{name}.parquet", index=False)
-    return {"events": len(ev), "jobs": len(jobs), "detections": len(dets)}
+    return {"events": len(ev), "jobs": len(jobs), "detections": len(dets), "excluded_test": excluded}
 
 
 # ───────────────────────── ③ Gold (Data Mart) ─────────────────────────
@@ -267,21 +276,24 @@ def build_gold(out: Path) -> dict:
 # ───────────────────────── ④ 검증 · 기록 ─────────────────────────
 
 
-def validate(bronze: dict, summary: dict):
+def validate(bronze: dict, silver: dict, summary: dict):
+    """Bronze − 시험 장치 = Silver = 각 Mart 합계 인지 확인한다."""
     c = summary["checks"]
     problems = []
-    if not (bronze["events"] == c["silver_event_count"] == c["mart_shift_total"]
+    n_events = bronze["events"] - silver["excluded_test"]["events"]
+    n_jobs = bronze["jobs"] - silver["excluded_test"]["jobs"]
+    if not (n_events == c["silver_event_count"] == c["mart_shift_total"]
             == c["mart_device_total"] == c["mart_model_total"]):
         problems.append(
-            f"Event 수 불일치: Bronze {bronze['events']} · Silver {c['silver_event_count']} · "
+            f"Event 수 불일치: Bronze(시험 장치 제외) {n_events} · Silver {c['silver_event_count']} · "
             f"mart_shift {c['mart_shift_total']} · mart_device {c['mart_device_total']} · "
             f"mart_model {c['mart_model_total']}"
         )
     t = summary["totals"]
     if t["ok"] + t["ng"] + t["unknown"] != t["total"]:
         problems.append("OK + NG + 판정보류 ≠ 전체")
-    if c["silver_job_count"] != bronze["jobs"]:
-        problems.append(f"Job 수 불일치: Bronze {bronze['jobs']} · Silver {c['silver_job_count']}")
+    if c["silver_job_count"] != n_jobs:
+        problems.append(f"Job 수 불일치: Bronze(시험 장치 제외) {n_jobs} · Silver {c['silver_job_count']}")
     if problems:
         raise MartValidationError(" / ".join(problems))
 
@@ -301,13 +313,13 @@ def refresh_marts() -> MartSnapshot:
         bronze = extract_bronze(out)
     silver = build_silver(out)
     summary = build_gold(out)
-    validate(bronze, summary)
+    validate(bronze, silver, summary)
 
     summary["layers"] = {"bronze": bronze, "silver": silver}
     summary["files"] = sorted(p.name for p in out.iterdir())
     summary["elapsed_ms"] = round((timezone.now() - started).total_seconds() * 1000, 1)
     return MartSnapshot.objects.create(
-        source_count=bronze["events"],
+        source_count=silver["events"],
         output_dir=str(out.relative_to(settings.BASE_DIR)) if out.is_relative_to(settings.BASE_DIR) else str(out),
         summary=summary,
     )
@@ -319,7 +331,8 @@ def snapshot_dir(snapshot: MartSnapshot) -> Path:
 
 
 def read_mart(snapshot: MartSnapshot, name: str) -> pd.DataFrame:
-    if name not in MART_NAMES:
+    """Gold Mart 4개 또는 silver_events 를 읽는다 (date 는 datetime.date 로)."""
+    if name not in MART_NAMES + ["silver_events"]:
         raise ValueError(name)
     df = pd.read_parquet(snapshot_dir(snapshot) / f"{name}.parquet")
     if "date" in df.columns and len(df):
