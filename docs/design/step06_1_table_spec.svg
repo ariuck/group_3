@@ -1,0 +1,840 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3300" height="1550" viewBox="0 0 3300 1550" font-family="Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+<rect x="0" y="0" width="3300" height="1550" fill="#FFFFFF"/>
+<text x="32" y="38" font-size="22" fill="#111111" font-weight="700">STEP 06-1 테이블 명세서 (PostgreSQL · v1.1 · 11개 테이블)</text>
+<text x="32" y="66" font-size="13" fill="#555555">Django ORM 기준 · 시각은 TIMESTAMPTZ(UTC) 저장, 교대 분류만 KST · v1.1 통일: input_ref → inspections_inspectionjob · job.status = PENDING / RUNNING / SUCCESS / FAILED</text>
+<rect x="32" y="82" width="14" height="14" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.4"/>
+<text x="52" y="93" font-size="12" fill="#1565C0" font-weight="700">파란 테두리 표 = v1.1 신규 테이블 (3개)</text>
+<rect x="330" y="82" width="14" height="14" fill="#FFF8E1" stroke="#F9A825" stroke-width="1.2"/>
+<text x="350" y="93" font-size="12" fill="#B26A00" font-weight="700">노란 행 = v1.1 변경 · 문서 통일 행 (input_ref · status 등)</text>
+<rect x="740" y="82" width="14" height="14" fill="#F3F8FF" stroke="#90CAF9" stroke-width="1"/>
+<text x="760" y="93" font-size="12" fill="#1976D2">연파랑 행 = v1.1 신규 컬럼</text>
+<rect x="32" y="116" width="1044" height="257" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="32" y="116" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="44" y="138" font-size="14" fill="#111111" font-weight="700">accounts_user</text>
+<text x="1064" y="138" font-size="11" fill="#666666" text-anchor="end">사용자 1명당 1줄</text>
+<rect x="33" y="150" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="32" y1="176" x2="1076" y2="176" stroke="#CCCCCC" stroke-width="1"/>
+<text x="44" y="167" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="210" y="167" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="376" y="167" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="552" y="167" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="618" y="167" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="750" y="167" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="44" y="194" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="210" y="194" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="194" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="552" y="194" font-size="11" fill="#222222">불가</text>
+<text x="618" y="194" font-size="11" fill="#333333">자동 증가</text>
+<text x="750" y="194" font-size="11" fill="#444444">사용자 내부 ID</text>
+<line x1="32" y1="203" x2="1076" y2="203" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="221" font-size="12" fill="#111111">username</text>
+<text x="210" y="221" font-size="11" fill="#444444">VARCHAR(150)</text>
+<text x="376" y="221" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="552" y="221" font-size="11" fill="#222222">불가</text>
+<text x="618" y="221" font-size="11" fill="#333333">-</text>
+<text x="750" y="221" font-size="11" fill="#444444">로그인 아이디</text>
+<line x1="32" y1="230" x2="1076" y2="230" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="248" font-size="12" fill="#111111">password</text>
+<text x="210" y="248" font-size="11" fill="#444444">VARCHAR(128)</text>
+<text x="376" y="248" font-size="11" fill="#777777">-</text>
+<text x="552" y="248" font-size="11" fill="#222222">불가</text>
+<text x="618" y="248" font-size="11" fill="#333333">-</text>
+<text x="750" y="248" font-size="11" fill="#444444">Django 해시 (원문 금지)</text>
+<line x1="32" y1="257" x2="1076" y2="257" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="275" font-size="12" fill="#111111">is_active</text>
+<text x="210" y="275" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="275" font-size="11" fill="#777777">-</text>
+<text x="552" y="275" font-size="11" fill="#222222">불가</text>
+<text x="618" y="275" font-size="11" fill="#333333">TRUE</text>
+<text x="750" y="275" font-size="11" fill="#444444">/signup/만 FALSE, 승인 시 TRUE · 비활성화 시 FALSE</text>
+<line x1="32" y1="284" x2="1076" y2="284" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="302" font-size="12" fill="#111111">approval_status</text>
+<text x="210" y="302" font-size="11" fill="#444444">VARCHAR(16)</text>
+<text x="376" y="302" font-size="11" fill="#E65100" font-weight="700">CHECK · IX</text>
+<text x="552" y="302" font-size="11" fill="#222222">불가</text>
+<text x="618" y="302" font-size="11" fill="#333333">'APPROVED'</text>
+<text x="750" y="302" font-size="11" fill="#444444">PENDING / APPROVED / REJECTED</text>
+<line x1="32" y1="311" x2="1076" y2="311" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="329" font-size="12" fill="#111111">is_staff</text>
+<text x="210" y="329" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="329" font-size="11" fill="#777777">-</text>
+<text x="552" y="329" font-size="11" fill="#222222">불가</text>
+<text x="618" y="329" font-size="11" fill="#333333">FALSE</text>
+<text x="750" y="329" font-size="11" fill="#444444">관리자 여부 (관리자는 작업자 기능 전부 가능)</text>
+<line x1="32" y1="338" x2="1076" y2="338" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="356" font-size="12" fill="#111111">date_joined</text>
+<text x="210" y="356" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="376" y="356" font-size="11" fill="#777777">-</text>
+<text x="552" y="356" font-size="11" fill="#222222">불가</text>
+<text x="618" y="356" font-size="11" fill="#333333">now()</text>
+<text x="750" y="356" font-size="11" fill="#444444">가입 신청 시각 (UTC)</text>
+<rect x="32" y="388" width="1044" height="149" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.8"/>
+<rect x="32" y="388" width="1044" height="34" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.8"/>
+<text x="44" y="410" font-size="14" fill="#111111" font-weight="700">inspections_userline</text>
+<text x="1064" y="410" font-size="11" fill="#1565C0" text-anchor="end">작업자 × 라인 1쌍당 1줄 · UNIQUE(user_id, device_id)</text>
+<rect x="33" y="422" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="32" y1="448" x2="1076" y2="448" stroke="#CCCCCC" stroke-width="1"/>
+<text x="44" y="439" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="210" y="439" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="376" y="439" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="552" y="439" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="618" y="439" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="750" y="439" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="44" y="466" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="210" y="466" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="466" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="552" y="466" font-size="11" fill="#222222">불가</text>
+<text x="618" y="466" font-size="11" fill="#333333">자동 증가</text>
+<text x="750" y="466" font-size="11" fill="#444444">배정 ID</text>
+<line x1="32" y1="475" x2="1076" y2="475" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="493" font-size="12" fill="#111111">user_id</text>
+<text x="210" y="493" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="493" font-size="11" fill="#1565C0" font-weight="700">FK → user · CASCADE</text>
+<text x="552" y="493" font-size="11" fill="#222222">불가</text>
+<text x="618" y="493" font-size="11" fill="#333333">-</text>
+<text x="750" y="493" font-size="11" fill="#444444">작업자</text>
+<line x1="32" y1="502" x2="1076" y2="502" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="520" font-size="12" fill="#111111">device_id</text>
+<text x="210" y="520" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="520" font-size="11" fill="#1565C0" font-weight="700">FK → device · CASCADE</text>
+<text x="552" y="520" font-size="11" fill="#222222">불가</text>
+<text x="618" y="520" font-size="11" fill="#333333">-</text>
+<text x="750" y="520" font-size="11" fill="#444444">담당 라인 카메라</text>
+<rect x="32" y="554" width="1044" height="284" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="32" y="554" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="44" y="576" font-size="14" fill="#111111" font-weight="700">inspections_device</text>
+<text x="1064" y="576" font-size="11" fill="#666666" text-anchor="end">라인 카메라 1대당 1줄</text>
+<rect x="33" y="588" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="32" y1="614" x2="1076" y2="614" stroke="#CCCCCC" stroke-width="1"/>
+<text x="44" y="605" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="210" y="605" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="376" y="605" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="552" y="605" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="618" y="605" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="750" y="605" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="44" y="632" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="210" y="632" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="632" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="552" y="632" font-size="11" fill="#222222">불가</text>
+<text x="618" y="632" font-size="11" fill="#333333">자동 증가</text>
+<text x="750" y="632" font-size="11" fill="#444444">장치 내부 ID</text>
+<line x1="32" y1="641" x2="1076" y2="641" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="659" font-size="12" fill="#111111">device_id</text>
+<text x="210" y="659" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="376" y="659" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="552" y="659" font-size="11" fill="#222222">불가</text>
+<text x="618" y="659" font-size="11" fill="#333333">-</text>
+<text x="750" y="659" font-size="11" fill="#444444">장치 코드 (LINE1-CAM01)</text>
+<line x1="32" y1="668" x2="1076" y2="668" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="686" font-size="12" fill="#111111">name</text>
+<text x="210" y="686" font-size="11" fill="#444444">VARCHAR(100)</text>
+<text x="376" y="686" font-size="11" fill="#777777">-</text>
+<text x="552" y="686" font-size="11" fill="#222222">불가</text>
+<text x="618" y="686" font-size="11" fill="#333333">-</text>
+<text x="750" y="686" font-size="11" fill="#444444">현장 표시 이름</text>
+<line x1="32" y1="695" x2="1076" y2="695" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="713" font-size="12" fill="#111111">line_name</text>
+<text x="210" y="713" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="376" y="713" font-size="11" fill="#777777">-</text>
+<text x="552" y="713" font-size="11" fill="#222222">불가</text>
+<text x="618" y="713" font-size="11" fill="#333333">-</text>
+<text x="750" y="713" font-size="11" fill="#444444">소속 라인 (LINE1, LINE2)</text>
+<line x1="32" y1="722" x2="1076" y2="722" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="740" font-size="12" fill="#111111">device_type</text>
+<text x="210" y="740" font-size="11" fill="#444444">VARCHAR(30)</text>
+<text x="376" y="740" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
+<text x="552" y="740" font-size="11" fill="#222222">불가</text>
+<text x="618" y="740" font-size="11" fill="#333333">'conveyor_sim'</text>
+<text x="750" y="740" font-size="11" fill="#444444">conveyor_sim (컨베이어 카메라) 하나</text>
+<rect x="33" y="749" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="32" y1="749" x2="1076" y2="749" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="767" font-size="12" fill="#111111" font-weight="700">is_running</text>
+<text x="210" y="767" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="767" font-size="11" fill="#777777">-</text>
+<text x="552" y="767" font-size="11" fill="#222222">불가</text>
+<text x="618" y="767" font-size="11" fill="#333333">FALSE</text>
+<text x="750" y="767" font-size="11" fill="#222222" font-weight="700">라인 운전 중 여부 (시작 · 정지)</text>
+<rect x="33" y="776" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="32" y1="776" x2="1076" y2="776" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="794" font-size="12" fill="#111111" font-weight="700">is_active</text>
+<text x="210" y="794" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="794" font-size="11" fill="#777777">-</text>
+<text x="552" y="794" font-size="11" fill="#222222">불가</text>
+<text x="618" y="794" font-size="11" fill="#333333">TRUE</text>
+<text x="750" y="794" font-size="11" fill="#222222" font-weight="700">FALSE = 사용 중지 (시작 불가 · 403 LINE_DISABLED)</text>
+<line x1="32" y1="803" x2="1076" y2="803" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="821" font-size="12" fill="#111111">last_seen_at</text>
+<text x="210" y="821" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="376" y="821" font-size="11" fill="#777777">-</text>
+<text x="552" y="821" font-size="11" fill="#888888">허용</text>
+<text x="618" y="821" font-size="11" fill="#333333">NULL</text>
+<text x="750" y="821" font-size="11" fill="#444444">최근 촬영 시각 (UTC)</text>
+<rect x="32" y="858" width="1044" height="203" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="32" y="858" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="44" y="880" font-size="14" fill="#111111" font-weight="700">inspections_aimodel</text>
+<text x="1064" y="880" font-size="11" fill="#666666" text-anchor="end">모델 버전 1개당 1줄</text>
+<rect x="33" y="892" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="32" y1="918" x2="1076" y2="918" stroke="#CCCCCC" stroke-width="1"/>
+<text x="44" y="909" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="210" y="909" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="376" y="909" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="552" y="909" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="618" y="909" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="750" y="909" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="44" y="936" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="210" y="936" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="936" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="552" y="936" font-size="11" fill="#222222">불가</text>
+<text x="618" y="936" font-size="11" fill="#333333">자동 증가</text>
+<text x="750" y="936" font-size="11" fill="#444444">모델 내부 ID</text>
+<line x1="32" y1="945" x2="1076" y2="945" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="963" font-size="12" fill="#111111">model_key</text>
+<text x="210" y="963" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="376" y="963" font-size="11" fill="#2E7D32" font-weight="700">복합 UNIQUE</text>
+<text x="552" y="963" font-size="11" fill="#222222">불가</text>
+<text x="618" y="963" font-size="11" fill="#333333">-</text>
+<text x="750" y="963" font-size="11" fill="#444444">예: yolo11s_cabbage</text>
+<line x1="32" y1="972" x2="1076" y2="972" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="990" font-size="12" fill="#111111">version</text>
+<text x="210" y="990" font-size="11" fill="#444444">VARCHAR(32)</text>
+<text x="376" y="990" font-size="11" fill="#2E7D32" font-weight="700">복합 UNIQUE</text>
+<text x="552" y="990" font-size="11" fill="#222222">불가</text>
+<text x="618" y="990" font-size="11" fill="#333333">-</text>
+<text x="750" y="990" font-size="11" fill="#444444">exp050 · (model_key, version)</text>
+<line x1="32" y1="999" x2="1076" y2="999" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1017" font-size="12" fill="#111111">name</text>
+<text x="210" y="1017" font-size="11" fill="#444444">VARCHAR(100)</text>
+<text x="376" y="1017" font-size="11" fill="#777777">-</text>
+<text x="552" y="1017" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1017" font-size="11" fill="#333333">-</text>
+<text x="750" y="1017" font-size="11" fill="#444444">표시 이름</text>
+<rect x="33" y="1026" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="32" y1="1026" x2="1076" y2="1026" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1044" font-size="12" fill="#111111" font-weight="700">is_active</text>
+<text x="210" y="1044" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="1044" font-size="11" fill="#2E7D32" font-weight="700">부분 UNIQUE</text>
+<text x="552" y="1044" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1044" font-size="11" fill="#333333">FALSE</text>
+<text x="750" y="1044" font-size="11" fill="#222222" font-weight="700">사용 버전 (TRUE는 1개만)</text>
+<rect x="32" y="1082" width="1044" height="257" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.8"/>
+<rect x="32" y="1082" width="1044" height="34" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.8"/>
+<text x="44" y="1104" font-size="14" fill="#111111" font-weight="700">inspections_decisionrule</text>
+<text x="1064" y="1104" font-size="11" fill="#1565C0" text-anchor="end">규칙 버전 1개당 1줄 · CHECK 0 ≤ review &lt; ng ≤ 1</text>
+<rect x="33" y="1116" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="32" y1="1142" x2="1076" y2="1142" stroke="#CCCCCC" stroke-width="1"/>
+<text x="44" y="1133" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="210" y="1133" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="376" y="1133" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="552" y="1133" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="618" y="1133" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="750" y="1133" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="44" y="1160" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="210" y="1160" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="1160" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="552" y="1160" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1160" font-size="11" fill="#333333">자동 증가</text>
+<text x="750" y="1160" font-size="11" fill="#444444">규칙 ID</text>
+<line x1="32" y1="1169" x2="1076" y2="1169" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1187" font-size="12" fill="#111111">version</text>
+<text x="210" y="1187" font-size="11" fill="#444444">VARCHAR(32)</text>
+<text x="376" y="1187" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="552" y="1187" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1187" font-size="11" fill="#333333">-</text>
+<text x="750" y="1187" font-size="11" fill="#444444">예: v1.0</text>
+<line x1="32" y1="1196" x2="1076" y2="1196" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1214" font-size="12" fill="#111111">ng_threshold</text>
+<text x="210" y="1214" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="376" y="1214" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
+<text x="552" y="1214" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1214" font-size="11" fill="#333333">0.50</text>
+<text x="750" y="1214" font-size="11" fill="#444444">이 값 이상이면 NG</text>
+<line x1="32" y1="1223" x2="1076" y2="1223" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1241" font-size="12" fill="#111111">review_threshold</text>
+<text x="210" y="1241" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="376" y="1241" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
+<text x="552" y="1241" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1241" font-size="11" fill="#333333">0.25</text>
+<text x="750" y="1241" font-size="11" fill="#444444">이 값 이상 ~ NG 미만은 판정보류</text>
+<line x1="32" y1="1250" x2="1076" y2="1250" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1268" font-size="12" fill="#111111">is_active</text>
+<text x="210" y="1268" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="376" y="1268" font-size="11" fill="#2E7D32" font-weight="700">부분 UNIQUE</text>
+<text x="552" y="1268" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1268" font-size="11" fill="#333333">FALSE</text>
+<text x="750" y="1268" font-size="11" fill="#444444">활성 규칙은 1개만</text>
+<line x1="32" y1="1277" x2="1076" y2="1277" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1295" font-size="12" fill="#111111">created_by</text>
+<text x="210" y="1295" font-size="11" fill="#444444">BIGINT</text>
+<text x="376" y="1295" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="552" y="1295" font-size="11" fill="#888888">허용</text>
+<text x="618" y="1295" font-size="11" fill="#333333">NULL</text>
+<text x="750" y="1295" font-size="11" fill="#444444">만든 관리자</text>
+<line x1="32" y1="1304" x2="1076" y2="1304" stroke="#EEEEEE" stroke-width="1"/>
+<text x="44" y="1322" font-size="12" fill="#111111">created_at</text>
+<text x="210" y="1322" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="376" y="1322" font-size="11" fill="#777777">-</text>
+<text x="552" y="1322" font-size="11" fill="#222222">불가</text>
+<text x="618" y="1322" font-size="11" fill="#333333">now()</text>
+<text x="750" y="1322" font-size="11" fill="#444444">생성 시각 (UTC)</text>
+<rect x="1112" y="116" width="1044" height="365" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1112" y="116" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1124" y="138" font-size="14" fill="#111111" font-weight="700">inspections_inspectionjob</text>
+<text x="2144" y="138" font-size="11" fill="#666666" text-anchor="end">검사 요청 1회당 1줄 (실패도 남음)</text>
+<rect x="1113" y="150" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="1112" y1="176" x2="2156" y2="176" stroke="#CCCCCC" stroke-width="1"/>
+<text x="1124" y="167" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="1290" y="167" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="1456" y="167" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="1632" y="167" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="1698" y="167" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="1830" y="167" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="1124" y="194" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="1290" y="194" font-size="11" fill="#444444">UUID</text>
+<text x="1456" y="194" font-size="11" fill="#C0392B" font-weight="700">PK</text>
+<text x="1632" y="194" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="194" font-size="11" fill="#333333">uuid4</text>
+<text x="1830" y="194" font-size="11" fill="#444444">작업 ID</text>
+<line x1="1112" y1="203" x2="2156" y2="203" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="221" font-size="12" fill="#111111">user_id</text>
+<text x="1290" y="221" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="221" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="1632" y="221" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="221" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="221" font-size="11" fill="#444444">라인을 시작한 사람</text>
+<line x1="1112" y1="230" x2="2156" y2="230" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="248" font-size="12" fill="#111111">device_id</text>
+<text x="1290" y="248" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="248" font-size="11" fill="#1565C0" font-weight="700">FK → device · PROTECT</text>
+<text x="1632" y="248" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="248" font-size="11" fill="#333333">-</text>
+<text x="1830" y="248" font-size="11" fill="#444444">촬영 장치 (FAILED도 추적 · 결과의 장치도 여기서 조회)</text>
+<line x1="1112" y1="257" x2="2156" y2="257" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="275" font-size="12" fill="#111111">task</text>
+<text x="1290" y="275" font-size="11" fill="#444444">VARCHAR(32)</text>
+<text x="1456" y="275" font-size="11" fill="#777777">-</text>
+<text x="1632" y="275" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="275" font-size="11" fill="#333333">'cabbage_inspection'</text>
+<text x="1830" y="275" font-size="11" fill="#444444">검사 종류</text>
+<rect x="1113" y="284" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="1112" y1="284" x2="2156" y2="284" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="302" font-size="12" fill="#111111" font-weight="700">status</text>
+<text x="1290" y="302" font-size="11" fill="#444444">VARCHAR(16)</text>
+<text x="1456" y="302" font-size="11" fill="#E65100" font-weight="700">CHECK · IX</text>
+<text x="1632" y="302" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="302" font-size="11" fill="#333333">'PENDING'</text>
+<text x="1830" y="302" font-size="11" fill="#222222" font-weight="700">PENDING / RUNNING / SUCCESS / FAILED (I-05 통일)</text>
+<rect x="1113" y="311" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="1112" y1="311" x2="2156" y2="311" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="329" font-size="12" fill="#111111" font-weight="700">input_ref</text>
+<text x="1290" y="329" font-size="11" fill="#444444">VARCHAR(255)</text>
+<text x="1456" y="329" font-size="11" fill="#777777">-</text>
+<text x="1632" y="329" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="329" font-size="11" fill="#333333">-</text>
+<text x="1830" y="329" font-size="11" fill="#222222" font-weight="700">이미지 경로 (DB 밖 · FAILED 재시도 R-03 지원)</text>
+<line x1="1112" y1="338" x2="2156" y2="338" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="356" font-size="12" fill="#111111">request_id</text>
+<text x="1290" y="356" font-size="11" fill="#444444">UUID</text>
+<text x="1456" y="356" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="1632" y="356" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="356" font-size="11" fill="#333333">uuid4</text>
+<text x="1830" y="356" font-size="11" fill="#444444">요청 추적 ID</text>
+<line x1="1112" y1="365" x2="2156" y2="365" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="383" font-size="12" fill="#111111">durations_ms</text>
+<text x="1290" y="383" font-size="11" fill="#444444">JSONB</text>
+<text x="1456" y="383" font-size="11" fill="#777777">-</text>
+<text x="1632" y="383" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="383" font-size="11" fill="#333333">'{}'</text>
+<text x="1830" y="383" font-size="11" fill="#444444">{ai_http, total}</text>
+<line x1="1112" y1="392" x2="2156" y2="392" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="410" font-size="12" fill="#111111">error_message</text>
+<text x="1290" y="410" font-size="11" fill="#444444">TEXT</text>
+<text x="1456" y="410" font-size="11" fill="#777777">-</text>
+<text x="1632" y="410" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="410" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="410" font-size="11" fill="#444444">FAILED 사유</text>
+<rect x="1113" y="419" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="419" x2="2156" y2="419" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="437" font-size="12" fill="#111111">retry_of</text>
+<text x="1290" y="437" font-size="11" fill="#444444">UUID</text>
+<text x="1456" y="437" font-size="11" fill="#1565C0" font-weight="700">FK → job · SET NULL</text>
+<text x="1632" y="437" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="437" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="437" font-size="11" fill="#222222">재시도한 원래 Job</text>
+<line x1="1112" y1="446" x2="2156" y2="446" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="464" font-size="12" fill="#111111">created_at</text>
+<text x="1290" y="464" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="1456" y="464" font-size="11" fill="#777777" font-weight="700">IX</text>
+<text x="1632" y="464" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="464" font-size="11" fill="#333333">now()</text>
+<text x="1830" y="464" font-size="11" fill="#444444">생성 시각 · 실패율 교대 기준</text>
+<rect x="1112" y="506" width="1044" height="662" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="1112" y="506" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="1124" y="528" font-size="14" fill="#111111" font-weight="700">inspections_inferenceevent</text>
+<text x="2144" y="528" font-size="11" fill="#666666" text-anchor="end">검사 결과 1건당 1줄 · Job과 1:1 · Mart 원본 (input_ref는 Job으로 이동)</text>
+<rect x="1113" y="540" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="1112" y1="566" x2="2156" y2="566" stroke="#CCCCCC" stroke-width="1"/>
+<text x="1124" y="557" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="1290" y="557" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="1456" y="557" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="1632" y="557" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="1698" y="557" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="1830" y="557" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="1124" y="584" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="1290" y="584" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="584" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="1632" y="584" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="584" font-size="11" fill="#333333">자동 증가</text>
+<text x="1830" y="584" font-size="11" fill="#444444">결과 내부 ID</text>
+<line x1="1112" y1="593" x2="2156" y2="593" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="611" font-size="12" fill="#111111">event_id</text>
+<text x="1290" y="611" font-size="11" fill="#444444">VARCHAR(180)</text>
+<text x="1456" y="611" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="1632" y="611" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="611" font-size="11" fill="#333333">-</text>
+<text x="1830" y="611" font-size="11" fill="#444444">멱등성 키 (재저장 차단)</text>
+<rect x="1113" y="620" width="1042" height="27" fill="#FFF8E1"/>
+<line x1="1112" y1="620" x2="2156" y2="620" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="638" font-size="12" fill="#111111" font-weight="700">job_id</text>
+<text x="1290" y="638" font-size="11" fill="#444444">UUID</text>
+<text x="1456" y="638" font-size="11" fill="#1565C0" font-weight="700">FK·UK → job · PROTECT</text>
+<text x="1632" y="638" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="638" font-size="11" fill="#333333">-</text>
+<text x="1830" y="638" font-size="11" fill="#222222" font-weight="700">모든 결과는 Job을 거침 (1:1)</text>
+<line x1="1112" y1="647" x2="2156" y2="647" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="665" font-size="12" fill="#111111">ai_model_id</text>
+<text x="1290" y="665" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="665" font-size="11" fill="#1565C0" font-weight="700">FK → aimodel · SET NULL</text>
+<text x="1632" y="665" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="665" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="665" font-size="11" fill="#444444">미등록 모델이면 NULL (Mart 'unknown')</text>
+<line x1="1112" y1="674" x2="2156" y2="674" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="692" font-size="12" fill="#111111">task</text>
+<text x="1290" y="692" font-size="11" fill="#444444">VARCHAR(32)</text>
+<text x="1456" y="692" font-size="11" fill="#777777">-</text>
+<text x="1632" y="692" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="692" font-size="11" fill="#333333">'cabbage_inspection'</text>
+<text x="1830" y="692" font-size="11" fill="#444444">검사 종류</text>
+<line x1="1112" y1="701" x2="2156" y2="701" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="719" font-size="12" fill="#111111">source_mode</text>
+<text x="1290" y="719" font-size="11" fill="#444444">VARCHAR(30)</text>
+<text x="1456" y="719" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
+<text x="1632" y="719" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="719" font-size="11" fill="#333333">'conveyor_sim'</text>
+<text x="1830" y="719" font-size="11" fill="#444444">conveyor_sim 하나</text>
+<line x1="1112" y1="728" x2="2156" y2="728" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="746" font-size="12" fill="#111111">predicted_label</text>
+<text x="1290" y="746" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="1456" y="746" font-size="11" fill="#777777">-</text>
+<text x="1632" y="746" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="746" font-size="11" fill="#333333">'normal'</text>
+<text x="1830" y="746" font-size="11" fill="#444444">최고 신뢰도 클래스명</text>
+<line x1="1112" y1="755" x2="2156" y2="755" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="773" font-size="12" fill="#111111">expected_label</text>
+<text x="1290" y="773" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="1456" y="773" font-size="11" fill="#777777">-</text>
+<text x="1632" y="773" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="773" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="773" font-size="11" fill="#444444">정답 라벨 (운영 사진은 NULL)</text>
+<line x1="1112" y1="782" x2="2156" y2="782" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="800" font-size="12" fill="#111111">confidence</text>
+<text x="1290" y="800" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="1456" y="800" font-size="11" fill="#E65100" font-weight="700">CHECK 0~1</text>
+<text x="1632" y="800" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="800" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="800" font-size="11" fill="#444444">대표 신뢰도 (검출 없으면 NULL)</text>
+<line x1="1112" y1="809" x2="2156" y2="809" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="827" font-size="12" fill="#111111">decision</text>
+<text x="1290" y="827" font-size="11" fill="#444444">VARCHAR(8)</text>
+<text x="1456" y="827" font-size="11" fill="#E65100" font-weight="700">CHECK · IX</text>
+<text x="1632" y="827" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="827" font-size="11" fill="#333333">-</text>
+<text x="1830" y="827" font-size="11" fill="#444444">AI 원판정 OK / NG / UNKNOWN</text>
+<rect x="1113" y="836" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="836" x2="2156" y2="836" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="854" font-size="12" fill="#111111">decision_rule_id</text>
+<text x="1290" y="854" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="854" font-size="11" fill="#1565C0" font-weight="700">FK → rule · PROTECT</text>
+<text x="1632" y="854" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="854" font-size="11" fill="#333333">-</text>
+<text x="1830" y="854" font-size="11" fill="#222222">판정 당시 활성 규칙 (rule_version 대체)</text>
+<rect x="1113" y="863" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="863" x2="2156" y2="863" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="881" font-size="12" fill="#111111">final_decision</text>
+<text x="1290" y="881" font-size="11" fill="#444444">VARCHAR(8)</text>
+<text x="1456" y="881" font-size="11" fill="#E65100" font-weight="700">CHECK · IX</text>
+<text x="1632" y="881" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="881" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="881" font-size="11" fill="#222222">사람 확정 판정 (검토 전 NULL)</text>
+<rect x="1113" y="890" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="890" x2="2156" y2="890" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="908" font-size="12" fill="#111111">reviewed_by</text>
+<text x="1290" y="908" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="908" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="1632" y="908" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="908" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="908" font-size="11" fill="#222222">검토한 관리자</text>
+<rect x="1113" y="917" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="917" x2="2156" y2="917" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="935" font-size="12" fill="#111111">reviewed_at</text>
+<text x="1290" y="935" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="1456" y="935" font-size="11" fill="#777777">-</text>
+<text x="1632" y="935" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="935" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="935" font-size="11" fill="#222222">검토 시각</text>
+<rect x="1113" y="944" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="944" x2="2156" y2="944" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="962" font-size="12" fill="#111111">review_reason</text>
+<text x="1290" y="962" font-size="11" fill="#444444">TEXT</text>
+<text x="1456" y="962" font-size="11" fill="#777777">-</text>
+<text x="1632" y="962" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="962" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="962" font-size="11" fill="#222222">정정 사유</text>
+<rect x="1113" y="971" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="971" x2="2156" y2="971" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="989" font-size="12" fill="#111111">action_type</text>
+<text x="1290" y="989" font-size="11" fill="#444444">VARCHAR(16)</text>
+<text x="1456" y="989" font-size="11" fill="#E65100" font-weight="700">CHECK</text>
+<text x="1632" y="989" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="989" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="989" font-size="11" fill="#222222">NG 조치 REMOVED / REINSERTED</text>
+<rect x="1113" y="998" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="998" x2="2156" y2="998" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1016" font-size="12" fill="#111111">action_by</text>
+<text x="1290" y="1016" font-size="11" fill="#444444">BIGINT</text>
+<text x="1456" y="1016" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="1632" y="1016" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="1016" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="1016" font-size="11" fill="#222222">조치한 사람</text>
+<rect x="1113" y="1025" width="1042" height="27" fill="#F3F8FF"/>
+<line x1="1112" y1="1025" x2="2156" y2="1025" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1043" font-size="12" fill="#111111">action_at</text>
+<text x="1290" y="1043" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="1456" y="1043" font-size="11" fill="#777777">-</text>
+<text x="1632" y="1043" font-size="11" fill="#888888">허용</text>
+<text x="1698" y="1043" font-size="11" fill="#333333">NULL</text>
+<text x="1830" y="1043" font-size="11" fill="#222222">조치 시각</text>
+<line x1="1112" y1="1052" x2="2156" y2="1052" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1070" font-size="12" fill="#111111">reasons</text>
+<text x="1290" y="1070" font-size="11" fill="#444444">JSONB</text>
+<text x="1456" y="1070" font-size="11" fill="#777777">-</text>
+<text x="1632" y="1070" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="1070" font-size="11" fill="#333333">'[]'</text>
+<text x="1830" y="1070" font-size="11" fill="#444444">판정 사유 코드 배열 (IMAGE_TOO_DARK/BRIGHT/BLURRY 등)</text>
+<line x1="1112" y1="1079" x2="2156" y2="1079" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1097" font-size="12" fill="#111111">details</text>
+<text x="1290" y="1097" font-size="11" fill="#444444">JSONB</text>
+<text x="1456" y="1097" font-size="11" fill="#777777">-</text>
+<text x="1632" y="1097" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="1097" font-size="11" fill="#333333">'{}'</text>
+<text x="1830" y="1097" font-size="11" fill="#444444">해상도 · inference_ms · 밝기 · 흐림</text>
+<line x1="1112" y1="1106" x2="2156" y2="1106" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1124" font-size="12" fill="#111111">captured_at</text>
+<text x="1290" y="1124" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="1456" y="1124" font-size="11" fill="#777777" font-weight="700">IX</text>
+<text x="1632" y="1124" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="1124" font-size="11" fill="#333333">now()</text>
+<text x="1830" y="1124" font-size="11" fill="#444444">촬영 시각 · 결과 교대 기준</text>
+<line x1="1112" y1="1133" x2="2156" y2="1133" stroke="#EEEEEE" stroke-width="1"/>
+<text x="1124" y="1151" font-size="12" fill="#111111">recorded_at</text>
+<text x="1290" y="1151" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="1456" y="1151" font-size="11" fill="#777777">-</text>
+<text x="1632" y="1151" font-size="11" fill="#222222">불가</text>
+<text x="1698" y="1151" font-size="11" fill="#333333">now()</text>
+<text x="1830" y="1151" font-size="11" fill="#444444">DB 기록 시각 (UTC)</text>
+<rect x="2192" y="116" width="1044" height="284" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="2192" y="116" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="2204" y="138" font-size="14" fill="#111111" font-weight="700">inspections_detectionresult</text>
+<text x="3224" y="138" font-size="11" fill="#666666" text-anchor="end">저장 기준(conf ≥ 0.25) 객체 1개당 1줄</text>
+<rect x="2193" y="150" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="2192" y1="176" x2="3236" y2="176" stroke="#CCCCCC" stroke-width="1"/>
+<text x="2204" y="167" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="2370" y="167" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="2536" y="167" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="2712" y="167" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="2778" y="167" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="2910" y="167" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="2204" y="194" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="2370" y="194" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="194" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="2712" y="194" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="194" font-size="11" fill="#333333">자동 증가</text>
+<text x="2910" y="194" font-size="11" fill="#444444">검출 ID</text>
+<line x1="2192" y1="203" x2="3236" y2="203" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="221" font-size="12" fill="#111111">inference_event_id</text>
+<text x="2370" y="221" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="221" font-size="11" fill="#1565C0" font-weight="700">FK → event · CASCADE</text>
+<text x="2712" y="221" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="221" font-size="11" fill="#333333">-</text>
+<text x="2910" y="221" font-size="11" fill="#444444">상위 검사 결과 (1:N)</text>
+<line x1="2192" y1="230" x2="3236" y2="230" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="248" font-size="12" fill="#111111">class_id</text>
+<text x="2370" y="248" font-size="11" fill="#444444">SMALLINT</text>
+<text x="2536" y="248" font-size="11" fill="#1565C0" font-weight="700">FK → class · PROTECT</text>
+<text x="2712" y="248" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="248" font-size="11" fill="#333333">-</text>
+<text x="2910" y="248" font-size="11" fill="#444444">검출 클래스</text>
+<line x1="2192" y1="257" x2="3236" y2="257" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="275" font-size="12" fill="#111111">confidence</text>
+<text x="2370" y="275" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="2536" y="275" font-size="11" fill="#E65100" font-weight="700">CHECK 0.25~1</text>
+<text x="2712" y="275" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="275" font-size="11" fill="#333333">-</text>
+<text x="2910" y="275" font-size="11" fill="#444444">객체 신뢰도 (저장 기준 0.25)</text>
+<line x1="2192" y1="284" x2="3236" y2="284" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="302" font-size="12" fill="#111111">bbox_x1</text>
+<text x="2370" y="302" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="2536" y="302" font-size="11" fill="#E65100" font-weight="700">CHECK 0~1</text>
+<text x="2712" y="302" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="302" font-size="11" fill="#333333">-</text>
+<text x="2910" y="302" font-size="11" fill="#444444">정규화 좌상단 X</text>
+<line x1="2192" y1="311" x2="3236" y2="311" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="329" font-size="12" fill="#111111">bbox_y1</text>
+<text x="2370" y="329" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="2536" y="329" font-size="11" fill="#E65100" font-weight="700">CHECK 0~1</text>
+<text x="2712" y="329" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="329" font-size="11" fill="#333333">-</text>
+<text x="2910" y="329" font-size="11" fill="#444444">정규화 좌상단 Y</text>
+<line x1="2192" y1="338" x2="3236" y2="338" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="356" font-size="12" fill="#111111">bbox_x2</text>
+<text x="2370" y="356" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="2536" y="356" font-size="11" fill="#E65100" font-weight="700">CHECK x1~1</text>
+<text x="2712" y="356" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="356" font-size="11" fill="#333333">-</text>
+<text x="2910" y="356" font-size="11" fill="#444444">정규화 우하단 X</text>
+<line x1="2192" y1="365" x2="3236" y2="365" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="383" font-size="12" fill="#111111">bbox_y2</text>
+<text x="2370" y="383" font-size="11" fill="#444444">DOUBLE PRECISION</text>
+<text x="2536" y="383" font-size="11" fill="#E65100" font-weight="700">CHECK y1~1</text>
+<text x="2712" y="383" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="383" font-size="11" fill="#333333">-</text>
+<text x="2910" y="383" font-size="11" fill="#444444">정규화 우하단 Y</text>
+<rect x="2192" y="420" width="1044" height="203" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="2192" y="420" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="2204" y="442" font-size="14" fill="#111111" font-weight="700">inspections_detectionclass</text>
+<text x="3224" y="442" font-size="11" fill="#666666" text-anchor="end">클래스 1개당 1줄 · PK = 모델 출력 번호 (0~6 고정)</text>
+<rect x="2193" y="454" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="2192" y1="480" x2="3236" y2="480" stroke="#CCCCCC" stroke-width="1"/>
+<text x="2204" y="471" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="2370" y="471" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="2536" y="471" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="2712" y="471" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="2778" y="471" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="2910" y="471" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="2204" y="498" font-size="12" fill="#111111" font-weight="700">class_id</text>
+<text x="2370" y="498" font-size="11" fill="#444444">SMALLINT</text>
+<text x="2536" y="498" font-size="11" fill="#C0392B" font-weight="700">PK, CHECK 0~6</text>
+<text x="2712" y="498" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="498" font-size="11" fill="#333333">직접 입력</text>
+<text x="2910" y="498" font-size="11" fill="#444444">모델 출력 번호 (재번호 금지)</text>
+<line x1="2192" y1="507" x2="3236" y2="507" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="525" font-size="12" fill="#111111">class_name</text>
+<text x="2370" y="525" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="2536" y="525" font-size="11" fill="#2E7D32" font-weight="700">UNIQUE</text>
+<text x="2712" y="525" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="525" font-size="11" fill="#333333">-</text>
+<text x="2910" y="525" font-size="11" fill="#444444">영문 클래스명 (dataset.yaml과 동일)</text>
+<line x1="2192" y1="534" x2="3236" y2="534" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="552" font-size="12" fill="#111111">class_label_ko</text>
+<text x="2370" y="552" font-size="11" fill="#444444">VARCHAR(64)</text>
+<text x="2536" y="552" font-size="11" fill="#777777">-</text>
+<text x="2712" y="552" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="552" font-size="11" fill="#333333">-</text>
+<text x="2910" y="552" font-size="11" fill="#444444">한글 클래스명</text>
+<line x1="2192" y1="561" x2="3236" y2="561" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="579" font-size="12" fill="#111111">is_defect</text>
+<text x="2370" y="579" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="2536" y="579" font-size="11" fill="#777777">-</text>
+<text x="2712" y="579" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="579" font-size="11" fill="#333333">TRUE</text>
+<text x="2910" y="579" font-size="11" fill="#444444">이물 여부</text>
+<line x1="2192" y1="588" x2="3236" y2="588" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="606" font-size="12" fill="#111111">is_enabled</text>
+<text x="2370" y="606" font-size="11" fill="#444444">BOOLEAN</text>
+<text x="2536" y="606" font-size="11" fill="#777777">-</text>
+<text x="2712" y="606" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="606" font-size="11" fill="#333333">TRUE</text>
+<text x="2910" y="606" font-size="11" fill="#444444">FALSE 검출 시 UNKNOWN (판정보류)</text>
+<rect x="2192" y="958" width="1044" height="311" fill="#FFFFFF" stroke="#1976D2" stroke-width="1.8"/>
+<rect x="2192" y="958" width="1044" height="34" fill="#E8F1FD" stroke="#1976D2" stroke-width="1.8"/>
+<text x="2204" y="980" font-size="14" fill="#111111" font-weight="700">inspections_handovernote</text>
+<text x="3224" y="980" font-size="11" fill="#1565C0" text-anchor="end">날짜 + 교대 + 라인 1건 · UNIQUE(date, shift, device_id)</text>
+<rect x="2193" y="992" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="2192" y1="1018" x2="3236" y2="1018" stroke="#CCCCCC" stroke-width="1"/>
+<text x="2204" y="1009" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="2370" y="1009" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="2536" y="1009" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="2712" y="1009" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="2778" y="1009" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="2910" y="1009" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="2204" y="1036" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="2370" y="1036" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="1036" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="2712" y="1036" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1036" font-size="11" fill="#333333">자동 증가</text>
+<text x="2910" y="1036" font-size="11" fill="#444444">메모 ID</text>
+<line x1="2192" y1="1045" x2="3236" y2="1045" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1063" font-size="12" fill="#111111">date</text>
+<text x="2370" y="1063" font-size="11" fill="#444444">DATE</text>
+<text x="2536" y="1063" font-size="11" fill="#2E7D32" font-weight="700">복합 UNIQUE</text>
+<text x="2712" y="1063" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1063" font-size="11" fill="#333333">-</text>
+<text x="2910" y="1063" font-size="11" fill="#444444">교대 날짜 (KST)</text>
+<line x1="2192" y1="1072" x2="3236" y2="1072" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1090" font-size="12" fill="#111111">shift</text>
+<text x="2370" y="1090" font-size="11" fill="#444444">VARCHAR(16)</text>
+<text x="2536" y="1090" font-size="11" fill="#E65100" font-weight="700">CHECK · 복합 UK</text>
+<text x="2712" y="1090" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1090" font-size="11" fill="#333333">-</text>
+<text x="2910" y="1090" font-size="11" fill="#444444">DAY / NIGHT / OFF_SHIFT</text>
+<line x1="2192" y1="1099" x2="3236" y2="1099" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1117" font-size="12" fill="#111111">device_id</text>
+<text x="2370" y="1117" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="1117" font-size="11" fill="#1565C0" font-weight="700">FK → device · PROTECT</text>
+<text x="2712" y="1117" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1117" font-size="11" fill="#333333">-</text>
+<text x="2910" y="1117" font-size="11" fill="#444444">대상 라인</text>
+<line x1="2192" y1="1126" x2="3236" y2="1126" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1144" font-size="12" fill="#111111">note</text>
+<text x="2370" y="1144" font-size="11" fill="#444444">TEXT</text>
+<text x="2536" y="1144" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1144" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1144" font-size="11" fill="#333333">-</text>
+<text x="2910" y="1144" font-size="11" fill="#444444">특이사항</text>
+<line x1="2192" y1="1153" x2="3236" y2="1153" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1171" font-size="12" fill="#111111">written_by</text>
+<text x="2370" y="1171" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="1171" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="2712" y="1171" font-size="11" fill="#888888">허용</text>
+<text x="2778" y="1171" font-size="11" fill="#333333">NULL</text>
+<text x="2910" y="1171" font-size="11" fill="#444444">작성자 (작업자 · 관리자)</text>
+<line x1="2192" y1="1180" x2="3236" y2="1180" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1198" font-size="12" fill="#111111">written_at</text>
+<text x="2370" y="1198" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="2536" y="1198" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1198" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1198" font-size="11" fill="#333333">now()</text>
+<text x="2910" y="1198" font-size="11" fill="#444444">작성 시각</text>
+<line x1="2192" y1="1207" x2="3236" y2="1207" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1225" font-size="12" fill="#111111">confirmed_by</text>
+<text x="2370" y="1225" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="1225" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
+<text x="2712" y="1225" font-size="11" fill="#888888">허용</text>
+<text x="2778" y="1225" font-size="11" fill="#333333">NULL</text>
+<text x="2910" y="1225" font-size="11" fill="#444444">확인한 관리자</text>
+<line x1="2192" y1="1234" x2="3236" y2="1234" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1252" font-size="12" fill="#111111">confirmed_at</text>
+<text x="2370" y="1252" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="2536" y="1252" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1252" font-size="11" fill="#888888">허용</text>
+<text x="2778" y="1252" font-size="11" fill="#333333">NULL</text>
+<text x="2910" y="1252" font-size="11" fill="#444444">확인 시각 (확인 후 수정 불가 · 409 HANDOVER_LOCKED)</text>
+<rect x="2192" y="1300" width="1044" height="203" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
+<rect x="2192" y="1300" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
+<text x="2204" y="1322" font-size="14" fill="#111111" font-weight="700">inspections_martsnapshot</text>
+<text x="3224" y="1322" font-size="11" fill="#666666" text-anchor="end">집계 실행 1회당 1줄 · FK 없음</text>
+<rect x="2193" y="1334" width="1042" height="26" fill="#FAFAFA"/>
+<line x1="2192" y1="1360" x2="3236" y2="1360" stroke="#CCCCCC" stroke-width="1"/>
+<text x="2204" y="1351" font-size="11" fill="#333333" font-weight="700">컬럼명</text>
+<text x="2370" y="1351" font-size="11" fill="#333333" font-weight="700">PostgreSQL 자료형</text>
+<text x="2536" y="1351" font-size="11" fill="#333333" font-weight="700">키 / 제약</text>
+<text x="2712" y="1351" font-size="11" fill="#333333" font-weight="700">NULL</text>
+<text x="2778" y="1351" font-size="11" fill="#333333" font-weight="700">기본값</text>
+<text x="2910" y="1351" font-size="11" fill="#333333" font-weight="700">설명</text>
+<text x="2204" y="1378" font-size="12" fill="#111111" font-weight="700">id</text>
+<text x="2370" y="1378" font-size="11" fill="#444444">BIGINT</text>
+<text x="2536" y="1378" font-size="11" fill="#C0392B" font-weight="700">PK (Identity)</text>
+<text x="2712" y="1378" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1378" font-size="11" fill="#333333">자동 증가</text>
+<text x="2910" y="1378" font-size="11" fill="#444444">스냅샷 ID</text>
+<line x1="2192" y1="1387" x2="3236" y2="1387" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1405" font-size="12" fill="#111111">generated_at</text>
+<text x="2370" y="1405" font-size="11" fill="#444444">TIMESTAMPTZ</text>
+<text x="2536" y="1405" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1405" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1405" font-size="11" fill="#333333">now()</text>
+<text x="2910" y="1405" font-size="11" fill="#444444">집계 실행 시각 (UTC)</text>
+<line x1="2192" y1="1414" x2="3236" y2="1414" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1432" font-size="12" fill="#111111">source_count</text>
+<text x="2370" y="1432" font-size="11" fill="#444444">INTEGER</text>
+<text x="2536" y="1432" font-size="11" fill="#E65100" font-weight="700">CHECK (&gt;= 0)</text>
+<text x="2712" y="1432" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1432" font-size="11" fill="#333333">0</text>
+<text x="2910" y="1432" font-size="11" fill="#444444">집계한 Event 수</text>
+<line x1="2192" y1="1441" x2="3236" y2="1441" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1459" font-size="12" fill="#111111">output_dir</text>
+<text x="2370" y="1459" font-size="11" fill="#444444">VARCHAR(255)</text>
+<text x="2536" y="1459" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1459" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1459" font-size="11" fill="#333333">-</text>
+<text x="2910" y="1459" font-size="11" fill="#444444">Mart / Lakehouse 출력 폴더</text>
+<line x1="2192" y1="1468" x2="3236" y2="1468" stroke="#EEEEEE" stroke-width="1"/>
+<text x="2204" y="1486" font-size="12" fill="#111111">summary</text>
+<text x="2370" y="1486" font-size="11" fill="#444444">JSONB</text>
+<text x="2536" y="1486" font-size="11" fill="#777777">-</text>
+<text x="2712" y="1486" font-size="11" fill="#222222">불가</text>
+<text x="2778" y="1486" font-size="11" fill="#333333">'{}'</text>
+<text x="2910" y="1486" font-size="11" fill="#444444">대시보드 요약 KPI JSON</text>
+<rect x="2192" y="639" width="1044" height="250" fill="#FAFAFA" stroke="#BBBBBB" stroke-width="1"/>
+<text x="2204" y="661" font-size="12" fill="#111111" font-weight="700">DetectionClass 초기 시드 (7행 고정)</text>
+<text x="3224" y="661" font-size="11" fill="#555555" text-anchor="end">확정 이물 = is_defect AND is_enabled AND conf ≥ 0.50 → Class 0~3, 5, 6</text>
+<line x1="2192" y1="671" x2="3236" y2="671" stroke="#CCCCCC" stroke-width="1"/>
+<text x="2204" y="689" font-size="11" fill="#333333" font-weight="700">class_id</text>
+<text x="2282" y="689" font-size="11" fill="#333333" font-weight="700">class_name</text>
+<text x="2462" y="689" font-size="11" fill="#333333" font-weight="700">class_label_ko</text>
+<text x="2632" y="689" font-size="11" fill="#333333" font-weight="700">is_defect</text>
+<text x="2732" y="689" font-size="11" fill="#333333" font-weight="700">is_enabled</text>
+<text x="2842" y="689" font-size="11" fill="#333333" font-weight="700">판정 영향 (활성 규칙 v1.0)</text>
+<line x1="2192" y1="697" x2="3236" y2="697" stroke="#DDDDDD" stroke-width="1"/>
+<text x="2204" y="717" font-size="11" fill="#333333">0</text>
+<text x="2282" y="717" font-size="11" fill="#333333">leaf_paper</text>
+<text x="2462" y="717" font-size="11" fill="#333333">나뭇잎·종이류</text>
+<text x="2632" y="717" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="717" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="717" font-size="11" fill="#333333">≥ 0.50 → NG</text>
+<text x="2204" y="743" font-size="11" fill="#333333">1</text>
+<text x="2282" y="743" font-size="11" fill="#333333">plastic_stone_metal</text>
+<text x="2462" y="743" font-size="11" fill="#333333">플라스틱류·돌·금속 등</text>
+<text x="2632" y="743" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="743" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="743" font-size="11" fill="#333333">≥ 0.50 → NG</text>
+<text x="2204" y="769" font-size="11" fill="#333333">2</text>
+<text x="2282" y="769" font-size="11" fill="#333333">branch</text>
+<text x="2462" y="769" font-size="11" fill="#333333">나뭇가지류</text>
+<text x="2632" y="769" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="769" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="769" font-size="11" fill="#333333">≥ 0.50 → NG</text>
+<text x="2204" y="795" font-size="11" fill="#333333">3</text>
+<text x="2282" y="795" font-size="11" fill="#333333">insect</text>
+<text x="2462" y="795" font-size="11" fill="#333333">벌레류</text>
+<text x="2632" y="795" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="795" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="795" font-size="11" fill="#333333">≥ 0.50 → NG</text>
+<rect x="2193" y="803" width="1042" height="26" fill="#FFF8E1"/>
+<text x="2204" y="821" font-size="11" fill="#B26A00" font-weight="700">4</text>
+<text x="2282" y="821" font-size="11" fill="#B26A00" font-weight="700">rubber_glove_unused</text>
+<text x="2462" y="821" font-size="11" fill="#B26A00" font-weight="700">고무장갑</text>
+<text x="2632" y="821" font-size="11" fill="#B26A00" font-weight="700">TRUE</text>
+<text x="2732" y="821" font-size="11" fill="#B26A00" font-weight="700">FALSE</text>
+<text x="2842" y="821" font-size="11" fill="#B26A00" font-weight="700">미사용 · ≥ 0.25 검출 시 UNKNOWN (판정보류)</text>
+<text x="2204" y="847" font-size="11" fill="#333333">5</text>
+<text x="2282" y="847" font-size="11" fill="#333333">disease_browning</text>
+<text x="2462" y="847" font-size="11" fill="#333333">병해·갈변</text>
+<text x="2632" y="847" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="847" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="847" font-size="11" fill="#333333">≥ 0.50 → NG</text>
+<text x="2204" y="873" font-size="11" fill="#333333">6</text>
+<text x="2282" y="873" font-size="11" fill="#333333">green_onion_pepper</text>
+<text x="2462" y="873" font-size="11" fill="#333333">파·고추</text>
+<text x="2632" y="873" font-size="11" fill="#333333">TRUE</text>
+<text x="2732" y="873" font-size="11" fill="#333333">TRUE</text>
+<text x="2842" y="873" font-size="11" fill="#333333">≥ 0.50 → NG (배추 원물 기준 이물)</text>
+<rect x="1112" y="1186" width="1044" height="60" fill="#FFF5F5" stroke="#E57373" stroke-width="1"/>
+<text x="1124" y="1210" font-size="11" fill="#B71C1C" font-weight="700">v1.1 정리 · 삭제 컬럼: inspections_device.api_key_hash (엣지 인증 제거) · inspections_inferenceevent.device_id (장치는 job→device)</text>
+<text x="1124" y="1230" font-size="11" fill="#B71C1C" font-weight="700">· input_ref (Event → InspectionJob 이동 · FAILED 재시도 지원) · rule_version (decision_rule_id FK로 대체)</text>
+<rect x="32" y="1363" width="1044" height="128" fill="#FAFAFA" stroke="#CCCCCC" stroke-width="1"/>
+<text x="46" y="1389" font-size="13" fill="#111111" font-weight="700">범례 · 삭제 동작 (ON DELETE)</text>
+<text x="46" y="1417" font-size="12" fill="#333333">PK 기본키   |   FK 외래키   |   UNIQUE 중복 불가   |   CHECK 값 범위 제약 (06-2)   |   IX 집계 인덱스</text>
+<text x="46" y="1445" font-size="12" fill="#333333">· PROTECT : 장치 · 클래스 · 판정 규칙 · Event의 Job (이력 있으면 삭제 불가)</text>
+<text x="46" y="1471" font-size="12" fill="#333333">· SET NULL : 사용자 · 모델 · 재시도 원본   |   CASCADE : 결과 → 검출 객체, 사용자/장치 → 담당 라인</text>
+</svg>
