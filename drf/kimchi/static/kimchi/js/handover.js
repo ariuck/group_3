@@ -16,11 +16,11 @@ async function loadLines() {
   });
 }
 
-async function loadHandover() {
+async function loadHandover(preserveMsg = false) {
   const btn = document.getElementById("handover-search-btn");
   const msg = document.getElementById("handover-message");
   btn.disabled = true;
-  setMsg(msg, "");
+  if (!preserveMsg) setMsg(msg, "");
   try {
     const params = new URLSearchParams();
     const d = document.getElementById("handover-date").value;
@@ -120,7 +120,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setMsg(msg, err.message);
   }
 
-  document.getElementById("handover-search-btn").addEventListener("click", loadHandover);
+  document.getElementById("handover-search-btn").addEventListener("click", () => loadHandover(false));
 
   document.getElementById("handover-save-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
@@ -142,7 +142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }),
       });
       setMsg(msg, "인수인계 메모가 저장되었습니다.", true);
-      await loadHandover();
+      await loadHandover(true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -159,7 +159,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         await apiFetch(`/api/v1/handover/${currentNoteId}/confirm/`, { method: "POST" });
         setMsg(msg, "관리자 확인이 기록되었습니다.", true);
-        await loadHandover();
+        await loadHandover(true);
       } catch (err) {
         setMsg(msg, err.message);
         confirmBtn.disabled = false;

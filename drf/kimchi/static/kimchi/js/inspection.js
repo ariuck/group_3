@@ -258,7 +258,8 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ action_type: actionType }),
       });
       renderEventDetail(updated);
-      setMsg(msg, `NG 조치(${actionType})가 기록되었습니다.`, true);
+      const actionLabel = actionType === "REMOVED" ? "제거" : "재투입";
+      setMsg(msg, `NG 조치(${actionLabel})가 기록되었습니다.`, true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -266,8 +267,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  document.getElementById("action-remove-btn").addEventListener("click", (e) => submitNgAction("REMOVE", e.currentTarget));
-  document.getElementById("action-reinput-btn").addEventListener("click", (e) => submitNgAction("REINPUT", e.currentTarget));
+  document.getElementById("action-remove-btn").addEventListener("click", (e) => submitNgAction("REMOVED", e.currentTarget));
+  document.getElementById("action-reinput-btn").addEventListener("click", (e) => submitNgAction("REINSERTED", e.currentTarget));
 
   loadInitial();
 });
