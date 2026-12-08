@@ -25,6 +25,7 @@
 | 영역 | 기술 스택 |
 | --- | --- |
 | AI 모델 (교과 7·8) | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
+| AI 서빙 (7회차) | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
 | 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 (세션 + CSRF) |
 | 데이터 / 분석 | SQLite3 / PostgreSQL, Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
@@ -37,7 +38,7 @@
 flowchart LR
     UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>Session + CSRF"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
     DRF <-->|"OLTP 저장·조회"| DB[("SQLite / PostgreSQL")]
-    DRF -->|"추론 요청 (7회차 확장)"| AI["AI 모델 / FastAPI (ai/)"]
+    DRF -->|"내부 HTTP POST /predict (:8001)"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>YOLO best.pt · OpenCV 품질 지표"]
     DB -->|"Bronze → Silver → Gold"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
     LH -->|"D-01 ~ D-08"| UI
 ```
@@ -69,6 +70,11 @@ group_3/
 │   │   ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │   │   └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
 │   └── ai_gateway/                      # AI 서빙 연동 게이트웨이 앱
+├── ai-server/                           # 7회차 FastAPI AI 추론 서버 (:8001)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11 + OpenCV)
+│   ├── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
+│   ├── requirements.txt
+│   └── test_server.py
 └── ai/                                  # 교과 7·8 라벨링 · YOLO 학습/평가 · 발표자료
     ├── subject7/
     └── subject8/
@@ -93,19 +99,30 @@ group_3/
 
 ---
 
-## 7. 프로젝트 실행 방법 (`drf/`)
+## 7. 프로젝트 실행 방법 (터미널 2개: FastAPI `:8001` + Django `:8000`)
 
+### ① AI 추론 서버 실행 (`ai-server/` — 포트 `8001`)
+```bash
+cd ai-server
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+# 모델 파일은 ai-server/models/best.pt (없으면 ai/subject8/models/final/final_best.pt 자동 참조)
+uvicorn main:app --host 127.0.0.1 --port 8001
+# 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
+```
+
+### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
 ```bash
 cd drf
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS / Linux:      source .venv/bin/activate
 pip install -r requirements.txt
 
 python manage.py migrate          # 운영 DB 11개 테이블 + v1.1 기준 데이터 시드
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test             # 전체 테스트 실행 (49 tests)
+python manage.py test             # 전체 테스트 실행 (53 tests)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 

@@ -200,6 +200,15 @@ class InspectionCreateView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
 
+        uploaded = request.FILES.get("file")
+        image_bytes = uploaded.read() if uploaded is not None else None
+        image_filename = uploaded.name if uploaded is not None else "image.jpg"
+        image_content_type = (
+            getattr(uploaded, "content_type", None) or "image/jpeg"
+            if uploaded is not None
+            else "image/jpeg"
+        )
+
         job, event = execute_inspection(
             device=device,
             input_ref=v["input_ref"],
@@ -208,6 +217,9 @@ class InspectionCreateView(APIView):
             details=v.get("details"),
             ai_http_ms=v.get("ai_http_ms"),
             simulate_error=v.get("simulate_error") or None,
+            image_bytes=image_bytes,
+            image_filename=image_filename,
+            image_content_type=image_content_type,
         )
         return Response(
             {

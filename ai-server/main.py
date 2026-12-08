@@ -1,0 +1,187 @@
+"""7회차 FastAPI 배추 이물검출 AI 서빙 서버 (순수 추론 · 이미지 품질 지표 전담).
+
+실행:
+    cd ai-server
+    uvicorn main:app --host 127.0.0.1 --port 8001
+"""
+import logging
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import cv2
+import numpy as np
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+from ultralytics import YOLO
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
+logger = logging.getLogger("ai-server")
+
+BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_WEIGHT = BASE_DIR / "models" / "best.pt"
+FALLBACK_WEIGHT = BASE_DIR.parent / "ai" / "subject8" / "models" / "final" / "final_best.pt"
+
+MODEL_KEY = os.environ.get("AI_MODEL_KEY", "yolo11s_cabbage")
+MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
+CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
+IMGSZ = int(os.environ.get("AI_IMGSZ", "1280"))
+
+# 교과 7·8 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
+CLASS_NAMES = {
+    0: "leaf_paper",
+    1: "plastic_stone_metal",
+    2: "branch",
+    3: "insect",
+    4: "rubber_glove_unused",
+    5: "disease_browning",
+    6: "green_onion_pepper",
+}
+
+
+class ModelState:
+    def __init__(self):
+        self.model = None
+        self.weight_path = None
+        self.ready = False
+        self.error = ""
+        self.lock = threading.Lock()
+
+    def load(self):
+        env_path = os.environ.get("AI_WEIGHT_PATH")
+        candidates = [Path(env_path)] if env_path else [DEFAULT_WEIGHT, FALLBACK_WEIGHT]
+        chosen = next((p for p in candidates if p and p.exists()), None)
+        if chosen is None:
+            self.ready = False
+            self.error = f"모델 가중치 파일을 찾을 수 없습니다: {candidates}"
+            logger.error(self.error)
+            return
+        try:
+            logger.info("YOLO 모델 로딩 시작: %s", chosen)
+            self.model = YOLO(str(chosen))
+            self.weight_path = str(chosen)
+            self.ready = True
+            self.error = ""
+            logger.info("YOLO 모델 로딩 완료 (%s %s)", MODEL_KEY, MODEL_VERSION)
+        except Exception as exc:
+            self.ready = False
+            self.error = str(exc)
+            logger.exception("YOLO 모델 로딩 실패")
+
+
+state = ModelState()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    state.load()
+    yield
+
+
+app = FastAPI(
+    title="김치워리어 AI 추론 서버",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.get("/health")
+def health():
+    if not state.ready or state.model is None:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unavailable",
+                "model_ready": False,
+                "error": state.error or "모델이 아직 준비되지 않았습니다.",
+            },
+        )
+    return {
+        "status": "ok",
+        "model_ready": True,
+        "model_key": MODEL_KEY,
+        "model_version": MODEL_VERSION,
+        "weight_path": state.weight_path,
+        "classes": {str(k): v for k, v in CLASS_NAMES.items()},
+    }
+
+
+@app.post("/predict")
+async def predict(file: UploadFile = File(...)):
+    if not state.ready or state.model is None:
+        raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="빈 파일입니다.")
+
+    arr = np.frombuffer(raw, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        raise HTTPException(status_code=400, detail="유효한 이미지 파일이 아닙니다.")
+
+    height, width = img.shape[:2]
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    mean_brightness = round(float(gray.mean()), 2)
+    blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
+
+    t0 = time.perf_counter()
+    try:
+        with state.lock:
+            results = state.model.predict(
+                source=img,
+                imgsz=IMGSZ,
+                conf=CONF_THRESHOLD,
+                verbose=False,
+            )
+    except Exception as exc:
+        logger.exception("YOLO 추론 오류")
+        raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
+
+    inference_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    detections = []
+    if results:
+        boxes = results[0].boxes
+        if boxes is not None and len(boxes) > 0:
+            for box in boxes:
+                cls_id = int(box.cls.item())
+                conf = round(float(box.conf.item()), 4)
+                x1, y1, x2, y2 = box.xyxyn[0].tolist()
+                detections.append(
+                    {
+                        "class_id": cls_id,
+                        "class_name": CLASS_NAMES.get(cls_id, str(cls_id)),
+                        "confidence": conf,
+                        "bbox": [
+                            round(max(0.0, min(1.0, float(x1))), 4),
+                            round(max(0.0, min(1.0, float(y1))), 4),
+                            round(max(0.0, min(1.0, float(x2))), 4),
+                            round(max(0.0, min(1.0, float(y2))), 4),
+                        ],
+                    }
+                )
+
+    logger.info(
+        "추론 완료: file=%s size=%dx%d detections=%d inference_ms=%.1f",
+        file.filename,
+        width,
+        height,
+        len(detections),
+        inference_ms,
+    )
+
+    return {
+        "model_key": MODEL_KEY,
+        "model_version": MODEL_VERSION,
+        "detections": detections,
+        "details": {
+            "image_width": width,
+            "image_height": height,
+            "inference_ms": inference_ms,
+            "mean_brightness": mean_brightness,
+            "blur_score": blur_score,
+        },
+    }
