@@ -51,13 +51,13 @@ function renderDetail(item) {
   }
 }
 
-async function loadQueue(type) {
+async function loadQueue(type, preserveMsg = false) {
   activeTab = type;
   const msg = document.getElementById("review-message");
   const list = document.getElementById("review-queue-list");
   document.getElementById("tab-unknown").classList.toggle("primary", type === "unknown");
   document.getElementById("tab-failed").classList.toggle("primary", type === "failed");
-  setMsg(msg, "");
+  if (!preserveMsg) setMsg(msg, "");
   renderDetail(null);
 
   try {
@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       document.getElementById("review-reason-input").value = "";
       setMsg(msg, `${finalDecision}로 최종 확정되었습니다.`, true);
-      await loadQueue("unknown");
+      await loadQueue("unknown", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -132,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await apiFetch(`/api/v1/jobs/${selectedItem.id}/retry/`, { method: "POST" });
       setMsg(msg, "실패 작업 재시도 요청이 접수되었습니다.", true);
-      await loadQueue("failed");
+      await loadQueue("failed", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -140,5 +140,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  loadQueue("unknown");
+  const initialTab = new URLSearchParams(window.location.search).get("tab") === "failed" ? "failed" : "unknown";
+  loadQueue(initialTab);
 });

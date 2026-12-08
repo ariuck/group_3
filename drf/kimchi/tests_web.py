@@ -1,7 +1,9 @@
 """6회차 화면(SCR-01 ~ SCR-08) 접속·권한 차단·필수 HTML ID 검증 테스트."""
 from django.test import TestCase
 
-from .models import User
+from pathlib import Path
+
+from .models import InferenceEvent, User
 
 
 class WebPagesTest(TestCase):
@@ -76,3 +78,11 @@ class WebPagesTest(TestCase):
         self.assertEqual(r_dash.status_code, 200)
         self.assertContains(r_dash, 'href="/inspection/"')
         self.assertContains(r_dash, 'href="/review/"')
+
+    def test_inspection_js_uses_valid_ng_action_types(self):
+        js_path = Path(__file__).resolve().parent / "static" / "kimchi" / "js" / "inspection.js"
+        js_src = js_path.read_text(encoding="utf-8")
+        for action_val in (InferenceEvent.ActionType.REMOVED, InferenceEvent.ActionType.REINSERTED):
+            self.assertIn(f'submitNgAction("{action_val}"', js_src)
+        self.assertNotIn('submitNgAction("REMOVE"', js_src)
+        self.assertNotIn('submitNgAction("REINPUT"', js_src)
