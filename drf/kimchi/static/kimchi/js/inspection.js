@@ -221,13 +221,25 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.disabled = true;
     setMsg(msg, "검사 실행 중...", true);
     try {
-      const res = await apiFetch("/api/v1/inspections/", {
-        method: "POST",
-        body: JSON.stringify({
-          device_id: dev.device_id,
-          input_ref: `media/inspect/${dev.device_id}_${Date.now()}.jpg`,
-        }),
-      });
+      const fileInput = document.getElementById("inspection-file");
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      let fetchOpts;
+      if (file) {
+        const fd = new FormData();
+        fd.append("device_id", dev.device_id);
+        fd.append("input_ref", `media/inspect/${file.name}`);
+        fd.append("file", file);
+        fetchOpts = { method: "POST", body: fd };
+      } else {
+        fetchOpts = {
+          method: "POST",
+          body: JSON.stringify({
+            device_id: dev.device_id,
+            input_ref: `media/inspect/${dev.device_id}_${Date.now()}.jpg`,
+          }),
+        };
+      }
+      const res = await apiFetch("/api/v1/inspections/", fetchOpts);
       if (res.status === "FAILED") {
         setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
       } else if (res.event) {

@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from .ai_client import AIServerError, call_fastapi_predict
 from .shifts import shift_of
 from .models import (
     STORE_THRESHOLD,
@@ -92,6 +93,9 @@ def execute_inspection(
     details=None,
     ai_http_ms=None,
     simulate_error=None,
+    image_bytes=None,
+    image_filename="image.jpg",
+    image_content_type="image/jpeg",
 ):
     """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장."""
     if job is None:
@@ -110,6 +114,21 @@ def execute_inspection(
         job.error_message = simulate_error
         job.save(update_fields=["status", "error_message"])
         return job, None
+
+    # 7회차: 실제 이미지 바이트가 전달되고 명시적 검출 목록이 비어 있으면 FastAPI(/predict) 호출
+    if image_bytes is not None and not raw_detections:
+        try:
+            raw_detections, details, ai_http_ms = call_fastapi_predict(
+                file_bytes=image_bytes,
+                filename=image_filename,
+                content_type=image_content_type,
+                job_id=str(job.id),
+            )
+        except AIServerError as exc:
+            job.status = InspectionJob.Status.FAILED
+            job.error_message = f"{exc.code}: {exc.message}"
+            job.save(update_fields=["status", "error_message"])
+            return job, None
 
     rule = DecisionRule.objects.get(is_active=True)
     ai_model = AIModel.objects.filter(is_active=True).first()

@@ -1,0 +1,46 @@
+"""STEP 02~03 FastAPI ai-server 단독 검증 스크립트 (/health, /predict 정상·오류)."""
+import cv2
+import numpy as np
+from fastapi.testclient import TestClient
+
+from main import app
+
+
+def make_test_png_bytes() -> bytes:
+    img = np.full((640, 640, 3), 140, dtype=np.uint8)
+    cv2.rectangle(img, (100, 100), (300, 300), (60, 180, 90), -1)
+    ok, buf = cv2.imencode(".png", img)
+    assert ok
+    return buf.tobytes()
+
+
+def run_tests():
+    with TestClient(app) as client:
+        # 1. STEP 02: /health 모델 로딩 확인
+        r_health = client.get("/health")
+        assert r_health.status_code == 200, f"health failed: {r_health.text}"
+        h = r_health.json()
+        assert h["status"] == "ok" and h["model_ready"] is True
+        print(f"[PASS] GET /health -> model_ready={h['model_ready']} ({h['model_key']} {h['model_version']})")
+
+        # 2. STEP 03: /predict 정상 이미지 추론 확인
+        png_bytes = make_test_png_bytes()
+        r_pred = client.post("/predict", files={"file": ("test_cabbage.png", png_bytes, "image/png")})
+        assert r_pred.status_code == 200, f"predict failed: {r_pred.text}"
+        p = r_pred.json()
+        assert "detections" in p and "details" in p
+        assert p["details"]["image_width"] == 640 and p["details"]["image_height"] == 640
+        assert p["details"]["inference_ms"] >= 0
+        print(
+            f"[PASS] POST /predict (valid) -> detections={len(p['detections'])}, "
+            f"inference_ms={p['details']['inference_ms']}, brightness={p['details']['mean_brightness']}"
+        )
+
+        # 3. STEP 03: /predict 손상된 파일 -> 400 오류 확인
+        r_bad = client.post("/predict", files={"file": ("broken.txt", b"not-an-image", "text/plain")})
+        assert r_bad.status_code == 400, f"expected 400, got {r_bad.status_code}"
+        print(f"[PASS] POST /predict (invalid) -> HTTP {r_bad.status_code} ({r_bad.json()['detail']})")
+
+
+if __name__ == "__main__":
+    run_tests()

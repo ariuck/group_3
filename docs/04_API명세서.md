@@ -104,3 +104,53 @@
 | 로그인 사용자 | `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-02~06`, `H-01~02` | `401` / `403` |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
 | 관리자 전용 | `IsAdminUser` (`is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
+
+---
+
+## 6. FastAPI 내부 AI 추론 API 상세 명세 (7회차 추가)
+
+> 브라우저는 FastAPI(`http://127.0.0.1:8001`)를 직접 호출하지 않으며, Django 서버(`drf/kimchi/services.py`)만 내부 HTTP로 호출한다. FastAPI는 순수 객체검출 추론과 이미지 품질 지표 산출만 전담하며, OK/NG/UNKNOWN 판정 및 DB 저장은 Django가 전담한다.
+
+### `F-02` AI 서버 상태 확인 (`GET http://127.0.0.1:8001/health`)
+- **역할**: FastAPI 서버 기동 여부 및 `final_best.pt` 모델 로딩 준비 상태 확인
+- **Response (`200 OK`)**:
+  ```json
+  {
+    "status": "ok",
+    "model_ready": true,
+    "model_key": "yolo11s_cabbage",
+    "model_version": "exp050",
+    "weight_path": "models/best.pt",
+    "classes": {"0": "leaf_paper", "1": "plastic_stone_metal", "2": "branch", "3": "insect", "4": "rubber_glove_unused", "5": "disease_browning", "6": "green_onion_pepper"}
+  }
+  ```
+- **모델 미준비 시**: `503 Service Unavailable` (`model_ready: false`)
+
+### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
+- **참조 기능 ID**: `F-003` (AI 검사 시작)
+- **Request**: `multipart/form-data`, `file` 필드에 검사 이미지 1장 (`jpg`/`jpeg`/`png`)
+- **Response (`200 OK`)**:
+  ```json
+  {
+    "model_key": "yolo11s_cabbage",
+    "model_version": "exp050",
+    "detections": [
+      {"class_id": 3, "class_name": "insect", "confidence": 0.91, "bbox": [0.412, 0.285, 0.498, 0.360]}
+    ],
+    "details": {
+      "image_width": 1920,
+      "image_height": 1080,
+      "inference_ms": 42.5,
+      "mean_brightness": 128.4,
+      "blur_score": 145.2
+    }
+  }
+  ```
+- **데이터 기준**:
+  - `confidence`: `0.0 ~ 1.0` (`conf >= 0.25` 검출 반환, 검출 없음은 정상 응답으로 `detections: []`)
+  - `bbox`: 원본 이미지 대비 정규화 좌표 `[x1, y1, x2, y2]` (`0.0 ~ 1.0`)
+- **오류 기준**:
+  - `400 Bad Request`: 이미지 파일 누락·손상·지원하지 않는 형식 (Django는 `FAILED` 또는 오류 안내 처리, 절대 `OK`로 저장하지 않음)
+  - `422 Unprocessable Entity`: multipart `file` 필드 누락
+  - `503 Service Unavailable`: 모델 미로딩 상태
+  - `500 Internal Server Error` / 타임아웃: 추론 실패 (Django `InspectionJob.status = 'FAILED'`, `error_message` 기록)

@@ -97,6 +97,10 @@ LOGIN_URL = '/login/'
 # STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
 LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
+# 7회차 FastAPI AI 추론 서버 (내부 HTTP 동기 호출)
+AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
+AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
