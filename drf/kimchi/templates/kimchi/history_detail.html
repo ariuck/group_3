@@ -1,0 +1,66 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}검사 이력 · 상세 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="row">
+    <label for="filter-date">날짜</label>
+    <input id="filter-date" type="date">
+    <label for="filter-shift">교대</label>
+    <select id="filter-shift">
+      <option value="">전체</option>
+      <option value="DAY">주간 (08~16)</option>
+      <option value="NIGHT">야간 (16~24)</option>
+      <option value="OFF_SHIFT">교대 외 (00~08)</option>
+    </select>
+    <label for="filter-line">라인</label>
+    <input id="filter-line" type="text" placeholder="예: LINE1" style="width:110px;">
+    <label for="filter-decision">판정</label>
+    <select id="filter-decision">
+      <option value="">전체</option>
+      <option value="OK">OK</option>
+      <option value="NG">NG</option>
+      <option value="UNKNOWN">판정보류</option>
+    </select>
+    <button id="history-search-btn" type="button" class="primary">조회</button>
+    <div class="spacer"></div>
+    <a id="back-to-inspection-btn" href="/inspection/">← 검사 화면으로</a>
+  </div>
+  <p id="history-message" class="msg"></p>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>검사 이력 목록</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>촬영시각</th>
+            <th>라인/장치</th>
+            <th>판정</th>
+            <th>확신도</th>
+            <th>상세</th>
+          </tr>
+        </thead>
+        <tbody id="history-table-body">
+          <tr><td colspan="5" class="muted">불러오는 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>선택한 검사 상세</h2>
+    <div id="event-detail-panel" data-initial-event-id="{{ initial_event_id }}" class="muted">
+      왼쪽 목록에서 [보기]를 눌러 상세 내역을 확인하세요.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/history.js' %}"></script>
+{% endblock %}

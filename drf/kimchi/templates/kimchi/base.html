@@ -1,0 +1,43 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}배추 이물 검사 · 김치워리어{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'kimchi/css/common.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  {% if request.user.is_authenticated %}
+  <header class="top">
+    <a id="nav-inspection" class="brand" href="/inspection/">배추 이물 검사</a>
+    <nav>
+      <a href="/inspection/" class="{% if active_nav == 'inspection' %}on{% endif %}">검사</a>
+      <a id="nav-history" href="/history/" class="{% if active_nav == 'history' %}on{% endif %}">검사 이력</a>
+      <a id="nav-handover" href="/handover/" class="{% if active_nav == 'handover' %}on{% endif %}">인수인계</a>
+      {% if request.user.is_staff %}
+      <a id="nav-review" href="/review/" class="admin-link {% if active_nav == 'review' %}on{% endif %}">판정 검토</a>
+      <a id="nav-dashboard" href="/dashboard/" class="admin-link {% if active_nav == 'dashboard' %}on{% endif %}">대시보드</a>
+      <a id="nav-admin" href="/admin/" class="admin-link">관리</a>
+      {% endif %}
+    </nav>
+    <div class="spacer"></div>
+    <div class="user-box">
+      <span id="nav-user-info">{{ request.user.username }}</span>
+      <span class="role-pill {% if request.user.is_staff %}admin{% endif %}">
+        {% if request.user.is_staff %}관리자{% else %}작업자{% endif %}
+      </span>
+      <button id="logout-btn" type="button">로그아웃</button>
+    </div>
+  </header>
+  {% endif %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'kimchi/js/api.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

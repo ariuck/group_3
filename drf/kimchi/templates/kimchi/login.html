@@ -1,0 +1,32 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}로그인 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="auth-wrap panel">
+  <h2>배추 이물 검출 시스템 · 로그인</h2>
+  <p class="muted">관리자 승인 완료 계정으로 로그인하세요.</p>
+  <form id="login-form">
+    <div class="field">
+      <label for="login-username">아이디 *</label>
+      <input id="login-username" type="text" autocomplete="username" required placeholder="아이디를 입력하세요">
+    </div>
+    <div class="field">
+      <label for="login-password">비밀번호 *</label>
+      <input id="login-password" type="password" autocomplete="current-password" required placeholder="비밀번호를 입력하세요">
+    </div>
+    <p id="login-message" class="msg"></p>
+    <div class="row">
+      <button id="login-submit-btn" type="submit" class="primary">로그인</button>
+      <a id="open-signup-btn" href="/signup/">회원가입</a>
+      <div class="spacer"></div>
+      <button id="forgot-password-btn" type="button">비밀번호 찾기</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/auth.js' %}"></script>
+{% endblock %}
