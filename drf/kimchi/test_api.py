@@ -96,6 +96,8 @@ class AuthAPITest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
 
+# 판정 규칙(OK/NG/UNKNOWN) 검증은 요청 본문의 검출 결과로 한다 — 시뮬레이터 입력은 테스트에서만 허용
+@override_settings(AI_ALLOW_MANUAL_DETECTIONS=True)
 class LineAndInspectionAPITest(APITestCase):
     def setUp(self):
         self.cam1 = Device.objects.get(device_id="LINE1-CAM01")

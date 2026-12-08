@@ -71,7 +71,7 @@ group_3/
 │   │   └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
 │   └── ai_gateway/                      # AI 서빙 연동 게이트웨이 앱
 ├── ai-server/                           # 7회차 FastAPI AI 추론 서버 (:8001)
-│   ├── main.py                          # GET /health, POST /predict (YOLO11 + OpenCV)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25 + OpenCV)
 │   ├── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 │   ├── requirements.txt
 │   └── test_server.py
@@ -122,11 +122,13 @@ pip install -r requirements.txt
 python manage.py migrate          # 운영 DB 11개 테이블 + v1.1 기준 데이터 시드
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test             # 전체 테스트 실행 (53 tests)
+python manage.py test             # 전체 테스트 실행 (60 tests)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
 - PostgreSQL 사용 시 `drf/.env.example`을 참고해 `.env`에 `POSTGRES_DB` 등을 설정합니다. 설정이 없으면 기본 SQLite3로 동작합니다.
+- 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 FastAPI 로 보내 판정합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
+- FastAPI 가 꺼져 있거나 10초 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다.
 
 ---
 

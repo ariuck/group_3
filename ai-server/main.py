@@ -27,7 +27,9 @@ FALLBACK_WEIGHT = BASE_DIR.parent / "ai" / "subject8" / "models" / "final" / "fi
 MODEL_KEY = os.environ.get("AI_MODEL_KEY", "yolo11s_cabbage")
 MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
-IMGSZ = int(os.environ.get("AI_IMGSZ", "1280"))
+# 교과 8 Final(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
+IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 실제 촬영본 4848×2704 약 3MB
 
 # 교과 7·8 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
 CLASS_NAMES = {
@@ -61,6 +63,8 @@ class ModelState:
         try:
             logger.info("YOLO 모델 로딩 시작: %s", chosen)
             self.model = YOLO(str(chosen))
+            # 예열: 첫 요청이 GPU 초기화 때문에 Django timeout(10초)을 넘지 않도록 미리 한 번 예측
+            self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ, verbose=False)
             self.weight_path = str(chosen)
             self.ready = True
             self.error = ""
@@ -104,6 +108,8 @@ def health():
         "model_key": MODEL_KEY,
         "model_version": MODEL_VERSION,
         "weight_path": state.weight_path,
+        "imgsz": IMGSZ,
+        "conf": CONF_THRESHOLD,
         "classes": {str(k): v for k, v in CLASS_NAMES.items()},
     }
 
@@ -116,6 +122,8 @@ async def predict(file: UploadFile = File(...)):
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="빈 파일입니다.")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="이미지 파일이 20MB를 초과합니다.")
 
     arr = np.frombuffer(raw, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)

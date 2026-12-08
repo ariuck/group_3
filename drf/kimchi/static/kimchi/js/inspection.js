@@ -218,28 +218,21 @@ document.addEventListener("DOMContentLoaded", () => {
       setMsg(msg, "검사할 장치를 선택하세요.");
       return;
     }
+    // 7회차: 실제 이미지가 있어야 검사한다 (이미지 없이 OK 로 저장하는 Mock 경로 제거)
+    const fileInput = document.getElementById("inspection-file");
+    const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+    if (!file) {
+      setMsg(msg, "검사할 배추 이미지를 먼저 선택하세요.");
+      return;
+    }
     btn.disabled = true;
-    setMsg(msg, "검사 실행 중...", true);
+    setMsg(msg, "AI 추론 중...", true);
     try {
-      const fileInput = document.getElementById("inspection-file");
-      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-      let fetchOpts;
-      if (file) {
-        const fd = new FormData();
-        fd.append("device_id", dev.device_id);
-        fd.append("input_ref", `media/inspect/${file.name}`);
-        fd.append("file", file);
-        fetchOpts = { method: "POST", body: fd };
-      } else {
-        fetchOpts = {
-          method: "POST",
-          body: JSON.stringify({
-            device_id: dev.device_id,
-            input_ref: `media/inspect/${dev.device_id}_${Date.now()}.jpg`,
-          }),
-        };
-      }
-      const res = await apiFetch("/api/v1/inspections/", fetchOpts);
+      const fd = new FormData();
+      fd.append("device_id", dev.device_id);
+      fd.append("input_ref", file.name); // 서버가 media/inspect/ 저장 경로로 바꿔 기록
+      fd.append("file", file);
+      const res = await apiFetch("/api/v1/inspections/", { method: "POST", body: fd });
       if (res.status === "FAILED") {
         setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
       } else if (res.event) {

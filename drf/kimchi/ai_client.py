@@ -18,8 +18,52 @@ class AIServerError(Exception):
         self.message = message
 
 
+VALID_CLASS_IDS = range(0, 7)   # 교과 8 클래스 0~6 (DetectionClass 와 동일)
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def validate_predict_response(data):
+    """FastAPI /predict 응답이 04_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
+
+    잘못된 값이 판정·DB 저장까지 내려가 500 오류나 RUNNING 상태로 멈추는 것을 막는다.
+    """
+    def bad(reason):
+        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답 형식 오류: {reason}")
+
+    if not isinstance(data, dict):
+        bad("JSON 객체가 아님")
+    detections = data.get("detections")
+    details = data.get("details", {})
+    if not isinstance(detections, list):
+        bad("detections 가 목록이 아님")
+    if not isinstance(details, dict):
+        bad("details 가 객체가 아님")
+
+    for i, d in enumerate(detections):
+        if not isinstance(d, dict):
+            bad(f"detections[{i}] 가 객체가 아님")
+        cls_id, conf, bbox = d.get("class_id"), d.get("confidence"), d.get("bbox")
+        if not isinstance(cls_id, int) or isinstance(cls_id, bool) or cls_id not in VALID_CLASS_IDS:
+            bad(f"detections[{i}].class_id={cls_id!r} (0~6 정수 아님)")
+        if not _is_number(conf) or not 0.0 <= conf <= 1.0:
+            bad(f"detections[{i}].confidence={conf!r} (0~1 아님)")
+        if (
+            not isinstance(bbox, list)
+            or len(bbox) != 4
+            or not all(_is_number(v) and 0.0 <= v <= 1.0 for v in bbox)
+            or bbox[0] > bbox[2]
+            or bbox[1] > bbox[3]
+        ):
+            bad(f"detections[{i}].bbox={bbox!r} (0~1 비율 [x1, y1, x2, y2] 아님)")
+    return detections, details
+
+
 def _encode_multipart(filename: str, content_type: str, file_bytes: bytes):
     boundary = f"----KimchiBoundary{uuid.uuid4().hex}"
+    filename = filename.replace('"', "").replace("\r", "").replace("\n", "")
     body = (
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
@@ -60,7 +104,12 @@ def call_fastapi_predict(
             detail = err_body.get("detail") or str(err_body)
         except Exception:
             detail = str(exc)
-        code = "AI_INVALID_IMAGE" if exc.code in (400, 422) else "AI_SERVER_ERROR"
+        if exc.code in (400, 413, 422):
+            code = "AI_INVALID_IMAGE"
+        elif exc.code == 503:
+            code = "AI_MODEL_NOT_READY"
+        else:
+            code = "AI_SERVER_ERROR"
         logger.warning("FastAPI HTTP 오류: job_id=%s status=%d detail=%s", job_id, exc.code, detail)
         raise AIServerError(code, f"FastAPI HTTP {exc.code}: {detail}")
     except TimeoutError:
@@ -72,13 +121,15 @@ def call_fastapi_predict(
             raise AIServerError("AI_TIMEOUT", f"FastAPI 응답 시간 초과 ({timeout}s)")
         logger.warning("FastAPI 연결 실패: job_id=%s reason=%s", job_id, exc.reason)
         raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 실패: {exc.reason}")
+    except ValueError as exc:   # JSON 이 아닌 응답 (JSONDecodeError · UnicodeDecodeError)
+        logger.warning("FastAPI 응답 형식 오류: job_id=%s error=%s", job_id, exc)
+        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아닙니다: {exc}")
     except Exception as exc:
         logger.exception("FastAPI 호출 중 예외: job_id=%s", job_id)
         raise AIServerError("AI_SERVER_ERROR", f"FastAPI 호출 오류: {exc}")
 
     ai_http_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    detections = data.get("detections") or []
-    details = data.get("details") or {}
+    detections, details = validate_predict_response(data)
     logger.info(
         "FastAPI 추론 응답: job_id=%s detections=%d ai_http_ms=%.1f",
         job_id,

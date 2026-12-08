@@ -1,8 +1,8 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.1 (6회차 최종 산출물 통합 기준 — 팀 피그마 v1.1 API 26개 + Django 세션·CSRF 인증 반영)  
-> **최종 수정일:** 2026-12-07
+> **문서 버전:** v1.2 (7회차 — FastAPI 내부 추론 API `F-01`·`F-02`, `I-01` 이미지 입력·`R-03` 재추론 반영)  
+> **최종 수정일:** 2026-12-08
 
 ---
 
@@ -50,6 +50,11 @@
   - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `200`/`409` (`LINE_ALREADY_RUNNING`).
 - **`L-02` `POST /api/v1/lines/{id}/stop/`**: `is_running = FALSE` 전환 (이미 생성된 Job은 끝까지 처리).
 - **`I-01` `POST /api/v1/inspections/`**: `InspectionJob` 생성 → FastAPI 추론 → Django 판정 규칙(`rule_version`) 적용 → `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장 → `201 Created`. AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null` 반환.
+  - **Request (7회차)**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 이미지 1장, 20MB 이하).
+  - **이미지 보관**: Django가 `MEDIA_ROOT/inspect/<device_id>_<YYYYmmdd-HHMMSS>_<난수>.<확장자>` 로 저장하고, 그 경로(`inspect/...`)를 `InspectionJob.input_ref` 에 기록한다 (사용자 파일명을 서버 경로로 쓰지 않음). 이미지 파일은 Git 에 올리지 않는다.
+  - **이미지 없음 → `400 IMAGE_REQUIRED`** (Job 미생성). 20MB 초과 → `400 IMAGE_TOO_LARGE`. 이미지 없이 OK 로 저장하는 Mock 경로는 없다.
+  - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`.
+  - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패) · `AI_TIMEOUT`(10초 초과) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인).
 - **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
 - **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`).
 - **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVE" | "REINPUT" }` → NG 조치 기록 (`200 OK`).
@@ -63,6 +68,7 @@
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
 - **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`).
 - **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`).
+  - **7회차**: 새 Job 을 동기로 바로 처리한다 — `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내 판정·저장. 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
 
 ---
 
@@ -121,6 +127,8 @@
     "model_key": "yolo11s_cabbage",
     "model_version": "exp050",
     "weight_path": "models/best.pt",
+    "imgsz": 2240,
+    "conf": 0.25,
     "classes": {"0": "leaf_paper", "1": "plastic_stone_metal", "2": "branch", "3": "insect", "4": "rubber_glove_unused", "5": "disease_browning", "6": "green_onion_pepper"}
   }
   ```
@@ -128,7 +136,8 @@
 
 ### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
 - **참조 기능 ID**: `F-003` (AI 검사 시작)
-- **Request**: `multipart/form-data`, `file` 필드에 검사 이미지 1장 (`jpg`/`jpeg`/`png`)
+- **Request**: `multipart/form-data`, `file` 필드에 검사 이미지 1장 (`jpg`/`jpeg`/`png`, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
+- **추론 설정 (교과 8 Final 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
 - **Response (`200 OK`)**:
   ```json
   {
@@ -151,6 +160,7 @@
   - `bbox`: 원본 이미지 대비 정규화 좌표 `[x1, y1, x2, y2]` (`0.0 ~ 1.0`)
 - **오류 기준**:
   - `400 Bad Request`: 이미지 파일 누락·손상·지원하지 않는 형식 (Django는 `FAILED` 또는 오류 안내 처리, 절대 `OK`로 저장하지 않음)
+  - `413 Content Too Large`: 20MB 초과
   - `422 Unprocessable Entity`: multipart `file` 필드 누락
   - `503 Service Unavailable`: 모델 미로딩 상태
   - `500 Internal Server Error` / 타임아웃: 추론 실패 (Django `InspectionJob.status = 'FAILED'`, `error_message` 기록)

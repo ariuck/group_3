@@ -1,8 +1,14 @@
 """배추 이물검출 도메인 서비스 — 판정 규칙 · 검사 실행(I-01) · 교대 인수인계 집계(H-01)."""
 
+import mimetypes
+import re
 import uuid
 from collections import Counter
+from pathlib import Path
 
+from django.core.exceptions import SuspiciousFileOperation
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -83,6 +89,46 @@ def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
     return decision, predicted_label, top_confidence, reasons, storable
 
 
+# ── 7회차: 검사 이미지 보관 (MEDIA_ROOT/inspect/) ──────────────
+INSPECT_IMAGE_DIR = "inspect"
+
+
+def save_inspection_image(device, file_bytes, original_name):
+    """업로드된 검사 이미지를 MEDIA_ROOT/inspect/ 에 저장하고 input_ref(MEDIA_ROOT 기준 경로)를 돌려준다.
+
+    파일명은 서버가 만든다 (장치 ID · 시각 · 난수) — 사용자 파일명을 경로로 쓰지 않는다.
+    """
+    ext = Path(original_name or "").suffix.lower()
+    if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
+        ext = ".jpg"
+    stamp = f"{timezone.localtime():%Y%m%d-%H%M%S}"
+    name = f"{INSPECT_IMAGE_DIR}/{device.device_id}_{stamp}_{uuid.uuid4().hex[:6]}{ext}"
+    return default_storage.save(name, ContentFile(file_bytes))
+
+
+def read_inspection_image(input_ref):
+    """Django 가 저장한 검사 이미지를 읽는다. 없거나 MEDIA_ROOT 밖을 가리키면 None."""
+    name = (input_ref or "").strip()
+    if name.startswith("media/"):
+        name = name[len("media/"):]
+    if not name:
+        return None
+    try:
+        if not default_storage.exists(name):
+            return None
+        with default_storage.open(name, "rb") as f:
+            return f.read()
+    except (SuspiciousFileOperation, OSError):
+        return None
+
+
+def _fail_job(job, message):
+    job.status = InspectionJob.Status.FAILED
+    job.error_message = message
+    job.save(update_fields=["status", "error_message"])
+    return job, None
+
+
 @transaction.atomic
 def execute_inspection(
     device,
@@ -94,10 +140,16 @@ def execute_inspection(
     ai_http_ms=None,
     simulate_error=None,
     image_bytes=None,
-    image_filename="image.jpg",
-    image_content_type="image/jpeg",
+    image_filename=None,
+    image_content_type=None,
 ):
-    """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장."""
+    """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장.
+
+    raw_detections 가 None 이면 실제 AI 경로: 이미지(image_bytes, 없으면 input_ref 의 저장 파일)를
+    FastAPI 로 보내 검출 결과를 받는다. 이미지가 없거나 AI 호출이 실패하면 Job 을 FAILED 로 남기고
+    Event 를 만들지 않는다 (OK/NG 로 저장하거나 Mock 결과로 대체하지 않음).
+    raw_detections 가 주어지면(테스트·시뮬레이터 전용, AI_ALLOW_MANUAL_DETECTIONS) 그 값으로 판정한다.
+    """
     if job is None:
         job = InspectionJob.objects.create(
             device=device,
@@ -110,25 +162,25 @@ def execute_inspection(
         job.save(update_fields=["status"])
 
     if simulate_error:
-        job.status = InspectionJob.Status.FAILED
-        job.error_message = simulate_error
-        job.save(update_fields=["status", "error_message"])
-        return job, None
+        return _fail_job(job, simulate_error)
 
-    # 7회차: 실제 이미지 바이트가 전달되고 명시적 검출 목록이 비어 있으면 FastAPI(/predict) 호출
-    if image_bytes is not None and not raw_detections:
+    # 7회차: 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
+    if raw_detections is None:
+        if image_bytes is None:
+            image_bytes = read_inspection_image(input_ref)
+        if image_bytes is None:
+            return _fail_job(job, f"IMAGE_NOT_FOUND: {input_ref}")
+        filename = image_filename or Path(input_ref).name or "image.jpg"
+        content_type = image_content_type or mimetypes.guess_type(filename)[0] or "image/jpeg"
         try:
             raw_detections, details, ai_http_ms = call_fastapi_predict(
                 file_bytes=image_bytes,
-                filename=image_filename,
-                content_type=image_content_type,
+                filename=filename,
+                content_type=content_type,
                 job_id=str(job.id),
             )
         except AIServerError as exc:
-            job.status = InspectionJob.Status.FAILED
-            job.error_message = f"{exc.code}: {exc.message}"
-            job.save(update_fields=["status", "error_message"])
-            return job, None
+            return _fail_job(job, f"{exc.code}: {exc.message}")
 
     rule = DecisionRule.objects.get(is_active=True)
     ai_model = AIModel.objects.filter(is_active=True).first()

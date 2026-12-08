@@ -100,6 +100,8 @@ LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 # 7회차 FastAPI AI 추론 서버 (내부 HTTP 동기 호출)
 AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
+# 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
+AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') == '1'
 
 
 # Password validation

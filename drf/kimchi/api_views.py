@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -33,7 +34,11 @@ from .serializers import (
     SignupSerializer,
     UserMeSerializer,
 )
-from .services import build_handover_report, execute_inspection
+from .services import build_handover_report, execute_inspection, save_inspection_image
+
+MAX_INSPECTION_IMAGE_BYTES = 20 * 1024 * 1024
+# 검출 결과를 요청 본문으로 직접 넣는 필드 (테스트·시뮬레이터 전용 — 운영에서는 거부)
+MANUAL_INPUT_FIELDS = ("detections", "details", "ai_http_ms", "simulate_error")
 from .shifts import shift_of
 
 
@@ -201,26 +206,49 @@ class InspectionCreateView(APIView):
             )
 
         uploaded = request.FILES.get("file")
-        image_bytes = uploaded.read() if uploaded is not None else None
-        image_filename = uploaded.name if uploaded is not None else "image.jpg"
-        image_content_type = (
-            getattr(uploaded, "content_type", None) or "image/jpeg"
-            if uploaded is not None
-            else "image/jpeg"
-        )
+        manual_allowed = getattr(settings, "AI_ALLOW_MANUAL_DETECTIONS", False)
 
-        job, event = execute_inspection(
-            device=device,
-            input_ref=v["input_ref"],
-            user=request.user,
-            raw_detections=v.get("detections"),
-            details=v.get("details"),
-            ai_http_ms=v.get("ai_http_ms"),
-            simulate_error=v.get("simulate_error") or None,
-            image_bytes=image_bytes,
-            image_filename=image_filename,
-            image_content_type=image_content_type,
-        )
+        if uploaded is not None:
+            # 7회차 실제 AI 경로: 이미지 저장 → FastAPI 추론 → 기존 판정 → DB 저장
+            if uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
+                return error_response(
+                    "IMAGE_TOO_LARGE",
+                    "검사 이미지는 20MB 이하만 가능합니다.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            image_bytes = uploaded.read()
+            input_ref = save_inspection_image(device, image_bytes, uploaded.name)
+            job, event = execute_inspection(
+                device=device,
+                input_ref=input_ref,
+                user=request.user,
+                image_bytes=image_bytes,
+                image_filename=uploaded.name,
+                image_content_type=getattr(uploaded, "content_type", None),
+            )
+        elif manual_allowed:
+            # 테스트·시뮬레이터 전용: 요청 본문의 검출 결과로 판정 (AI_ALLOW_MANUAL_DETECTIONS=True 일 때만)
+            job, event = execute_inspection(
+                device=device,
+                input_ref=v["input_ref"],
+                user=request.user,
+                raw_detections=v.get("detections") or [],
+                details=v.get("details"),
+                ai_http_ms=v.get("ai_http_ms"),
+                simulate_error=v.get("simulate_error") or None,
+            )
+        elif any(k in request.data for k in MANUAL_INPUT_FIELDS):
+            return error_response(
+                "MANUAL_INPUT_DISABLED",
+                "검출 결과를 직접 입력할 수 없습니다. 검사 이미지를 보내 주세요.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        else:
+            return error_response(
+                "IMAGE_REQUIRED",
+                "검사할 이미지를 선택하세요.",
+                status.HTTP_400_BAD_REQUEST,
+            )
         return Response(
             {
                 "job_id": str(job.id),
@@ -404,6 +432,9 @@ class JobRetryView(APIView):
             input_ref=job.input_ref,
             retry_of=job,
         )
+        # 7회차 동기 처리: 저장해 둔 같은 이미지(input_ref)를 FastAPI 로 다시 보낸다.
+        # 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND) — Mock 결과로 대체하지 않는다.
+        execute_inspection(device=job.device, input_ref=job.input_ref, user=request.user, job=new_job)
         return Response(InspectionJobSerializer(new_job).data, status=status.HTTP_202_ACCEPTED)
 
 

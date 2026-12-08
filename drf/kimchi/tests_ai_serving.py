@@ -1,15 +1,29 @@
 """7회차 Django ↔ FastAPI AI 서빙 연동 및 오류 처리 검증 테스트."""
+import io
+import json
+import shutil
+import tempfile
 from unittest.mock import patch
 
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .ai_client import AIServerError
 from .models import DetectionResult, Device, InferenceEvent, InspectionJob, User
 
+TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="kimchi_test_media_")
 
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT, AI_ALLOW_MANUAL_DETECTIONS=False)
 class AIServingIntegrationTest(APITestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TEST_MEDIA_ROOT, ignore_errors=True)
+
     def setUp(self):
         self.admin = User.objects.create_user(
             username="ai_admin",
@@ -88,3 +102,120 @@ class AIServingIntegrationTest(APITestCase):
         self.assertEqual(r.data["status"], "FAILED")
         self.assertIsNone(r.data["event"])
         self.assertIn("AI_INVALID_IMAGE", r.data["error_message"])
+
+    # ── 7회차 보완: Mock 경로 차단 · 이미지 보관 · 재시도 · 응답 검증 ──────────
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_no_image_is_rejected_and_never_saved_as_ok(self, mock_predict):
+        r = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": self.device.device_id, "input_ref": "media/inspect/none.jpg"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(r.data["code"], "IMAGE_REQUIRED")
+        self.assertEqual(InspectionJob.objects.count(), 0)
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+        mock_predict.assert_not_called()
+
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_manual_detections_are_rejected_outside_tests(self, mock_predict):
+        r = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": self.device.device_id, "input_ref": "x.jpg", "detections": []},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(r.data["code"], "MANUAL_INPUT_DISABLED")
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+        mock_predict.assert_not_called()
+
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_uploaded_image_is_stored_and_retry_resends_same_image(self, mock_predict):
+        image = b"\xff\xd8\xff\xe0kimchi-image-bytes"
+        mock_predict.side_effect = AIServerError("AI_SERVER_UNAVAILABLE", "연결 거부")
+        r = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": self.device.device_id, "input_ref": "cabbage.jpg",
+             "file": SimpleUploadedFile("cabbage.jpg", image, content_type="image/jpeg")},
+            format="multipart",
+        )
+        self.assertEqual(r.data["status"], "FAILED")
+        failed = InspectionJob.objects.get(id=r.data["job_id"])
+        # 서버가 만든 이름으로 MEDIA_ROOT/inspect/ 에 실제 파일이 남는다
+        self.assertTrue(failed.input_ref.startswith("inspect/"))
+        self.assertTrue(failed.input_ref.endswith(".jpg"))
+        self.assertTrue(default_storage.exists(failed.input_ref))
+
+        # R-03 재시도: 저장된 같은 이미지를 FastAPI 로 다시 보내 실제 판정
+        mock_predict.side_effect = None
+        mock_predict.return_value = (
+            [{"class_id": 1, "class_name": "plastic_stone_metal", "confidence": 0.88, "bbox": [0.1, 0.1, 0.2, 0.2]}],
+            {"inference_ms": 37.0, "mean_brightness": 130.0, "blur_score": 300.0},
+            80.0,
+        )
+        r_retry = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
+        self.assertEqual(r_retry.status_code, status.HTTP_202_ACCEPTED)
+        new_job = InspectionJob.objects.get(retry_of=failed)
+        self.assertEqual(new_job.status, InspectionJob.Status.SUCCESS)
+        self.assertEqual(new_job.input_ref, failed.input_ref)
+        self.assertEqual(mock_predict.call_args.kwargs["file_bytes"], image)
+        self.assertEqual(InferenceEvent.objects.get(job=new_job).decision, InferenceEvent.Decision.NG)
+
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_retry_without_stored_image_fails_instead_of_mock_ok(self, mock_predict):
+        failed = InspectionJob.objects.create(
+            device=self.device, user=self.admin, status=InspectionJob.Status.FAILED,
+            input_ref="media/inspect/missing.jpg", error_message="AI_TIMEOUT",
+        )
+        r = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
+        self.assertEqual(r.status_code, status.HTTP_202_ACCEPTED)
+        new_job = InspectionJob.objects.get(retry_of=failed)
+        self.assertEqual(new_job.status, InspectionJob.Status.FAILED)
+        self.assertTrue(new_job.error_message.startswith("IMAGE_NOT_FOUND"))
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+        mock_predict.assert_not_called()
+
+    def _post_with_fastapi_body(self, body: bytes):
+        with patch("kimchi.ai_client.urllib.request.urlopen", return_value=io.BytesIO(body)):
+            return self.client.post(
+                "/api/v1/inspections/",
+                {"device_id": self.device.device_id, "input_ref": "a.jpg",
+                 "file": SimpleUploadedFile("a.jpg", b"\xff\xd8img", content_type="image/jpeg")},
+                format="multipart",
+            )
+
+    def test_bad_fastapi_response_marks_job_failed(self):
+        bad_bodies = [
+            {"detections": [{"class_id": 9, "confidence": 0.9, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 없는 Class
+            {"detections": [{"class_id": 1, "confidence": 1.7, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 신뢰도 범위 밖
+            {"detections": [{"class_id": 1, "confidence": 0.9, "bbox": [100, 150, 200, 250]}]},   # 픽셀 좌표
+            {"result": []},                                                                       # detections 없음
+        ]
+        for body in bad_bodies:
+            r = self._post_with_fastapi_body(json.dumps(body).encode())
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(r.data["status"], "FAILED", body)
+            self.assertTrue(r.data["error_message"].startswith("AI_BAD_RESPONSE"), body)
+        r = self._post_with_fastapi_body(b"<html>502 Bad Gateway</html>")
+        self.assertTrue(r.data["error_message"].startswith("AI_BAD_RESPONSE"))
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+
+    def test_valid_fastapi_response_is_judged_and_saved(self):
+        body = {
+            "model_key": "yolo11s_cabbage", "model_version": "exp050",
+            "detections": [{"class_id": 6, "class_name": "green_onion_pepper", "confidence": 0.913,
+                            "bbox": [0.2908, 0.3456, 0.3076, 0.4123]}],
+            "details": {"image_width": 4848, "image_height": 2704, "inference_ms": 37.2,
+                        "mean_brightness": 128.4, "blur_score": 412.7},
+        }
+        r = self._post_with_fastapi_body(json.dumps(body).encode())
+        self.assertEqual(r.data["status"], "SUCCESS")
+        self.assertEqual(r.data["event"]["decision"], "NG")
+        det = DetectionResult.objects.get()
+        self.assertEqual(det.detection_class_id, 6)
+        self.assertAlmostEqual(det.bbox_x1, 0.2908)
+
+    def test_input_ref_outside_media_root_is_not_read(self):
+        from .services import read_inspection_image
+        self.assertIsNone(read_inspection_image("../../mysite/settings.py"))
+        self.assertIsNone(read_inspection_image("/etc/passwd"))
