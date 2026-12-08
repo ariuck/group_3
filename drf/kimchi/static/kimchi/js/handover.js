@@ -1,0 +1,169 @@
+/* SCR-05 교대 인수인계 보고서 (H-01, H-02, H-03) */
+let currentNoteId = null;
+
+async function loadLines() {
+  const lines = await apiFetch("/api/v1/lines/");
+  const sel = document.getElementById("handover-line");
+  sel.textContent = "";
+  const seen = new Set();
+  lines.forEach((d) => {
+    if (seen.has(d.line_name)) return;
+    seen.add(d.line_name);
+    const opt = document.createElement("option");
+    opt.value = d.line_name;
+    opt.textContent = d.line_name;
+    sel.appendChild(opt);
+  });
+}
+
+async function loadHandover() {
+  const btn = document.getElementById("handover-search-btn");
+  const msg = document.getElementById("handover-message");
+  btn.disabled = true;
+  setMsg(msg, "");
+  try {
+    const params = new URLSearchParams();
+    const d = document.getElementById("handover-date").value;
+    const s = document.getElementById("handover-shift").value;
+    const l = document.getElementById("handover-line").value;
+    if (d) params.set("date", d);
+    if (s) params.set("shift", s);
+    if (l) params.set("line", l);
+
+    const data = await apiFetch(`/api/v1/handover/?${params.toString()}`);
+    document.getElementById("handover-date").value = data.date;
+    document.getElementById("handover-shift").value = data.shift;
+    if (data.line) document.getElementById("handover-line").value = data.line;
+
+    const c = data.cards || {};
+    document.getElementById("ho-total").textContent = `${c.total ?? 0}건`;
+    document.getElementById("ho-ok").textContent = `${c.ok ?? 0}건`;
+    document.getElementById("ho-ng").textContent = `${c.ng ?? 0}건`;
+    document.getElementById("ho-unk").textContent = `${c.unknown ?? 0}건`;
+    document.getElementById("ho-rate").textContent = c.ng_rate_pct != null ? `${c.ng_rate_pct}%` : "-";
+    document.getElementById("ho-fail").textContent = `${c.failed_job ?? 0}건`;
+
+    const topBody = document.getElementById("handover-top-defects");
+    topBody.textContent = "";
+    const top = data.top_defects || [];
+    if (!top.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.className = "muted";
+      td.textContent = "검출된 확정 이물이 없습니다.";
+      tr.appendChild(td);
+      topBody.appendChild(tr);
+    } else {
+      top.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        [String(idx + 1), item.class_label_ko, `${item.count}개`].forEach((v) => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        topBody.appendChild(tr);
+      });
+    }
+
+    const issBody = document.getElementById("handover-issues");
+    issBody.textContent = "";
+    const issues = data.issues || [];
+    if (!issues.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "muted";
+      td.textContent = "특이사항이 없습니다.";
+      tr.appendChild(td);
+      issBody.appendChild(tr);
+    } else {
+      issues.forEach((it) => {
+        const tr = document.createElement("tr");
+        [it.time, it.type, it.device_id, it.message].forEach((v) => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        issBody.appendChild(tr);
+      });
+    }
+
+    const noteInput = document.getElementById("handover-note-input");
+    const noteMeta = document.getElementById("handover-note-meta");
+    const confirmBtn = document.getElementById("handover-confirm-btn");
+    if (data.note) {
+      currentNoteId = data.note.id;
+      noteInput.value = data.note.text || "";
+      const conf = data.note.confirmed_by ? ` | 확인: ${data.note.confirmed_by} (${formatKst(data.note.confirmed_at)})` : " | 미확인";
+      noteMeta.textContent = `작성: ${data.note.written_by || "-"} (${formatKst(data.note.written_at)})${conf}`;
+      if (confirmBtn) confirmBtn.disabled = Boolean(data.note.confirmed_at);
+    } else {
+      currentNoteId = null;
+      noteInput.value = "";
+      noteMeta.textContent = "작성된 메모 없음";
+      if (confirmBtn) confirmBtn.disabled = true;
+    }
+  } catch (err) {
+    setMsg(msg, err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const msg = document.getElementById("handover-message");
+  try {
+    await loadLines();
+    await loadHandover();
+  } catch (err) {
+    setMsg(msg, err.message);
+  }
+
+  document.getElementById("handover-search-btn").addEventListener("click", loadHandover);
+
+  document.getElementById("handover-save-btn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const note = document.getElementById("handover-note-input").value.trim();
+    if (!note) {
+      setMsg(msg, "인수인계 메모 내용을 입력하세요.");
+      return;
+    }
+    btn.disabled = true;
+    setMsg(msg, "");
+    try {
+      await apiFetch("/api/v1/handover/", {
+        method: "POST",
+        body: JSON.stringify({
+          date: document.getElementById("handover-date").value,
+          shift: document.getElementById("handover-shift").value,
+          line: document.getElementById("handover-line").value,
+          note,
+        }),
+      });
+      setMsg(msg, "인수인계 메모가 저장되었습니다.", true);
+      await loadHandover();
+    } catch (err) {
+      setMsg(msg, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  const confirmBtn = document.getElementById("handover-confirm-btn");
+  if (confirmBtn) {
+    confirmBtn.addEventListener("click", async () => {
+      if (!currentNoteId) return;
+      confirmBtn.disabled = true;
+      setMsg(msg, "");
+      try {
+        await apiFetch(`/api/v1/handover/${currentNoteId}/confirm/`, { method: "POST" });
+        setMsg(msg, "관리자 확인이 기록되었습니다.", true);
+        await loadHandover();
+      } catch (err) {
+        setMsg(msg, err.message);
+        confirmBtn.disabled = false;
+      }
+    });
+  }
+});

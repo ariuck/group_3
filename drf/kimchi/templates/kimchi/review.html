@@ -1,0 +1,49 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}판정 검토 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="row">
+    <button id="tab-unknown" type="button" class="primary">판정보류 대기</button>
+    <button id="tab-failed" type="button">작업 실패 대기</button>
+    <div class="spacer"></div>
+    <span class="muted">관리자 전용 · 오래된 순 정렬</span>
+  </div>
+  <p id="review-message" class="msg"></p>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>검토 대기 목록</h2>
+    <ul id="review-queue-list" class="queue-list">
+      <li class="muted">불러오는 중...</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>선택한 항목 상세 및 처리</h2>
+    <div id="review-detail-panel" class="muted">왼쪽 목록에서 항목을 선택하세요.</div>
+
+    <div id="review-unknown-actions" style="display:none; margin-top:16px;">
+      <div class="field">
+        <label for="review-reason-input">정정 사유 (필수)</label>
+        <input id="review-reason-input" type="text" placeholder="예: 확대 확인 결과 배추 잎 그림자">
+      </div>
+      <div class="row">
+        <button id="confirm-ok-btn" type="button" class="ok-btn">OK로 확정</button>
+        <button id="confirm-ng-btn" type="button" class="danger">NG로 확정</button>
+      </div>
+    </div>
+
+    <div id="review-failed-actions" style="display:none; margin-top:16px;">
+      <button id="retry-job-btn" type="button" class="primary">실패 작업 재시도</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/review.js' %}"></script>
+{% endblock %}

@@ -91,8 +91,8 @@ if os.environ.get('POSTGRES_DB'):
 # STEP 08: 사용자 모델 (DB 설계 v1.1 accounts_user 테이블). 첫 migrate 전에 지정해야 한다.
 AUTH_USER_MODEL = 'kimchi.User'
 
-# 로그인 화면(SCR-02)을 만들기 전까지는 Django Admin 로그인을 쓴다
-LOGIN_URL = '/admin/login/'
+# SCR-02 로그인 화면으로 리다이렉트
+LOGIN_URL = '/login/'
 
 # STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
 LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'

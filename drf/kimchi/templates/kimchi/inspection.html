@@ -1,0 +1,76 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}배추 이물 검사 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="row">
+    <label for="device-select"><strong>담당 장치</strong></label>
+    <select id="device-select"></select>
+    <button id="line-start-btn" type="button" class="ok-btn">▶ 라인 검사 시작</button>
+    <button id="line-stop-btn" type="button" class="danger">■ 라인 정지</button>
+    <button id="run-once-btn" type="button" class="primary">단건 검사 실행</button>
+    <div class="spacer"></div>
+    <div id="line-status-bar" class="muted">장치 상태 불러오는 중...</div>
+  </div>
+  <p id="inspection-message" class="msg"></p>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>검사 결과</h2>
+    <div id="result-card" class="muted">검사 대기 중</div>
+    <div id="ng-action-bar" class="row" style="margin-top:12px; display:none;">
+      <span class="muted">NG 조치:</span>
+      <button id="action-remove-btn" type="button" class="danger">제거</button>
+      <button id="action-reinput-btn" type="button">재투입</button>
+    </div>
+    <h2 style="margin-top:16px;">찾은 이물 목록 (0.25 이상)</h2>
+    <ul id="detection-list" class="muted"><li>검출 내역 없음</li></ul>
+  </div>
+
+  <div class="panel">
+    <h2>검사 이미지 / BBox</h2>
+    <canvas id="inspection-canvas" width="520" height="320" style="width:100%; border:1px solid var(--border); border-radius:8px; background:#0f172a;"></canvas>
+    <p class="muted" style="margin-top:8px;">실선 = NG (0.50 이상) · 점선 = 판정보류 (0.25 ~ 0.50)</p>
+  </div>
+</div>
+
+<div id="today-summary" class="cards">
+  <div class="card"><div class="k">전체 결과</div><div id="sum-total" class="v">0</div></div>
+  <div class="card"><div class="k">정상 (OK)</div><div id="sum-ok" class="v">0</div></div>
+  <div class="card"><div class="k">불량 (NG)</div><div id="sum-ng" class="v">0</div></div>
+  <div class="card"><div class="k">판정보류</div><div id="sum-unk" class="v">0</div></div>
+  <div class="card"><div class="k">불량 판정률</div><div id="sum-rate" class="v">-</div></div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <h2 style="margin:0;">최근 검사 목록</h2>
+    <div class="spacer"></div>
+    <a href="/history/">전체 이력 보기 →</a>
+  </div>
+  <div class="table-wrap" style="margin-top:10px;">
+    <table>
+      <thead>
+        <tr>
+          <th>촬영시각</th>
+          <th>결과 ID</th>
+          <th>장치</th>
+          <th>판정</th>
+          <th>확신도</th>
+          <th>사유</th>
+        </tr>
+      </thead>
+      <tbody id="recent-events-body">
+        <tr><td colspan="6" class="muted">불러오는 중...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/inspection.js' %}"></script>
+{% endblock %}
