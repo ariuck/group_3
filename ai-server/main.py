@@ -30,6 +30,20 @@ CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 교과 8 Final(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 실제 촬영본 4848×2704 약 3MB
+# 흐림 점수는 가로 1280 으로 줄인 흑백 이미지에서 계산한다.
+# 원본(4848×2704)에서는 선명한 사진도 24~29 로 낮게 나와 Django 판정 기준(50)에 모두 걸리기 때문.
+QUALITY_WIDTH = 1280
+
+
+def quality_metrics(img):
+    """이미지 품질 지표 (mean_brightness: 원본 흑백 평균, blur_score: 가로 1280 축소 후 Laplacian 분산)."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    mean_brightness = round(float(gray.mean()), 2)
+    h, w = gray.shape[:2]
+    if w > QUALITY_WIDTH:
+        gray = cv2.resize(gray, (QUALITY_WIDTH, round(h * QUALITY_WIDTH / w)), interpolation=cv2.INTER_AREA)
+    blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
+    return mean_brightness, blur_score
 
 # 교과 7·8 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
 CLASS_NAMES = {
@@ -131,9 +145,7 @@ async def predict(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="유효한 이미지 파일이 아닙니다.")
 
     height, width = img.shape[:2]
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    mean_brightness = round(float(gray.mean()), 2)
-    blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
+    mean_brightness, blur_score = quality_metrics(img)
 
     t0 = time.perf_counter()
     try:
