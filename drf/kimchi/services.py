@@ -14,7 +14,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
-from .shifts import shift_of
+from .shifts import filter_by_shift
 from .models import (
     STORE_THRESHOLD,
     AIModel,
@@ -255,13 +255,19 @@ def build_handover_report(target_date, shift, line_name):
     """운영 DB 에서 해당 날짜(KST)·교대·라인의 인수인계 보고서(H-01)를 직접 집계한다."""
     line_devices = list(Device.objects.filter(line_name=line_name).order_by("id"))
 
-    all_events = InferenceEvent.objects.select_related("job__device").filter(
-        job__device__line_name=line_name
+    # 그 교대의 KST 8시간 범위만 DB 에서 읽는다 (라인 전체 이력을 읽지 않음)
+    shift_events = list(
+        filter_by_shift(
+            InferenceEvent.objects.select_related("job__device").filter(job__device__line_name=line_name),
+            "captured_at", target_date, shift,
+        )
     )
-    shift_events = [ev for ev in all_events if shift_of(ev.captured_at) == (target_date, shift)]
-
-    all_jobs = InspectionJob.objects.select_related("device").filter(device__line_name=line_name)
-    shift_jobs = [j for j in all_jobs if shift_of(j.created_at) == (target_date, shift)]
+    shift_jobs = list(
+        filter_by_shift(
+            InspectionJob.objects.select_related("device").filter(device__line_name=line_name),
+            "created_at", target_date, shift,
+        )
+    )
 
     ok_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.OK)
     ng_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.NG)
