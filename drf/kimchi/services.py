@@ -129,7 +129,6 @@ def _fail_job(job, message):
     return job, None
 
 
-@transaction.atomic
 def execute_inspection(
     device,
     input_ref,
@@ -149,6 +148,10 @@ def execute_inspection(
     FastAPI 로 보내 검출 결과를 받는다. 이미지가 없거나 AI 호출이 실패하면 Job 을 FAILED 로 남기고
     Event 를 만들지 않는다 (OK/NG 로 저장하거나 Mock 결과로 대체하지 않음).
     raw_detections 가 주어지면(테스트·시뮬레이터 전용, AI_ALLOW_MANUAL_DETECTIONS) 그 값으로 판정한다.
+
+    트랜잭션 범위: Job 의 RUNNING/FAILED 상태는 바로 저장(커밋)하고, FastAPI 호출은 트랜잭션 밖에서
+    기다린다. 추론(수 초) 동안 DB 쓰기 잠금을 잡고 있으면 SQLite 에서 다른 검사·로그인·조치 저장이
+    막히기 때문이다. 결과 저장(Event · DetectionResult · Job SUCCESS)만 하나의 트랜잭션으로 묶는다.
     """
     if job is None:
         job = InspectionJob.objects.create(
@@ -182,6 +185,17 @@ def execute_inspection(
         except AIServerError as exc:
             return _fail_job(job, f"{exc.code}: {exc.message}")
 
+    try:
+        return _save_inspection_result(device, job, raw_detections, details, ai_http_ms)
+    except Exception as exc:
+        # 결과 저장 트랜잭션은 롤백됐다 — Job 이 RUNNING 으로 멈춰 있지 않도록 FAILED 로 남긴다.
+        _fail_job(job, f"SAVE_ERROR: {exc}")
+        raise
+
+
+@transaction.atomic
+def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
+    """판정 후 InferenceEvent · DetectionResult 저장 및 Job SUCCESS 처리 (하나의 트랜잭션)."""
     rule = DecisionRule.objects.get(is_active=True)
     ai_model = AIModel.objects.filter(is_active=True).first()
     classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}

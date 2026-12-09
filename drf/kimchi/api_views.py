@@ -424,6 +424,13 @@ class JobRetryView(APIView):
                 "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
                 status.HTTP_400_BAD_REQUEST,
             )
+        if job.retries.exists():
+            # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
+            return error_response(
+                "ALREADY_RETRIED",
+                "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
+                status.HTTP_409_CONFLICT,
+            )
         new_job = InspectionJob.objects.create(
             device=job.device,
             user=request.user,

@@ -175,6 +175,60 @@ class AIServingIntegrationTest(APITestCase):
         self.assertEqual(InferenceEvent.objects.count(), 0)
         mock_predict.assert_not_called()
 
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_retry_twice_is_rejected(self, mock_predict):
+        """같은 FAILED Job 을 두 번 재시도하면(더블클릭) 두 번째는 409 이고 AI 호출도 한 번뿐이다."""
+        default_storage.save("inspect/retry_twice.jpg", io.BytesIO(b"\xff\xd8img"))
+        failed = InspectionJob.objects.create(
+            device=self.device, user=self.admin, status=InspectionJob.Status.FAILED,
+            input_ref="inspect/retry_twice.jpg", error_message="AI_TIMEOUT",
+        )
+        mock_predict.return_value = ([], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0)
+        r1 = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
+        r2 = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
+        self.assertEqual(r1.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(r2.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(r2.data["code"], "ALREADY_RETRIED")
+        self.assertEqual(InspectionJob.objects.filter(retry_of=failed).count(), 1)
+        mock_predict.assert_called_once()
+
+    @patch("kimchi.services.call_fastapi_predict")
+    def test_fastapi_call_runs_outside_db_transaction(self, mock_predict):
+        """FastAPI 를 기다리는 동안 트랜잭션(쓰기 잠금)을 잡지 않고, Job 은 이미 RUNNING 으로 저장돼 있다."""
+        from django.db import connection
+
+        base_depth = len(connection.savepoint_ids)   # TestCase 자체가 여는 트랜잭션 깊이
+        seen = {}
+
+        def fake_predict(**kwargs):
+            seen["depth"] = len(connection.savepoint_ids)
+            seen["status"] = InspectionJob.objects.get(id=kwargs["job_id"]).status
+            return [], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0
+
+        mock_predict.side_effect = fake_predict
+        r = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": self.device.device_id, "input_ref": "t.jpg",
+             "file": SimpleUploadedFile("t.jpg", b"\xff\xd8img", content_type="image/jpeg")},
+            format="multipart",
+        )
+        self.assertEqual(r.data["status"], "SUCCESS")
+        self.assertEqual(seen["depth"], base_depth)
+        self.assertEqual(seen["status"], InspectionJob.Status.RUNNING)
+
+    def test_save_error_marks_job_failed_not_running(self):
+        """결과 저장 중 오류가 나면 Event 는 롤백되고 Job 은 RUNNING 이 아니라 FAILED 로 남는다."""
+        from .models import DecisionRule
+        from .services import execute_inspection
+
+        DecisionRule.objects.update(is_active=False)   # 활성 규칙 없음 → 저장 단계에서 예외
+        with self.assertRaises(DecisionRule.DoesNotExist):
+            execute_inspection(device=self.device, input_ref="x.jpg", user=self.admin, raw_detections=[])
+        job = InspectionJob.objects.get()
+        self.assertEqual(job.status, InspectionJob.Status.FAILED)
+        self.assertTrue(job.error_message.startswith("SAVE_ERROR"))
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+
     def _post_with_fastapi_body(self, body: bytes):
         with patch("kimchi.ai_client.urllib.request.urlopen", return_value=io.BytesIO(body)):
             return self.client.post(

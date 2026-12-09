@@ -129,11 +129,14 @@ def health():
 
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+def predict(file: UploadFile = File(...)):
+    # async def 가 아닌 일반 def: FastAPI 가 스레드풀에서 실행한다.
+    # 이미지 디코딩·YOLO 추론은 수 초 동안 CPU/GPU 를 붙잡는 동기 작업이라, async def 안에서 돌리면
+    # 이벤트 루프가 멈춰 그동안 /health 등 다른 요청이 전혀 처리되지 않는다. 추론 동시 실행은 state.lock 이 막는다.
     if not state.ready or state.model is None:
         raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
 
-    raw = await file.read()
+    raw = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="빈 파일입니다.")
     if len(raw) > MAX_UPLOAD_BYTES:
