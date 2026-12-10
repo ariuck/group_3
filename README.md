@@ -122,7 +122,7 @@ pip install -r requirements.txt
 python manage.py migrate          # 운영 DB 11개 테이블 + v1.1 기준 데이터 시드
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test             # 전체 테스트 실행 (60 tests)
+python manage.py test             # 전체 테스트 실행 (68 tests)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
