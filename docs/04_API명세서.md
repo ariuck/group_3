@@ -67,7 +67,7 @@
 ### 2-3. 판정 검토 (`R-01~03` — 관리자 전용)
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
 - **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`).
-- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`).
+- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`) — *8회차 추가 (중복 재시도 방지)*
   - **7회차**: 새 Job 을 동기로 바로 처리한다 — `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내 판정·저장. 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
 
 ---
