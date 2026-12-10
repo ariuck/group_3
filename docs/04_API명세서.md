@@ -179,7 +179,7 @@
 
 ## 7. API별 구현 위치 및 실제 호출 검증
 
-> 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
+> 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. `I-01` · `I-05` · `R-03`은 10회차 비동기 구성(Django + Redis + Celery Worker + FastAPI)에서 다시 호출한 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
 
 ### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
 
@@ -192,17 +192,17 @@
 | `L-01` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `L-02` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `L-03` | FR-04, FR-07 | `F-003` | SCR-03, SCR-05 | drf/kimchi/api_views.py · LineListView | static/kimchi/js/inspection.js, handover.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-01` | FR-04, FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · InspectionCreateView → services.execute_inspection() | static/kimchi/js/inspection.js | 201 Created · 2026-12-10 로컬 호출 |
-| `I-02` | FR-06 | `F-004` | SCR-04 | drf/kimchi/api_views.py · EventDetailView | static/kimchi/js/history.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-01` | FR-04, FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job()<br>drf/kimchi/tasks.py · run_inspection_job() (Celery Worker) → services.execute_inspection() | static/kimchi/js/inspection.js | 202 Accepted · 2026-12-10 로컬 호출 (비동기 접수, `job_id` 반환) |
+| `I-02` | FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventDetailView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
 | `I-03` | FR-05, FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-05` | FR-04 | `F-003` | 없음 | drf/kimchi/api_views.py · JobDetailView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
+| `I-05` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
 | `I-06` | FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `H-01` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
 | `H-02` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
 | `H-03` | FR-07 | `F-005` | SCR-05 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
 | `R-01` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · ReviewListView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태) |
 | `R-02` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · EventReviewView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 |
-| `R-03` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · JobRetryView | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 새 Job도 FAILED) |
+| `R-03` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · JobRetryView → tasks.enqueue_inspection_job() | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 접수 시 새 Job `PENDING` → Worker 실행 후 FAILED) |
 | `D-01` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartRefreshView | templates/kimchi/dashboard.html | 201 Created · 2026-12-10 로컬 호출 |
 | `D-02` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartLatestView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
 | `D-03` | FR-14 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · SummaryView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
@@ -522,7 +522,7 @@
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
 - 비고: 10회차 — `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
-- 응답 `durations_ms` (10회차): `{"ai_http": 439.0, "queue_wait": 113.8, "db_save": 43.5, "total": 524.4}` — 2026-12-10 실서버
+- 응답 `durations_ms` (10회차): Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
 
 요청:
 
@@ -532,22 +532,27 @@
 
 응답:
 
+`SUCCESS` 시점 (같은 Job 을 접수 직후 조회하면 `"status": "PENDING"`, `"event_id": null`, `"durations_ms": {}`):
+
 ```json
 {
-  "id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "id": "aad86dec-ef3d-43d0-a847-4b79682412d4",
   "device_id": "LINE1-CAM01",
   "line_name": "LINE1",
   "user": "<관리자 계정>",
   "task": "cabbage_inspection",
   "status": "SUCCESS",
-  "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
-  "request_id": "7abdd734-7c52-4b80-a272-846b2c1adaf0",
+  "input_ref": "inspect/LINE1-CAM01_20261210-162707_b1a37d.jpg",
+  "request_id": "195a02f6-bb1c-4af2-82d5-d2be3f843a35",
   "durations_ms": {
-    "ai_http": 534.7,
-    "total": 549.7
+    "ai_http": 335.6,
+    "queue_wait": 97.4,
+    "db_save": 18.2,
+    "total": 362.6
   },
   "error_message": null,
-  "...": "키 3개 더"
+  "retry_of": null,
+  "...": "키 2개 더"
 }
 ```
 
@@ -751,19 +756,22 @@
 
 ```json
 {
-  "id": "200dcf32-e762-4c13-a091-7950a9b5825c",
+  "id": "033814df-89a5-4ecd-9735-458b42389521",
   "device_id": "LINE1-CAM01",
   "line_name": "LINE1",
   "user": "<관리자 계정>",
   "task": "cabbage_inspection",
-  "status": "FAILED",
-  "input_ref": "inspect/LINE1-CAM01_20261210-123312_335e98.jpg",
-  "request_id": "5d9dbd93-f6e6-459f-9100-a906b13bf0d2",
+  "status": "PENDING",
+  "input_ref": "inspect/LINE1-CAM01_20261210-162708_20317a.jpg",
+  "request_id": "205f8640-870b-4044-8e05-3b8614f18daf",
   "durations_ms": {},
-  "error_message": "AI_INVALID_IMAGE: FastAPI HTTP 400: 유효한 이미지 파일이 아닙니다.",
-  "...": "키 3개 더"
+  "error_message": null,
+  "retry_of": "0ecabc15-2a4a-4a36-89d3-aca4f8ba7733",
+  "...": "키 2개 더"
 }
 ```
+
+접수 응답의 `status`는 `PENDING`이다. 이후 `I-05`로 조회하면 깨진 이미지라 `FAILED`(`AI_INVALID_IMAGE`)가 된다.
 
 #### `D-01` `POST` `/api/v1/marts/refresh/`
 
