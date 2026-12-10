@@ -9,3 +9,7 @@ media/
 .vscode/
 marts/
 lakehouse/
+
+# 9회차: PostgreSQL 백업(pg_dump)·데이터 이전 파일은 Git 에 올리지 않는다
+backups/
+*.dump
