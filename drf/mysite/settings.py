@@ -77,14 +77,16 @@ DATABASES = {
     }
 }
 
-# STEP 08: POSTGRES_DB 환경변수가 있으면 PostgreSQL 사용 (없으면 위 sqlite3)
+# 운영 DB = PostgreSQL (9회차 전환). drf/.env 에 POSTGRES_DB 가 있으면 PostgreSQL 을 쓰고,
+# 없으면 위 sqlite3 로 동작한다 (PostgreSQL 이 없는 PC 에서 테스트만 돌릴 때).
+# 9회차: 앱은 postgres 슈퍼유저로 접속하지 않으므로 계정 · 비밀번호는 기본값 없이 .env 에서 반드시 읽는다.
 if os.environ.get('POSTGRES_DB'):
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ['POSTGRES_DB'],
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'USER': os.environ['POSTGRES_USER'],
+        'PASSWORD': os.environ['POSTGRES_PASSWORD'],
+        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 

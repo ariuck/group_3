@@ -97,7 +97,7 @@ bash scripts/setup_postgres.sh                     # PostgreSQL 계정 · DB 만
 .venv/bin/python manage.py runserver               # http://127.0.0.1:8000/dashboard/
 ```
 
-PostgreSQL 은 환경변수(또는 `drf/.env`) `POSTGRES_DB`(+ `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`)를 주면 사용한다. 없으면 sqlite3.
+운영 DB 는 PostgreSQL 이다 (9회차 전환). 환경변수(또는 `drf/.env`) `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_HOST` · `POSTGRES_PORT` 로 접속하며, `POSTGRES_DB` 가 없으면 테스트용 sqlite3 로 동작한다.
 
 ### REST API (`/api/v1/`, 기준선 v1.1 · 26개)
 
