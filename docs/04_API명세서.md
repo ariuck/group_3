@@ -8,38 +8,42 @@
 
 ## 1. API 목록 (전체 요약)
 
-| 분류 | API ID | 기능 ID | Method | Endpoint | 권한 | 요약 |
-| --- | --- | --- | :---: | --- | --- | --- |
-| 인증 | `A-01` | `F-001` | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
-| 인증 | `A-02` | `F-002` | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (Django 세션 쿠키 발급) |
-| 인증 | `A-05` | `F-002` | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
-| 인증 | `A-06` | `F-002` | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Django 세션 종료) |
-| 라인 | `L-01` | `F-003` | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
-| 라인 | `L-02` | `F-003` | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
-| 라인 | `L-03` | `F-003` | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
-| 검사 | `I-01` | `F-003` | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 추론 요청 (FastAPI 호출 → 판정·저장) |
-| 검사 | `I-02` | `F-004` | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
-| 검사 | `I-03` | `F-004` | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
-| 검사 | `I-05` | `F-003` | `GET` | `/api/v1/jobs/{job_id}/` | 로그인 | 검사 작업 상태(`PENDING`/`SUCCESS`/`FAILED`) 조회 |
-| 검사 | `I-06` | `F-003` | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVE`/`REINPUT`) 기록 |
-| 인수인계 | `H-01` | `F-004` | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
-| 인수인계 | `H-02` | `F-004` | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
-| 인수인계 | `H-03` | `F-005` | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
-| 판정검토 | `R-01` | `F-005` | `GET` | `/api/v1/review/?type=unknown\|failed` | 관리자 | 판정보류 Event / 작업실패 Job 대기 목록 조회 |
-| 판정검토 | `R-02` | `F-005` | `POST` | `/api/v1/events/{id}/review/` | 관리자 | 판정보류 최종 확정(`OK`/`NG` + 정정 사유 필수) |
-| 판정검토 | `R-03` | `F-005` | `POST` | `/api/v1/jobs/{id}/retry/` | 관리자 | 실패 Job 동일 이미지 재시도 (새 Job 생성) |
-| 대시보드 | `D-01` | `F-005` | `POST` | `/api/v1/marts/refresh/` | 관리자 | Lakehouse · Data Mart 갱신 실행 |
-| 대시보드 | `D-02` | `F-005` | `GET` | `/api/v1/marts/latest/` | 관리자 | 최신 `MartSnapshot` 생성 시각·요약 조회 |
-| 대시보드 | `D-03` | `F-005` | `GET` | `/api/v1/dashboard/summary/` | 관리자 | 기간별 KPI 요약 카드 5종 조회 |
-| 대시보드 | `D-04` | `F-005` | `GET` | `/api/v1/dashboard/shifts/?from=&to=` | 관리자 | 교대별 검사 현황 (`mart_shift`) |
-| 대시보드 | `D-05` | `F-005` | `GET` | `/api/v1/dashboard/defect-types/?from=&to=` | 관리자 | 이물 유형별 검출 현황 (`mart_defect_type`) |
-| 대시보드 | `D-06` | `F-005` | `GET` | `/api/v1/dashboard/devices/?from=&to=` | 관리자 | 장치별 검사·판정보류 현황 (`mart_device`) |
-| 대시보드 | `D-07` | `F-005` | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수·평균 응답시간 (`mart_model`) |
-| 대시보드 | `D-08` | `F-005` | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 로그 목록 조회 |
-| 내부 AI | `F-01` | `F-003` | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
-| 내부 AI | `F-02` | `F-003` | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
+| 분류 | API ID | 기능 ID | 화면 ID | Method | Endpoint | 권한 | 요약 |
+| --- | --- | --- | --- | :---: | --- | --- | --- |
+| 인증 | `A-01` | `F-001` | SCR-01 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
+| 인증 | `A-02` | `F-002` | SCR-02 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (Django 세션 쿠키 발급) |
+| 인증 | `A-05` | `F-002` | — (화면 미호출) | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
+| 인증 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Django 세션 종료) |
+| 라인 | `L-01` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
+| 라인 | `L-02` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
+| 라인 | `L-03` | `F-003` | SCR-03, SCR-05 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
+| 검사 | `I-01` | `F-003` | SCR-03 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 추론 요청 (FastAPI 호출 → 판정·저장) |
+| 검사 | `I-02` | `F-004` | SCR-04 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
+| 검사 | `I-03` | `F-004` | SCR-03, SCR-04 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
+| 검사 | `I-05` | `F-003` | — (화면 미호출) | `GET` | `/api/v1/jobs/{job_id}/` | 로그인 | 검사 작업 상태(`PENDING`/`SUCCESS`/`FAILED`) 조회 |
+| 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVE`/`REINPUT`) 기록 |
+| 인수인계 | `H-01` | `F-004` | SCR-05 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
+| 인수인계 | `H-02` | `F-004` | SCR-05 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
+| 인수인계 | `H-03` | `F-005` | SCR-05 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
+| 판정검토 | `R-01` | `F-005` | SCR-08 | `GET` | `/api/v1/review/?type=unknown\|failed` | 관리자 | 판정보류 Event / 작업실패 Job 대기 목록 조회 |
+| 판정검토 | `R-02` | `F-005` | SCR-08 | `POST` | `/api/v1/events/{id}/review/` | 관리자 | 판정보류 최종 확정(`OK`/`NG` + 정정 사유 필수) |
+| 판정검토 | `R-03` | `F-005` | SCR-08 | `POST` | `/api/v1/jobs/{id}/retry/` | 관리자 | 실패 Job 동일 이미지 재시도 (새 Job 생성) |
+| 대시보드 | `D-01` | `F-005` | SCR-06 | `POST` | `/api/v1/marts/refresh/` | 관리자 | Lakehouse · Data Mart 갱신 실행 |
+| 대시보드 | `D-02` | `F-005` | SCR-06 | `GET` | `/api/v1/marts/latest/` | 관리자 | 최신 `MartSnapshot` 생성 시각·요약 조회 |
+| 대시보드 | `D-03` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/summary/` | 관리자 | 기간별 KPI 요약 카드 5종 조회 |
+| 대시보드 | `D-04` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/shifts/?from=&to=` | 관리자 | 교대별 검사 현황 (`mart_shift`) |
+| 대시보드 | `D-05` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/defect-types/?from=&to=` | 관리자 | 이물 유형별 검출 현황 (`mart_defect_type`) |
+| 대시보드 | `D-06` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/devices/?from=&to=` | 관리자 | 장치별 검사·판정보류 현황 (`mart_device`) |
+| 대시보드 | `D-07` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수·평균 응답시간 (`mart_model`) |
+| 대시보드 | `D-08` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 로그 목록 조회 |
+| 내부 AI | `F-01` | `F-003` | — (내부: Django → FastAPI) | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
+| 내부 AI | `F-02` | `F-003` | — (내부) | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
+>
+> **화면 ID 기준 (중간검사 보완, 2026-12-10)**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)와 `I-05`(작업 상태)는 현재 어느 화면도 호출하지 않는다 (서버 템플릿이 사용자 정보를 표시하고, 검사는 동기 처리라 `I-01` 응답에 결과가 담긴다). 10회차 비동기 전환 시 `I-05` 를 `SCR-03` 상태 조회(Polling)에 연결한다.
+>
+> **ID 표기 주의**: 내부 AI API `F-01`·`F-02` 는 기능 ID `F-001`~`F-005` 와 접두어가 같아 헷갈릴 수 있다. 이름을 바꿀 경우 팀 합의 후 `AI-01`·`AI-02` 등으로 통일한다.
 
 ---
 
