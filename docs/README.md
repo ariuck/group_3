@@ -17,6 +17,8 @@
 | 07 | [07_공통개발규약.md](07_공통개발규약.md) | 개발 기본·기존 코드 보호·세션 인증·HTML/CSS/JS·실행 검증·리팩토링 규약 | 5·6회차 |
 | 08 | [08_요구사항추적표.md](08_요구사항추적표.md) | 기능 ID → 요구사항 ID → 화면 ID → API ID → 뷰 함수 → 테이블 추적표 (`FR-01~16`, API 28개) | 2026-12-10 |
 
+- [spec_sheet/](spec_sheet/README.md) — 팀 명세서 시트의 기능명세서 · 화면정의서 · ORM 탭 (다른 탭은 위 문서에 들어 있음)
+
 ## 이미지 자산 (`docs/images/`)
 
 - [images/step04_conceptual_erd.svg](images/step04_conceptual_erd.svg) — 개념적 ERD (STEP 04)
