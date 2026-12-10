@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -104,6 +105,42 @@ AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
 # 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
 AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') == '1'
+
+# manage.py test 실행 여부 (테스트에서는 Celery 작업을 큐 없이 바로 실행하고, 로그를 줄인다)
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+
+# 10회차 비동기 검사 (Redis + Celery)
+# True: 검사 요청을 DB 에 PENDING 으로 저장 → Redis 큐 등록 → 202 응답, Celery Worker 가 추론 · 저장.
+# False: 9회차까지의 동기 처리 (요청 안에서 추론 · 저장 후 201). 동기/비동기 시간 비교용으로만 남겨 둔다.
+INSPECTION_ASYNC = os.environ.get('INSPECTION_ASYNC', '1') == '1'
+
+# Celery: 브로커 = Redis. 작업 상태 · 결과는 PostgreSQL(InspectionJob)에 저장하므로 결과 백엔드는 쓰지 않는다.
+CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TIMEZONE = 'Asia/Seoul'
+CELERY_BROKER_CONNECTION_TIMEOUT = 3          # Redis 가 꺼져 있을 때 접수 응답이 오래 멈추지 않게
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Worker 가 작업을 미리 많이 가져가지 않게
+CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
+CELERY_TASK_EAGER_PROPAGATES = TESTING
+
+# 10회차 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'CRITICAL' if TESTING else 'INFO')   # 테스트는 실패 시나리오 로그를 숨김 (assertLogs 로 확인)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'pipeline': {'format': '[{asctime}] {levelname} {name} {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'pipeline'},
+    },
+    'loggers': {
+        'kimchi': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+    },
+}
 
 
 # Password validation

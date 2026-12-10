@@ -1,0 +1,91 @@
+"""10회차 비동기 AI 검사 — Celery Task (Worker 가 실행) 와 작업 등록 함수 (Django View 가 호출).
+
+역할 분리
+- View(api_views.py): 입력 · 권한 확인, 이미지 저장, Job(PENDING) 저장, enqueue_inspection_job() 로 큐 등록, 202 응답
+- Task(이 파일): job_id 로 Job 을 꺼내 PENDING → RUNNING 으로 바꾸고, 기존 services.execute_inspection() 호출
+- Service(services.py): FastAPI 호출 · 판정 · 결과 저장 (9회차 동기 처리와 같은 함수, 저장은 여기 한 곳에서만)
+
+큐(Redis)에는 job_id 문자열만 보낸다. 이미지 · 요청 객체는 보내지 않고, Worker 가 DB 에서 다시 읽는다.
+"""
+
+import logging
+import time
+
+from celery import shared_task
+from django.utils import timezone
+
+from .models import InspectionJob
+from .pipeline_log import log_event, ms_since
+from .services import execute_inspection
+
+logger = logging.getLogger("kimchi.tasks")
+
+
+@shared_task(name="kimchi.run_inspection_job", ignore_result=True)
+def run_inspection_job(job_id):
+    """Worker: 대기(PENDING) 중인 검사 Job 하나를 실행한다.
+
+    중복 실행 방지: PENDING → RUNNING 변경을 조건부 UPDATE 한 번으로 한다. 같은 job_id 가 두 번 전달돼도
+    먼저 가져간 쪽만 실행하고, 나머지는 건너뛴다 (결과 · 검출 상세가 두 번 저장되지 않음).
+    """
+    t0 = time.perf_counter()
+    claimed = InspectionJob.objects.filter(id=job_id, status=InspectionJob.Status.PENDING).update(
+        status=InspectionJob.Status.RUNNING
+    )
+    if not claimed:
+        current = InspectionJob.objects.filter(id=job_id).values_list("status", flat=True).first()
+        log_event(logger, "task.skip", logging.WARNING, job_id=job_id, status=current or "NOT_FOUND",
+                  reason="PENDING 이 아님 (이미 실행됐거나 없는 작업)")
+        return
+
+    job = InspectionJob.objects.select_related("device", "user").get(id=job_id)
+    queue_wait_ms = round((timezone.now() - job.created_at).total_seconds() * 1000.0, 1)
+    log_event(logger, "task.start", job_id=job_id, task_id=run_inspection_job.request.id,
+              status=job.status, queue_wait_ms=queue_wait_ms)
+
+    try:
+        job, event = execute_inspection(
+            device=job.device,
+            input_ref=job.input_ref,
+            user=job.user,
+            job=job,
+            timings={"queue_wait": queue_wait_ms},
+        )
+    except Exception as exc:
+        # execute_inspection 이 저장 오류를 FAILED 로 남긴다. 그 밖의 예외로 RUNNING 에 멈추지 않게 한 번 더 확인.
+        InspectionJob.objects.filter(id=job_id, status=InspectionJob.Status.RUNNING).update(
+            status=InspectionJob.Status.FAILED, error_message=f"TASK_ERROR: {exc}"
+        )
+        log_event(logger, "task.error", logging.ERROR, job_id=job_id, status="FAILED",
+                  error=type(exc).__name__, task_ms=ms_since(t0))
+        return
+
+    log_event(logger, "task.done", job_id=job_id, status=job.status,
+              event_id=event.event_id if event else None, error=(job.error_message or "").split(":", 1)[0] or None,
+              task_ms=ms_since(t0), queue_wait_ms=queue_wait_ms)
+
+
+def enqueue_inspection_job(job):
+    """View: DB 에 저장(커밋)된 PENDING Job 을 Redis 큐에 등록한다. 성공하면 True.
+
+    등록에 실패하면(Redis 중지 등) Job 을 FAILED(QUEUE_ERROR)로 남기고 False — 접수 성공으로 응답하지 않는다.
+    Celery task_id 는 job_id 와 같게 해서 로그 · Redis 메시지를 같은 값으로 찾을 수 있게 한다.
+    """
+    t0 = time.perf_counter()
+    log_event(logger, "queue.publish.start", job_id=job.id, request_id=job.request_id)
+    try:
+        run_inspection_job.apply_async(
+            args=[str(job.id)],
+            task_id=str(job.id),
+            retry=True,
+            retry_policy={"max_retries": 2, "interval_start": 0, "interval_step": 0.5, "interval_max": 1},
+        )
+    except Exception as exc:   # kombu.exceptions.OperationalError 등 (브로커 연결 실패)
+        job.status = InspectionJob.Status.FAILED
+        job.error_message = f"QUEUE_ERROR: 작업 큐(Redis) 등록 실패 — {type(exc).__name__}"
+        job.save(update_fields=["status", "error_message"])
+        log_event(logger, "queue.publish.fail", logging.ERROR, job_id=job.id, status=job.status,
+                  error=type(exc).__name__, publish_ms=ms_since(t0))
+        return False
+    log_event(logger, "queue.publish.ok", job_id=job.id, task_id=job.id, publish_ms=ms_since(t0))
+    return True
