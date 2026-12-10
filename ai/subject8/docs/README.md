@@ -44,6 +44,7 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | [`scripts/make_split_worksheet.py`](scripts/make_split_worksheet.md) | 수동 분할 준비: 담당자별 작업 시트(CSV) 6개 · 촬영 순서 사진판(JPG) |
 | [`scripts/plot_portfolio.py`](scripts/plot_portfolio.md) | README용 핵심 Validation 비교·별도 Frozen Test 요약 — 기존 CSV만 읽음 |
 | [`scripts/plot_runs.py`](scripts/plot_runs.md) | 모든 실행의 학습 곡선 · Version 별 비교 그래프 · `runs_summary.csv` (results.csv 만으로) |
+| [`scripts/profile_dataset.py`](scripts/profile_dataset.md) | 데이터 특성표 — Class별 사진·박스 수 · 병해·갈변 크기 분포 · 갈변이 있는 촬영 묶음 |
 | [`scripts/qa_acceptance_check.py`](scripts/qa_acceptance_check.md) | Acceptance Test 자동 점검 (Dataset·Model·Evaluation·환경·보안) → `reports/05_acceptance/acceptance_check.csv` |
 | [`scripts/plot_improvement.py`](scripts/plot_improvement.md) | 개선 분석: Baseline vs exp001~003 비교 표(`improvement_summary.csv`)·2×2 그림(SVG) — 사진·GPU 없이 재생성 |
 | [`scripts/09_collect_failures.py`](scripts/09_collect_failures.md) | 실패 사례 수집 → `failure_analysis.csv` · 요약 표 · 대표 사진 |

@@ -19,7 +19,7 @@
 
 | 폴더·파일 | 담긴 결과 |
 |---|---|
-| [`01_data/`](01_data/) | 데이터 수량·무결성·촬영 묶음·라벨 수정·v4→v5 분할 분석 |
+| [`01_data/`](01_data/) | 데이터 수량·무결성·촬영 묶음·라벨 수정·v4→v5 분할 분석 · [데이터 특성표](01_data/data_profile_kimchi_v5.md) |
 | [`02_baseline/`](02_baseline/) | 공식 Baseline 조건·Validation 성능·Class별 성능 |
 | [`03_failure_analysis/`](03_failure_analysis/) | Baseline·Final 실패 유형·크기별 Recall·원인 가설과 검증 |
 | [`04_improvement/`](04_improvement/) | 실험 조건·판정·후보 비교·실패한 개선 시도 |
