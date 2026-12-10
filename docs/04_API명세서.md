@@ -1,7 +1,7 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **문서 버전:** v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
 > **최종 수정일:** 2026-12-10
 
 ---
@@ -17,10 +17,10 @@
 | 라인 | `L-01` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | 라인 | `L-02` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | 라인 | `L-03` | `F-003` | SCR-03, SCR-05 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
-| 검사 | `I-01` | `F-003` | SCR-03 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 추론 요청 (FastAPI 호출 → 판정·저장) |
+| 검사 | `I-01` | `F-003` | SCR-03 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
 | 검사 | `I-02` | `F-004` | SCR-04 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
 | 검사 | `I-03` | `F-004` | SCR-03, SCR-04 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
-| 검사 | `I-05` | `F-003` | — (화면 미호출) | `GET` | `/api/v1/jobs/{job_id}/` | 로그인 | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 |
+| 검사 | `I-05` | `F-003` | SCR-03 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 10회차 화면 Polling |
 | 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
 | 인수인계 | `H-01` | `F-004` | SCR-05 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
 | 인수인계 | `H-02` | `F-004` | SCR-05 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
@@ -41,7 +41,7 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **화면 ID 기준 (중간검사 보완, 2026-12-10)**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)와 `I-05`(작업 상태)는 현재 어느 화면도 호출하지 않는다 (서버 템플릿이 사용자 정보를 표시하고, 검사는 동기 처리라 `I-01` 응답에 결과가 담긴다). 10회차 비동기 전환 시 `I-05` 를 `SCR-03` 상태 조회(Polling)에 연결한다.
+> **화면 ID 기준 (중간검사 보완, 2026-12-10)**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 어느 화면도 호출하지 않는다 (서버 템플릿이 사용자 정보를 표시). `I-05`(작업 상태)는 10회차에 `SCR-03` 상태 조회(Polling)에 연결했다.
 >
 > **빈 번호**: `A-03`, `A-04`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다.
 >
@@ -55,7 +55,9 @@
 - **`L-01` `POST /api/v1/lines/{id}/start/`**: 담당 라인 확인 후 `is_running = TRUE` 전환.
   - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `200`/`409` (`LINE_ALREADY_RUNNING`).
 - **`L-02` `POST /api/v1/lines/{id}/stop/`**: `is_running = FALSE` 전환 (이미 생성된 Job은 끝까지 처리).
-- **`I-01` `POST /api/v1/inspections/`**: `InspectionJob` 생성 → FastAPI 추론 → Django 판정 규칙(`rule_version`) 적용 → `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장 → `201 Created`. AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null` 반환.
+- **`I-01` `POST /api/v1/inspections/`** *(10회차 비동기)*: 입력 · 권한 확인 → 이미지 저장 → `InspectionJob(status='PENDING')` 저장(커밋) → Redis 큐에 `job_id` 등록 → **`202 Accepted`** `{ "job_id", "request_id", "status": "PENDING", "status_url": "/api/v1/jobs/{job_id}/" }`. FastAPI 추론 · 판정 · `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장은 Celery Worker(`kimchi/tasks.py` `run_inspection_job` → `services.execute_inspection()`)가 한다. 결과는 `I-05` 로 상태를 조회한 뒤 `SUCCESS` 면 `event_id` 로 `I-02` 를 조회한다.
+  - **큐 등록 실패(Redis 중지 등) → `503 QUEUE_UNAVAILABLE`** `{ "code", "message", "job_id" }`, Job 은 `FAILED`(`QUEUE_ERROR`). 접수 성공(`202`)으로 응답하지 않는다.
+  - **동기 비교 모드**: 서버 환경변수 `INSPECTION_ASYNC=0` 이면 9회차와 같이 요청 안에서 추론 · 저장하고 `201 Created` `{ "job_id", "status", "error_message", "event" }` 를 돌려준다 (동기/비동기 시간 비교용). AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null`.
   - **Request (7회차)**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 이미지 1장, 20MB 이하).
   - **이미지 보관**: Django가 `MEDIA_ROOT/inspect/<device_id>_<YYYYmmdd-HHMMSS>_<난수>.<확장자>` 로 저장하고, 그 경로(`inspect/...`)를 `InspectionJob.input_ref` 에 기록한다 (사용자 파일명을 서버 경로로 쓰지 않음). 이미지 파일은 Git 에 올리지 않는다.
   - **이미지 없음 → `400 IMAGE_REQUIRED`** (Job 미생성). 20MB 초과 → `400 IMAGE_TOO_LARGE`. 이미지 없이 OK 로 저장하는 Mock 경로는 없다.
@@ -74,7 +76,7 @@
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
 - **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`).
 - **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`) — *8회차 추가 (중복 재시도 방지)*
-  - **7회차**: 새 Job 을 동기로 바로 처리한다 — `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내 판정·저장. 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
+  - **10회차**: 새 Job(`PENDING`)을 검사 버튼과 같은 큐 · Task 로 실행한다 (`202`, 응답 `status` 는 접수 시점 값). 큐 등록 실패 시 `503 QUEUE_UNAVAILABLE`. `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내며, 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
 
 ---
 
@@ -400,7 +402,24 @@
 
 #### `I-01` `POST` `/api/v1/inspections/`
 
-- 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → services.execute_inspection() · 결과 201 Created · 2026-12-10 로컬 호출
+- 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 10회차 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
+
+비동기 응답 (`202`, 기본):
+
+```json
+{
+  "job_id": "92493bb8-bbc7-43a1-ba04-64ee71eb2c17",
+  "request_id": "e16dc43e-3271-4d62-bafc-4a26ce5c6514",
+  "status": "PENDING",
+  "status_url": "/api/v1/jobs/92493bb8-bbc7-43a1-ba04-64ee71eb2c17/"
+}
+```
+
+큐 등록 실패 (`503`):
+
+```json
+{ "code": "QUEUE_UNAVAILABLE", "message": "검사 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.", "job_id": "05d81129-a523-4199-9da0-5734b0c91cab" }
+```
 
 요청:
 
@@ -502,7 +521,8 @@
 #### `I-05` `GET` `/api/v1/jobs/{job_id}/`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
-- 비고: 화면 코드에서 호출하지 않음 (10회차 비동기 Polling 때 사용 예정)
+- 비고: 10회차 — `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
+- 응답 `durations_ms` (10회차): `{"ai_http": 439.0, "queue_wait": 113.8, "db_save": 43.5, "total": 524.4}` — 2026-12-10 실서버
 
 요청:
 

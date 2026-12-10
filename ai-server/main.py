@@ -13,7 +13,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from ultralytics import YOLO
 
@@ -129,10 +129,14 @@ def health():
 
 
 @app.post("/predict")
-def predict(file: UploadFile = File(...)):
+def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=None)):
     # async def 가 아닌 일반 def: FastAPI 가 스레드풀에서 실행한다.
     # 이미지 디코딩·YOLO 추론은 수 초 동안 CPU/GPU 를 붙잡는 동기 작업이라, async def 안에서 돌리면
     # 이벤트 루프가 멈춰 그동안 /health 등 다른 요청이 전혀 처리되지 않는다. 추론 동시 실행은 state.lock 이 막는다.
+    # 10회차: Django 가 보낸 X-Job-ID 헤더를 로그에만 남긴다 (같은 검사를 Django · Worker 로그와 잇기 위함).
+    job_id = (x_job_id or "-")[:64]
+    t_recv = time.perf_counter()
+    logger.info("event=predict.received job_id=%s", job_id)
     if not state.ready or state.model is None:
         raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
 
@@ -188,12 +192,13 @@ def predict(file: UploadFile = File(...)):
                 )
 
     logger.info(
-        "추론 완료: file=%s size=%dx%d detections=%d inference_ms=%.1f",
-        file.filename,
+        "event=predict.done job_id=%s size=%dx%d detections=%d inference_ms=%.1f predict_ms=%.1f",
+        job_id,
         width,
         height,
         len(detections),
         inference_ms,
+        (time.perf_counter() - t_recv) * 1000.0,
     )
 
     return {

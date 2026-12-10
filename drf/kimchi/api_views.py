@@ -1,5 +1,8 @@
 """REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트, 세션+CSRF 인증)."""
 
+import logging
+import time
+import uuid
 from datetime import date
 
 from django.conf import settings
@@ -34,8 +37,12 @@ from .serializers import (
     SignupSerializer,
     UserMeSerializer,
 )
+from .pipeline_log import log_event, ms_since
 from .services import build_handover_report, execute_inspection, save_inspection_image
 from .shifts import filter_by_shift, shift_of
+from .tasks import enqueue_inspection_job
+
+logger = logging.getLogger("kimchi.views")
 
 MAX_INSPECTION_IMAGE_BYTES = 20 * 1024 * 1024
 # 검출 결과를 요청 본문으로 직접 넣는 필드 (테스트·시뮬레이터 전용 — 운영에서는 거부)
@@ -181,6 +188,7 @@ class InspectionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        t0 = time.perf_counter()
         serializer = InspectionCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         v = serializer.validated_data
@@ -209,19 +217,59 @@ class InspectionCreateView(APIView):
         manual_allowed = getattr(settings, "AI_ALLOW_MANUAL_DETECTIONS", False)
 
         if uploaded is not None:
-            # 7회차 실제 AI 경로: 이미지 저장 → FastAPI 추론 → 기존 판정 → DB 저장
+            # 실제 AI 경로: 이미지 저장 → Job(PENDING) 저장 → [10회차] Redis 큐 등록 후 202 / [동기] 바로 추론 · 저장
             if uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
                 return error_response(
                     "IMAGE_TOO_LARGE",
                     "검사 이미지는 20MB 이하만 가능합니다.",
                     status.HTTP_400_BAD_REQUEST,
                 )
+            run_async = settings.INSPECTION_ASYNC
+            request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
+            log_event(logger, "inspection.received", request_id=request_id, user_id=request.user.id,
+                      device=device.device_id, bytes=uploaded.size, mode="async" if run_async else "sync")
             image_bytes = uploaded.read()
             input_ref = save_inspection_image(device, image_bytes, uploaded.name)
+            # autocommit: create() 가 끝나면 DB 에 커밋돼 있다 → 그 뒤에 큐에 등록한다 (Worker 가 Job 을 못 찾는 일 방지)
+            job = InspectionJob.objects.create(
+                device=device,
+                user=request.user,
+                status=InspectionJob.Status.PENDING,
+                input_ref=input_ref,
+                request_id=request_id,
+            )
+            log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
+
+            if run_async:
+                if not enqueue_inspection_job(job):
+                    log_event(logger, "inspection.rejected", logging.ERROR, job_id=job.id, http_status=503,
+                              response_ms=ms_since(t0))
+                    return Response(
+                        {
+                            "code": "QUEUE_UNAVAILABLE",
+                            "message": "검사 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.",
+                            "job_id": str(job.id),
+                        },
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
+                job.refresh_from_db(fields=["status"])
+                log_event(logger, "inspection.accepted", job_id=job.id, http_status=202, status=job.status,
+                          response_ms=ms_since(t0))
+                return Response(
+                    {
+                        "job_id": str(job.id),
+                        "request_id": str(request_id),
+                        "status": job.status,
+                        "status_url": f"/api/v1/jobs/{job.id}/",
+                    },
+                    status=status.HTTP_202_ACCEPTED,
+                )
+
             job, event = execute_inspection(
                 device=device,
                 input_ref=input_ref,
                 user=request.user,
+                job=job,
                 image_bytes=image_bytes,
                 image_filename=uploaded.name,
                 image_content_type=getattr(uploaded, "content_type", None),
@@ -249,6 +297,8 @@ class InspectionCreateView(APIView):
                 "검사할 이미지를 선택하세요.",
                 status.HTTP_400_BAD_REQUEST,
             )
+        log_event(logger, "inspection.responded", job_id=job.id, http_status=201, status=job.status,
+                  response_ms=ms_since(t0))
         return Response(
             {
                 "job_id": str(job.id),
@@ -329,6 +379,8 @@ class JobDetailView(APIView):
                 "담당 라인이 아닙니다.",
                 status.HTTP_403_FORBIDDEN,
             )
+        # 10회차: 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
+        log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
 
 
@@ -434,9 +486,22 @@ class JobRetryView(APIView):
             input_ref=job.input_ref,
             retry_of=job,
         )
-        # 7회차 동기 처리: 저장해 둔 같은 이미지(input_ref)를 FastAPI 로 다시 보낸다.
-        # 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND) — Mock 결과로 대체하지 않는다.
-        execute_inspection(device=job.device, input_ref=job.input_ref, user=request.user, job=new_job)
+        log_event(logger, "job.retry.created", job_id=new_job.id, retry_of=job.id, status=new_job.status)
+        # 저장해 둔 같은 이미지(input_ref)를 다시 추론한다. 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND).
+        if settings.INSPECTION_ASYNC:
+            # 10회차: 검사 버튼과 같은 큐 · Task 로 실행 (Worker 가 처리)
+            if not enqueue_inspection_job(new_job):
+                return Response(
+                    {
+                        "code": "QUEUE_UNAVAILABLE",
+                        "message": "재시도 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.",
+                        "job_id": str(new_job.id),
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            new_job.refresh_from_db()
+        else:
+            execute_inspection(device=job.device, input_ref=job.input_ref, user=request.user, job=new_job)
         return Response(InspectionJobSerializer(new_job).data, status=status.HTTP_202_ACCEPTED)
 
 

@@ -7,3 +7,5 @@ psycopg[binary]==3.3.2    # PostgreSQL 드라이버
 python-dotenv==1.2.4      # .env 의 DB 접속 정보 읽기
 pandas==3.1.0             # STEP 09 Silver · Gold 집계
 pyarrow==22.0.0           # Parquet 저장
+celery==5.7.0             # 10회차 비동기 검사 Worker
+redis==8.2.0              # Celery 브로커(Redis) 클라이언트

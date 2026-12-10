@@ -138,6 +138,32 @@ function renderRecent(events) {
   });
 }
 
+/* 10회차: 202 접수 후 GET /api/v1/jobs/{id}/ (I-05)를 반복 조회해 상태를 표시한다. */
+const JOB_POLL_INTERVAL_MS = 1000;
+const JOB_POLL_TIMEOUT_MS = 60000;   // 이 시간 동안 끝나지 않으면 조회만 멈춘다 (작업은 서버에 남아 있음)
+const JOB_STATUS_LABEL = { PENDING: "대기 중", RUNNING: "처리 중", SUCCESS: "완료", FAILED: "실패" };
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pollJob(jobId, msg) {
+  const started = Date.now();
+  let lastStatus = "";
+  while (Date.now() - started < JOB_POLL_TIMEOUT_MS) {
+    const job = await apiFetch(`/api/v1/jobs/${jobId}/`);
+    if (job.status !== lastStatus) {
+      lastStatus = job.status;
+      if (job.status === "PENDING" || job.status === "RUNNING") {
+        setMsg(msg, `검사 ${JOB_STATUS_LABEL[job.status]}... (작업 ${String(jobId).slice(0, 8)})`, true);
+      }
+    }
+    if (job.status === "SUCCESS" || job.status === "FAILED") return job;
+    await sleep(JOB_POLL_INTERVAL_MS);
+  }
+  return null;
+}
+
 function updateDeviceStatusBar() {
   const sel = document.getElementById("device-select");
   const bar = document.getElementById("line-status-bar");
@@ -225,19 +251,32 @@ document.addEventListener("DOMContentLoaded", () => {
       setMsg(msg, "검사할 배추 이미지를 먼저 선택하세요.");
       return;
     }
-    btn.disabled = true;
-    setMsg(msg, "AI 추론 중...", true);
+    btn.disabled = true;   // 결과가 나올 때까지 같은 요청을 다시 보내지 않게 한다
+    setMsg(msg, "검사 요청 접수 중...", true);
     try {
       const fd = new FormData();
       fd.append("device_id", dev.device_id);
       fd.append("input_ref", file.name); // 서버가 media/inspect/ 저장 경로로 바꿔 기록
       fd.append("file", file);
       const res = await apiFetch("/api/v1/inspections/", { method: "POST", body: fd });
-      if (res.status === "FAILED") {
-        setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
-      } else if (res.event) {
+      if (res.event) {
+        // 동기 모드(INSPECTION_ASYNC=0) 응답: 결과가 바로 들어 있다
         renderEventDetail(res.event);
         setMsg(msg, `검사 완료: ${res.event.decision}`, true);
+      } else if (res.status === "FAILED") {
+        setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
+      } else if (res.job_id) {
+        // 10회차 비동기: 202 접수 → 작업 상태 반복 조회 → 완료되면 결과 조회
+        const job = await pollJob(res.job_id, msg);
+        if (!job) {
+          setMsg(msg, `처리가 늦어지고 있습니다. 판정 이력에서 나중에 확인하세요. (작업 ${String(res.job_id).slice(0, 8)})`);
+        } else if (job.status === "FAILED") {
+          setMsg(msg, `작업 실패: ${job.error_message || "AI 추론 오류"}`);
+        } else if (job.event_id) {
+          const ev = await apiFetch(`/api/v1/events/${job.event_id}/`);
+          renderEventDetail(ev);
+          setMsg(msg, `검사 완료: ${ev.decision}`, true);
+        }
       }
       const evRes = await apiFetch("/api/v1/events/");
       renderRecent(evRes.results || []);

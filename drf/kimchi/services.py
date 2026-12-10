@@ -1,7 +1,9 @@
 """배추 이물검출 도메인 서비스 — 판정 규칙 · 검사 실행(I-01) · 교대 인수인계 집계(H-01)."""
 
+import logging
 import mimetypes
 import re
+import time
 import uuid
 from collections import Counter
 from pathlib import Path
@@ -14,6 +16,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
+from .pipeline_log import log_event, ms_since
 from .shifts import filter_by_shift
 from .models import (
     STORE_THRESHOLD,
@@ -26,6 +29,8 @@ from .models import (
     InferenceEvent,
     InspectionJob,
 )
+
+logger = logging.getLogger("kimchi.services")
 
 
 def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
@@ -122,10 +127,16 @@ def read_inspection_image(input_ref):
         return None
 
 
-def _fail_job(job, message):
+def _fail_job(job, message, timings=None):
     job.status = InspectionJob.Status.FAILED
     job.error_message = message
-    job.save(update_fields=["status", "error_message"])
+    fields = ["status", "error_message"]
+    if timings:
+        job.durations_ms = {**(job.durations_ms or {}), **timings}
+        fields.append("durations_ms")
+    job.save(update_fields=fields)
+    log_event(logger, "inspection.failed", logging.WARNING, job_id=job.id, status=job.status,
+              error=message.split(":", 1)[0], run_ms=(timings or {}).get("run"))
     return job, None
 
 
@@ -141,8 +152,13 @@ def execute_inspection(
     image_bytes=None,
     image_filename=None,
     image_content_type=None,
+    timings=None,
 ):
     """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장.
+
+    9회차까지는 View 가 직접 호출했고(동기), 10회차부터는 Celery Task(kimchi.tasks.run_inspection_job)가
+    호출한다. 이 함수의 FastAPI 호출 · 판정 · 저장 규칙은 그대로 재사용한다.
+    timings: 호출한 쪽이 잰 구간 시간(ms) — 예: {"queue_wait": 35.2}. 끝나면 Job.durations_ms 에 함께 저장한다.
 
     raw_detections 가 None 이면 실제 AI 경로: 이미지(image_bytes, 없으면 input_ref 의 저장 파일)를
     FastAPI 로 보내 검출 결과를 받는다. 이미지가 없거나 AI 호출이 실패하면 Job 을 FAILED 로 남기고
@@ -153,6 +169,8 @@ def execute_inspection(
     기다린다. 추론(수 초) 동안 DB 쓰기 잠금을 잡고 있으면 SQLite 에서 다른 검사·로그인·조치 저장이
     막히기 때문이다. 결과 저장(Event · DetectionResult · Job SUCCESS)만 하나의 트랜잭션으로 묶는다.
     """
+    t_run = time.perf_counter()
+    timings = dict(timings or {})
     if job is None:
         job = InspectionJob.objects.create(
             device=device,
@@ -160,19 +178,20 @@ def execute_inspection(
             status=InspectionJob.Status.RUNNING,
             input_ref=input_ref,
         )
-    else:
+    elif job.status != InspectionJob.Status.RUNNING:
         job.status = InspectionJob.Status.RUNNING
         job.save(update_fields=["status"])
+    log_event(logger, "inspection.run.start", job_id=job.id, device=device.device_id, status=job.status)
 
     if simulate_error:
-        return _fail_job(job, simulate_error)
+        return _fail_job(job, simulate_error, {**timings, "run": ms_since(t_run)})
 
     # 7회차: 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
     if raw_detections is None:
         if image_bytes is None:
             image_bytes = read_inspection_image(input_ref)
         if image_bytes is None:
-            return _fail_job(job, f"IMAGE_NOT_FOUND: {input_ref}")
+            return _fail_job(job, f"IMAGE_NOT_FOUND: {input_ref}", {**timings, "run": ms_since(t_run)})
         filename = image_filename or Path(input_ref).name or "image.jpg"
         content_type = image_content_type or mimetypes.guess_type(filename)[0] or "image/jpeg"
         try:
@@ -183,14 +202,26 @@ def execute_inspection(
                 job_id=str(job.id),
             )
         except AIServerError as exc:
-            return _fail_job(job, f"{exc.code}: {exc.message}")
+            return _fail_job(job, f"{exc.code}: {exc.message}", {**timings, "run": ms_since(t_run)})
 
+    t_db = time.perf_counter()
     try:
-        return _save_inspection_result(device, job, raw_detections, details, ai_http_ms)
+        job, event = _save_inspection_result(device, job, raw_detections, details, ai_http_ms)
     except Exception as exc:
         # 결과 저장 트랜잭션은 롤백됐다 — Job 이 RUNNING 으로 멈춰 있지 않도록 FAILED 로 남긴다.
-        _fail_job(job, f"SAVE_ERROR: {exc}")
+        _fail_job(job, f"SAVE_ERROR: {exc}", {**timings, "run": ms_since(t_run)})
         raise
+
+    # 커밋까지 끝난 뒤 구간 시간을 기록한다 (저장 시간은 커밋 후에야 알 수 있어 한 번 더 갱신).
+    timings.update(db_save=ms_since(t_db), total=ms_since(t_run))
+    job.durations_ms = {**(job.durations_ms or {}), **timings}
+    InspectionJob.objects.filter(pk=job.pk).update(durations_ms=job.durations_ms)
+    log_event(
+        logger, "db.save.done", job_id=job.id, event_id=event.event_id, decision=event.decision,
+        detections=getattr(event, "saved_detection_count", None),
+        db_save_ms=timings["db_save"], run_ms=timings["total"],
+    )
+    return job, event
 
 
 @transaction.atomic
@@ -241,9 +272,11 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
         )
     if det_objs:
         DetectionResult.objects.bulk_create(det_objs)
+    event.saved_detection_count = len(det_objs)   # 로그용 (DB 컬럼 아님)
 
     job.status = InspectionJob.Status.SUCCESS
-    job.durations_ms = {"ai_http": ai_http_ms, "total": round(float(ai_http_ms) + 15, 1)}
+    # total(전체 처리 시간)은 커밋 후 execute_inspection 이 실제 측정값으로 채운다 (예전: ai_http + 15 추정값)
+    job.durations_ms = {**(job.durations_ms or {}), "ai_http": ai_http_ms}
     job.save(update_fields=["status", "durations_ms"])
 
     device.last_seen_at = now

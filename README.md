@@ -27,6 +27,7 @@
 | AI 모델 (교과 7·8) | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
 | AI 서빙 (7회차) | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
 | 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 (세션 + CSRF) |
+| 비동기 처리 (10회차) | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
 | 운영 DB (9회차) | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
@@ -39,7 +40,10 @@
 flowchart LR
     UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>Session + CSRF"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
     DRF <-->|"OLTP 저장·조회"| DB[("PostgreSQL 18<br/>kimchi_db")]
-    DRF -->|"내부 HTTP POST /predict (:8001)"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>YOLO best.pt · OpenCV 품질 지표"]
+    DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
+    MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]
+    WK <-->|"상태 RUNNING → SUCCESS/FAILED<br/>결과 저장"| DB
+    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>YOLO best.pt · OpenCV 품질 지표"]
     DB -->|"Bronze → Silver → Gold"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
     LH -->|"D-01 ~ D-08"| UI
 ```
@@ -100,7 +104,7 @@ group_3/
 
 ---
 
-## 7. 프로젝트 실행 방법 (터미널 2개: FastAPI `:8001` + Django `:8000`)
+## 7. 프로젝트 실행 방법 (Redis + 터미널 3개: FastAPI `:8001` · Django `:8000` · Celery Worker)
 
 ### ⓪ PostgreSQL 준비 (9회차 — 처음 한 번)
 ```bash
@@ -115,6 +119,14 @@ bash drf/scripts/setup_postgres.sh
 - `drf/.env` 변수: `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_HOST`(기본 `127.0.0.1`) · `POSTGRES_PORT`(기본 `5432`). `POSTGRES_DB` 가 없으면 Django 는 테스트용 SQLite3 로 동작한다.
 - `CREATEDB` 는 `manage.py test` 가 테스트 DB(`test_kimchi_db`)를 만들 때 필요하다.
 - 연결 확인: `cd drf && python manage.py shell -c "from django.db import connection as c; print(c.vendor, c.settings_dict['NAME'])"` → `postgresql kimchi_db`
+
+### ⓪-2 Redis 실행 (10회차 — 비동기 작업 큐)
+```bash
+# Docker 로 실행 (처음 한 번 생성, 이후 docker start kimchi-redis). 다른 Redis 가 6379 를 쓰면 포트를 바꾸고 .env REDIS_URL 도 같이 바꾼다
+docker run -d --name kimchi-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+docker exec kimchi-redis redis-cli ping     # PONG
+```
+- `drf/.env` 에 `REDIS_URL=redis://127.0.0.1:6379/0` (`.env.example` 참고). apt 로 설치한 Redis 도 주소만 맞으면 같다.
 
 ### ① AI 추론 서버 실행 (`ai-server/` — 포트 `8001`)
 ```bash
@@ -138,15 +150,26 @@ python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v
 python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test kimchi      # 전체 테스트 실행 (74 tests, PostgreSQL)
+python manage.py test kimchi      # 전체 테스트 실행 (82 tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
+
+### ③ Celery Worker 실행 (`drf/` — 10회차, 새 터미널)
+```bash
+cd drf
+# 가상환경 활성화 후 (requirements.txt 에 celery · redis 포함)
+celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가 많을 때 2개보다 마지막 결과가 빨랐다 (docs/06 1-5 ⑧)
+# 'kimchi-worker ready.' 가 보이면 준비됨. 검사 버튼 → Django 202 → 이 터미널에 event=task.start / task.done 로그
+```
+- **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
+- 같은 검사는 `job_id` 로 Django · Worker · FastAPI 세 터미널 로그를 이어 볼 수 있다 (`event=job.created` → `task.start` → `fastapi.request` → `predict.done` → `db.save.done` → `task.done`).
+- `INSPECTION_ASYNC=0` 으로 Django 를 띄우면 9회차 동기 처리(요청 안에서 추론 후 `201`)로 동작한다 — 시간 비교용.
 
 - 운영 DB 는 PostgreSQL 입니다 (⓪). `drf/.env` 가 없으면 SQLite3 로 동작하니, 실행 전 위 연결 확인 명령으로 `postgresql` 인지 확인합니다.
 - **데이터 초기화 / 이전 기준 (9회차 A 선택)**: 9회차에는 옮길 SQLite 기록이 없어 빈 PostgreSQL 에서 `migrate` 로 시작했습니다. `migrate` 는 테이블과 시드만 만들고 기존 데이터를 옮기지 않습니다. 실제 기록을 옮겨야 할 때는 테이블별 건수 · PK · FK · 권한을 전후 비교합니다.
 - **백업**: DB 를 비우거나 옮기기 전에 `pg_dump -Fc -h 127.0.0.1 -U kimchi_user -d kimchi_db -f drf/backups/<이름>.dump` 로 백업합니다. `drf/backups/` 와 `*.dump` 는 Git 에 올리지 않고 각자 PC 에 보관합니다. 복원은 `pg_restore -h 127.0.0.1 -U kimchi_user -d kimchi_db --clean <파일>`.
 - FastAPI 를 `ai/subject8/.venv` 로 띄울 때는 `python-multipart` 가 필요합니다 (`pip install -r ai-server/requirements.txt`).
-- 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 FastAPI 로 보내 판정합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
+- 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 작업을 접수(`202`)합니다. Celery Worker 가 FastAPI 로 보내 판정 · 저장하고, 화면은 작업 상태를 1초마다 조회해 결과를 표시합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
 - FastAPI 가 꺼져 있거나 10초 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다.
 
 ---
