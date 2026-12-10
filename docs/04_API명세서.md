@@ -1,8 +1,8 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.2 (7회차 — FastAPI 내부 추론 API `F-01`·`F-02`, `I-01` 이미지 입력·`R-03` 재추론 반영)  
-> **최종 수정일:** 2026-12-08
+> **문서 버전:** v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **최종 수정일:** 2026-12-10
 
 ---
 
@@ -20,8 +20,8 @@
 | 검사 | `I-01` | `F-003` | SCR-03 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 추론 요청 (FastAPI 호출 → 판정·저장) |
 | 검사 | `I-02` | `F-004` | SCR-04 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
 | 검사 | `I-03` | `F-004` | SCR-03, SCR-04 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
-| 검사 | `I-05` | `F-003` | — (화면 미호출) | `GET` | `/api/v1/jobs/{job_id}/` | 로그인 | 검사 작업 상태(`PENDING`/`SUCCESS`/`FAILED`) 조회 |
-| 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVE`/`REINPUT`) 기록 |
+| 검사 | `I-05` | `F-003` | — (화면 미호출) | `GET` | `/api/v1/jobs/{job_id}/` | 로그인 | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 |
+| 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
 | 인수인계 | `H-01` | `F-004` | SCR-05 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
 | 인수인계 | `H-02` | `F-004` | SCR-05 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
 | 인수인계 | `H-03` | `F-005` | SCR-05 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
@@ -43,6 +43,8 @@
 >
 > **화면 ID 기준 (중간검사 보완, 2026-12-10)**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)와 `I-05`(작업 상태)는 현재 어느 화면도 호출하지 않는다 (서버 템플릿이 사용자 정보를 표시하고, 검사는 동기 처리라 `I-01` 응답에 결과가 담긴다). 10회차 비동기 전환 시 `I-05` 를 `SCR-03` 상태 조회(Polling)에 연결한다.
 >
+> **빈 번호**: `A-03`, `A-04`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다.
+>
 > **ID 표기 주의**: 내부 AI API `F-01`·`F-02` 는 기능 ID `F-001`~`F-005` 와 접두어가 같아 헷갈릴 수 있다. 이름을 바꿀 경우 팀 합의 후 `AI-01`·`AI-02` 등으로 통일한다.
 
 ---
@@ -61,7 +63,7 @@
   - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패) · `AI_TIMEOUT`(10초 초과) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인).
 - **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
 - **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`).
-- **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVE" | "REINPUT" }` → NG 조치 기록 (`200 OK`).
+- **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVED" | "REINSERTED" }` → `action_type`·`action_by`·`action_at` 기록 (`200 OK`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, NG가 아닌 결과 `400 NOT_NG_EVENT`.
 
 ### 2-2. 교대 인수인계 (`H-01~03`)
 - **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `ng_rate_pct`, `failed_job`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`).
@@ -113,13 +115,13 @@
 | 공개 | `AllowAny` | `A-01`, `A-02` | - |
 | 로그인 사용자 | `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-02~06`, `H-01~02` | `401` / `403` |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
-| 관리자 전용 | `IsAdminUser` (`is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
+| 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
 
 ---
 
 ## 6. FastAPI 내부 AI 추론 API 상세 명세 (7회차 추가)
 
-> 브라우저는 FastAPI(`http://127.0.0.1:8001`)를 직접 호출하지 않으며, Django 서버(`drf/kimchi/services.py`)만 내부 HTTP로 호출한다. FastAPI는 순수 객체검출 추론과 이미지 품질 지표 산출만 전담하며, OK/NG/UNKNOWN 판정 및 DB 저장은 Django가 전담한다.
+> 브라우저는 FastAPI(`http://127.0.0.1:8001`)를 직접 호출하지 않으며, Django 서버(`drf/kimchi/ai_client.py` `call_fastapi_predict()`, `services.py` `execute_inspection()`에서 호출)만 내부 HTTP로 호출한다. FastAPI는 순수 객체검출 추론과 이미지 품질 지표 산출만 전담하며, OK/NG/UNKNOWN 판정 및 DB 저장은 Django가 전담한다.
 
 ### `F-02` AI 서버 상태 확인 (`GET http://127.0.0.1:8001/health`)
 - **역할**: FastAPI 서버 기동 여부 및 `final_best.pt` 모델 로딩 준비 상태 확인
@@ -170,3 +172,928 @@
   - `422 Unprocessable Entity`: multipart `file` 필드 누락
   - `503 Service Unavailable`: 모델 미로딩 상태
   - `500 Internal Server Error` / 타임아웃: 추론 실패 (Django `InspectionJob.status = 'FAILED'`, `error_message` 기록)
+
+---
+
+## 7. API별 구현 위치 및 실제 호출 검증
+
+> 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
+
+### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
+
+| API ID | 요구사항 ID | 기능 ID | 화면 ID (코드 호출) | 뷰 (파일 · 클래스/함수) | 호출하는 화면 코드 | 호출 결과 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `A-01` | FR-01 | `F-001` | SCR-01 | drf/kimchi/api_views.py · SignupView | static/kimchi/js/auth.js | 201 Created · 2026-12-10 로컬 호출 |
+| `A-02` | FR-02 | `F-002` | SCR-02 | drf/kimchi/api_views.py · LoginView | static/kimchi/js/auth.js | 200 OK · 2026-12-10 로컬 호출 |
+| `A-05` | FR-02 | `F-002` | 없음 | drf/kimchi/api_views.py · MeView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
+| `A-06` | FR-03 | `F-002` | 공통 헤더 (로그인 후 모든 화면) | drf/kimchi/api_views.py · LogoutView | static/kimchi/js/api.js | 204 No Content · 2026-12-10 로컬 호출 |
+| `L-01` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `L-02` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `L-03` | FR-04, FR-07 | `F-003` | SCR-03, SCR-05 | drf/kimchi/api_views.py · LineListView | static/kimchi/js/inspection.js, handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-01` | FR-04, FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · InspectionCreateView → services.execute_inspection() | static/kimchi/js/inspection.js | 201 Created · 2026-12-10 로컬 호출 |
+| `I-02` | FR-06 | `F-004` | SCR-04 | drf/kimchi/api_views.py · EventDetailView | static/kimchi/js/history.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-03` | FR-05, FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-05` | FR-04 | `F-003` | 없음 | drf/kimchi/api_views.py · JobDetailView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
+| `I-06` | FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `H-01` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `H-02` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
+| `H-03` | FR-07 | `F-005` | SCR-05 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `R-01` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · ReviewListView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태) |
+| `R-02` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · EventReviewView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 |
+| `R-03` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · JobRetryView | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 새 Job도 FAILED) |
+| `D-01` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartRefreshView | templates/kimchi/dashboard.html | 201 Created · 2026-12-10 로컬 호출 |
+| `D-02` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartLatestView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-03` | FR-14 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · SummaryView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-04` | FR-14 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · ShiftsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-05` | FR-15 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · DefectTypesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-06` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · DevicesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-07` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · ModelsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-08` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · FailuresView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `F-01` | FR-04 | `F-003` | 없음 (서버 내부, I-01 경유) | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
+| `F-02` | FR-04 | `F-003` | 없음 (서버 내부) | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
+
+### 7-2. 요청 · 응답 JSON
+
+#### `A-01` `POST` `/api/v1/auth/signup/`
+
+- 요구사항 FR-01 · 기능 `F-001` · 뷰 drf/kimchi/api_views.py · SignupView · 결과 201 Created · 2026-12-10 로컬 호출
+
+요청:
+
+```json
+{
+  "username": "apitest_123311",
+  "password": "********",
+  "password2": "********"
+}
+```
+
+응답:
+
+```json
+{
+  "id": 4,
+  "username": "apitest_123311",
+  "approval_status": "PENDING"
+}
+```
+
+#### `A-02` `POST` `/api/v1/auth/login/`
+
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LoginView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```json
+{
+  "username": "<관리자 계정>",
+  "password": "********"
+}
+```
+
+응답:
+
+```json
+{
+  "id": 1,
+  "username": "<관리자 계정>",
+  "is_staff": true,
+  "approval_status": "APPROVED",
+  "assigned_lines": [
+    {
+      "id": 1,
+      "device_id": "LINE1-CAM01",
+      "name": "1라인 카메라 1",
+      "line_name": "LINE1"
+    },
+    "... 외 1건"
+  ]
+}
+```
+
+#### `A-05` `GET` `/api/v1/auth/me/`
+
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · MeView · 결과 200 OK · 2026-12-10 로컬 호출
+- 비고: 화면 코드에서 호출하지 않음 (API만 있음)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 1,
+  "username": "<관리자 계정>",
+  "is_staff": true,
+  "approval_status": "APPROVED",
+  "assigned_lines": [
+    {
+      "id": 1,
+      "device_id": "LINE1-CAM01",
+      "name": "1라인 카메라 1",
+      "line_name": "LINE1"
+    },
+    "... 외 1건"
+  ]
+}
+```
+
+#### `A-06` `POST` `/api/v1/auth/logout/`
+
+- 요구사항 FR-03 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LogoutView · 결과 204 No Content · 2026-12-10 로컬 호출
+- 비고: 05 화면설계서에 화면 ID 없음
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```
+(본문 없음)
+```
+
+#### `L-01` `POST` `/api/v1/lines/{id}/start/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · LineStartView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 1,
+  "device_id": "LINE1-CAM01",
+  "name": "1라인 카메라 1",
+  "line_name": "LINE1",
+  "device_type": "conveyor_sim",
+  "is_running": true,
+  "is_active": true,
+  "last_seen_at": "2026-12-10T12:32:55.445053+09:00"
+}
+```
+
+#### `L-02` `POST` `/api/v1/lines/{id}/stop/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · LineStopView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 1,
+  "device_id": "LINE1-CAM01",
+  "name": "1라인 카메라 1",
+  "line_name": "LINE1",
+  "device_type": "conveyor_sim",
+  "is_running": false,
+  "is_active": true,
+  "last_seen_at": "2026-12-10T12:33:12.254872+09:00"
+}
+```
+
+#### `L-03` `GET` `/api/v1/lines/`
+
+- 요구사항 FR-04, FR-07 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · LineListView · 결과 200 OK · 2026-12-10 로컬 호출
+- 비고: SCR-05(인수인계)에서도 호출하지만 05에는 없음
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+[
+  {
+    "id": 1,
+    "device_id": "LINE1-CAM01",
+    "name": "1라인 카메라 1",
+    "line_name": "LINE1",
+    "device_type": "conveyor_sim",
+    "is_running": false,
+    "is_active": true,
+    "last_seen_at": "2026-12-10T12:32:55.445053+09:00"
+  },
+  "... 외 1건"
+]
+```
+
+#### `I-01` `POST` `/api/v1/inspections/`
+
+- 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → services.execute_inspection() · 결과 201 Created · 2026-12-10 로컬 호출
+
+요청:
+
+```json
+{
+  "device_id": "LINE1-CAM01",
+  "input_ref": "sample.jpg",
+  "file": "<이미지 파일 multipart>"
+}
+```
+
+응답:
+
+```json
+{
+  "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "status": "SUCCESS",
+  "error_message": null,
+  "event": {
+    "id": 4,
+    "event_id": "LINE1-CAM01-20261210-123312-93b5e9",
+    "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+    "device_id": "LINE1-CAM01",
+    "line_name": "LINE1",
+    "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+    "ai_model": "yolo11s_cabbage:exp050",
+    "decision_rule_version": "v1.0",
+    "predicted_label": "green_onion_pepper",
+    "confidence": 0.9181,
+    "...": "키 14개 더"
+  }
+}
+```
+
+#### `I-02` `GET` `/api/v1/events/{event_id}/`
+
+- 요구사항 FR-06 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · EventDetailView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 4,
+  "event_id": "LINE1-CAM01-20261210-123312-93b5e9",
+  "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "device_id": "LINE1-CAM01",
+  "line_name": "LINE1",
+  "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+  "ai_model": "yolo11s_cabbage:exp050",
+  "decision_rule_version": "v1.0",
+  "predicted_label": "green_onion_pepper",
+  "confidence": 0.9181,
+  "...": "키 14개 더"
+}
+```
+
+#### `I-03` `GET` `/api/v1/events/`
+
+- 요구사항 FR-05, FR-06 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · EventListView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+쿼리: decision=NG
+```
+
+응답:
+
+```json
+{
+  "count": 4,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 4,
+      "event_id": "LINE1-CAM01-20261210-123312-93b5e9",
+      "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+      "device_id": "LINE1-CAM01",
+      "line_name": "LINE1",
+      "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+      "ai_model": "yolo11s_cabbage:exp050",
+      "decision_rule_version": "v1.0",
+      "predicted_label": "green_onion_pepper",
+      "confidence": 0.9181,
+      "...": "키 14개 더"
+    },
+    "... 외 3건"
+  ]
+}
+```
+
+#### `I-05` `GET` `/api/v1/jobs/{job_id}/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
+- 비고: 화면 코드에서 호출하지 않음 (10회차 비동기 Polling 때 사용 예정)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "device_id": "LINE1-CAM01",
+  "line_name": "LINE1",
+  "user": "<관리자 계정>",
+  "task": "cabbage_inspection",
+  "status": "SUCCESS",
+  "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+  "request_id": "7abdd734-7c52-4b80-a272-846b2c1adaf0",
+  "durations_ms": {
+    "ai_http": 534.7,
+    "total": 549.7
+  },
+  "error_message": null,
+  "...": "키 3개 더"
+}
+```
+
+#### `I-06` `POST` `/api/v1/events/{id}/action/`
+
+- 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventActionView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```json
+{
+  "action_type": "REMOVED"
+}
+```
+
+응답:
+
+```json
+{
+  "id": 4,
+  "event_id": "LINE1-CAM01-20261210-123312-93b5e9",
+  "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "device_id": "LINE1-CAM01",
+  "line_name": "LINE1",
+  "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+  "ai_model": "yolo11s_cabbage:exp050",
+  "decision_rule_version": "v1.0",
+  "predicted_label": "green_onion_pepper",
+  "confidence": 0.9181,
+  "...": "키 14개 더"
+}
+```
+
+#### `H-01` `GET` `/api/v1/handover/`
+
+- 요구사항 FR-07 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · HandoverView.get · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+쿼리: date=2026-12-10&line=LINE1
+```
+
+응답:
+
+```json
+{
+  "date": "2026-12-10",
+  "shift": "DAY",
+  "line": "LINE1",
+  "cards": {
+    "total": 4,
+    "ok": 0,
+    "ng": 4,
+    "unknown": 0,
+    "ng_rate_pct": 100.0,
+    "failed_job": 0
+  },
+  "top_defects": [
+    {
+      "class_id": 6,
+      "class_label_ko": "파·고추",
+      "count": 24
+    }
+  ],
+  "issues": [],
+  "note": {
+    "id": 1,
+    "text": "API 호출 점검용 메모",
+    "written_by": "<관리자 계정>",
+    "written_at": "2026-12-10T03:32:37.029568+00:00",
+    "confirmed_by": "<관리자 계정>",
+    "confirmed_at": "2026-12-10T03:32:37.038027+00:00"
+  }
+}
+```
+
+#### `H-02` `POST` `/api/v1/handover/`
+
+- 요구사항 FR-07 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · HandoverView.post · 결과 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인)
+- 비고: H-01과 같은 URL · 같은 뷰 클래스
+
+요청:
+
+```json
+{
+  "date": "2026-11-28",
+  "shift": "DAY",
+  "line": "LINE1",
+  "note": "API 호출 점검용 메모"
+}
+```
+
+응답:
+
+```json
+{
+  "id": 2,
+  "date": "2026-11-28",
+  "shift": "DAY",
+  "line": "LINE1",
+  "device_id": "LINE1-CAM01",
+  "note": "API 호출 점검용 메모",
+  "written_by": "<관리자 계정>",
+  "written_at": "2026-12-10T12:33:12.310897+09:00",
+  "confirmed_by": null,
+  "confirmed_at": null
+}
+```
+
+#### `H-03` `POST` `/api/v1/handover/{id}/confirm/`
+
+- 요구사항 FR-07 · 기능 `F-005` · 뷰 drf/kimchi/api_views.py · HandoverConfirmView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 2,
+  "date": "2026-11-28",
+  "shift": "DAY",
+  "line": "LINE1",
+  "device_id": "LINE1-CAM01",
+  "note": "API 호출 점검용 메모",
+  "written_by": "<관리자 계정>",
+  "written_at": "2026-12-10T12:33:12.310897+09:00",
+  "confirmed_by": "<관리자 계정>",
+  "confirmed_at": "2026-12-10T12:33:12.318980+09:00"
+}
+```
+
+#### `R-01` `GET` `/api/v1/review/`
+
+- 요구사항 FR-12 · 기능 `F-005` · 뷰 drf/kimchi/api_views.py · ReviewListView · 결과 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태)
+
+요청:
+
+```
+쿼리: type=unknown
+```
+
+응답:
+
+```json
+{
+  "count": 0,
+  "next": null,
+  "previous": null,
+  "results": []
+}
+```
+
+#### `R-02` `POST` `/api/v1/events/{id}/review/`
+
+- 요구사항 FR-12 · 기능 `F-005` · 뷰 drf/kimchi/api_views.py · EventReviewView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```json
+{
+  "final_decision": "NG",
+  "review_reason": "API 호출 점검: 육안 확인 결과 이물 있음"
+}
+```
+
+응답:
+
+```json
+{
+  "id": 4,
+  "event_id": "LINE1-CAM01-20261210-123312-93b5e9",
+  "job_id": "94592667-70b7-4e17-a86e-2e8efdddb1b2",
+  "device_id": "LINE1-CAM01",
+  "line_name": "LINE1",
+  "input_ref": "inspect/LINE1-CAM01_20261210-123311_57f1e3.jpg",
+  "ai_model": "yolo11s_cabbage:exp050",
+  "decision_rule_version": "v1.0",
+  "predicted_label": "green_onion_pepper",
+  "confidence": 0.9181,
+  "...": "키 14개 더"
+}
+```
+
+#### `R-03` `POST` `/api/v1/jobs/{job_id}/retry/`
+
+- 요구사항 FR-12 · 기능 `F-005` · 뷰 drf/kimchi/api_views.py · JobRetryView · 결과 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 새 Job도 FAILED)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": "200dcf32-e762-4c13-a091-7950a9b5825c",
+  "device_id": "LINE1-CAM01",
+  "line_name": "LINE1",
+  "user": "<관리자 계정>",
+  "task": "cabbage_inspection",
+  "status": "FAILED",
+  "input_ref": "inspect/LINE1-CAM01_20261210-123312_335e98.jpg",
+  "request_id": "5d9dbd93-f6e6-459f-9100-a906b13bf0d2",
+  "durations_ms": {},
+  "error_message": "AI_INVALID_IMAGE: FastAPI HTTP 400: 유효한 이미지 파일이 아닙니다.",
+  "...": "키 3개 더"
+}
+```
+
+#### `D-01` `POST` `/api/v1/marts/refresh/`
+
+- 요구사항 FR-13 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · MartRefreshView · 결과 201 Created · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 3,
+  "generated_at": "2026-12-10T03:33:12.453705Z",
+  "source_count": 4,
+  "output_dir": "lakehouse/20261210-123312-381021",
+  "range": {
+    "from": "2026-12-10",
+    "to": "2026-12-10"
+  },
+  "rows": {
+    "mart_shift": 1,
+    "mart_defect_type": 1,
+    "mart_device": 1,
+    "mart_model": 1
+  },
+  "totals": {
+    "total": 4,
+    "ok": 0,
+    "ng": 4,
+    "unknown": 0,
+    "ng_rate_pct": 100.0,
+    "unknown_rate_pct": 0.0,
+    "finished_job_count": 6,
+    "failed_job_count": 2,
+    "job_fail_rate_pct": 33.3
+  },
+  "elapsed_ms": 72.6
+}
+```
+
+#### `D-02` `GET` `/api/v1/marts/latest/`
+
+- 요구사항 FR-13 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · MartLatestView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "id": 3,
+  "generated_at": "2026-12-10T03:33:12.453705Z",
+  "source_count": 4,
+  "output_dir": "lakehouse/20261210-123312-381021",
+  "range": {
+    "from": "2026-12-10",
+    "to": "2026-12-10"
+  },
+  "rows": {
+    "mart_shift": 1,
+    "mart_defect_type": 1,
+    "mart_device": 1,
+    "mart_model": 1
+  }
+}
+```
+
+#### `D-03` `GET` `/api/v1/dashboard/summary/`
+
+- 요구사항 FR-14 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · SummaryView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "shift": null,
+  "total": 4,
+  "ok": 0,
+  "ng": 4,
+  "unknown": 0,
+  "ng_rate_pct": 100.0,
+  "unknown_rate_pct": 0.0,
+  "finished_job_count": 6,
+  "failed_job_count": 2,
+  "job_fail_rate_pct": 33.3,
+  "...": "키 8개 더"
+}
+```
+
+#### `D-04` `GET` `/api/v1/dashboard/shifts/`
+
+- 요구사항 FR-14 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · ShiftsView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "rows": [
+    {
+      "date": "2026-12-10",
+      "shift": "DAY",
+      "ok": 0,
+      "ng": 4,
+      "unknown": 0,
+      "total": 4,
+      "ng_rate_pct": 100.0,
+      "failed_job_count": 2
+    }
+  ],
+  "by_shift": [
+    {
+      "shift": "OFF_SHIFT",
+      "ok": 0,
+      "ng": 0,
+      "unknown": 0,
+      "total": 0,
+      "ng_rate_pct": null
+    },
+    "... 외 2건"
+  ],
+  "snapshot": {
+    "id": 3,
+    "generated_at": "2026-12-10T03:33:12.453705Z"
+  },
+  "from": null,
+  "to": null
+}
+```
+
+#### `D-05` `GET` `/api/v1/dashboard/defect-types/`
+
+- 요구사항 FR-15 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · DefectTypesView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "items": [
+    {
+      "class_id": 6,
+      "class_name": "green_onion_pepper",
+      "class_label_ko": "파·고추",
+      "count": 24
+    }
+  ],
+  "total": 24,
+  "snapshot": {
+    "id": 3,
+    "generated_at": "2026-12-10T03:33:12.453705Z"
+  },
+  "from": null,
+  "to": null
+}
+```
+
+#### `D-06` `GET` `/api/v1/dashboard/devices/`
+
+- 요구사항 FR-16 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · DevicesView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "items": [
+    {
+      "device_id": "LINE1-CAM01",
+      "line_name": "LINE1",
+      "total": 4,
+      "ng": 4,
+      "unknown": 0,
+      "unknown_rate_pct": 0.0
+    }
+  ],
+  "snapshot": {
+    "id": 3,
+    "generated_at": "2026-12-10T03:33:12.453705Z"
+  },
+  "from": null,
+  "to": null
+}
+```
+
+#### `D-07` `GET` `/api/v1/dashboard/models/`
+
+- 요구사항 FR-16 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · ModelsView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "items": [
+    {
+      "model_key": "yolo11s_cabbage",
+      "model_version": "exp050",
+      "event_count": 4,
+      "avg_ai_http_ms": 415.3,
+      "avg_inference_ms": 298.3
+    }
+  ],
+  "snapshot": {
+    "id": 3,
+    "generated_at": "2026-12-10T03:33:12.453705Z"
+  },
+  "from": null,
+  "to": null
+}
+```
+
+#### `D-08` `GET` `/api/v1/dashboard/failures/`
+
+- 요구사항 FR-16 · 기능 `F-005` · 뷰 drf/kimchi/api_dashboard.py · FailuresView · 결과 200 OK · 2026-12-10 로컬 호출
+
+요청:
+
+```
+쿼리: page=1&page_size=10
+```
+
+응답:
+
+```json
+{
+  "count": 2,
+  "page": 1,
+  "page_size": 10,
+  "num_pages": 1,
+  "items": [
+    {
+      "job_id": "200dcf32-e762-4c13-a091-7950a9b5825c",
+      "created_at": "2026-12-10T03:33:12.364291Z",
+      "date": "2026-12-10",
+      "shift": "DAY",
+      "device_id": "LINE1-CAM01",
+      "line_name": "LINE1",
+      "error_code": "AI_INVALID_IMAGE",
+      "error_message": "AI_INVALID_IMAGE: FastAPI HTTP 400: 유효한 이미지 파일이 아닙니다.",
+      "request_id": "5d9dbd93-f6e6-459f-9100-a906b13bf0d2",
+      "retried": false
+    },
+    "... 외 1건"
+  ]
+}
+```
+
+#### `F-01` `POST` `FastAPI :8001 /predict`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · predict() · 결과 200 OK · 2026-12-10 로컬 호출
+- 비고: API ID가 기능 ID(F-001)와 헷갈림
+
+요청:
+
+```json
+{
+  "file": "<이미지 파일 multipart>"
+}
+```
+
+응답:
+
+```json
+{
+  "model_key": "yolo11s_cabbage",
+  "model_version": "exp050",
+  "detections": [
+    {
+      "class_id": 6,
+      "class_name": "green_onion_pepper",
+      "confidence": 0.9181,
+      "bbox": "[...]"
+    },
+    "... 외 6건"
+  ],
+  "details": {
+    "image_width": 4848,
+    "image_height": 2704,
+    "inference_ms": 49.9,
+    "mean_brightness": 183.57,
+    "blur_score": 140.86
+  }
+}
+```
+
+#### `F-02` `GET` `FastAPI :8001 /health`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · health() · 결과 200 OK · 2026-12-10 로컬 호출
+- 비고: API ID가 기능 ID(F-001)와 헷갈림
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "status": "ok",
+  "model_ready": true,
+  "model_key": "yolo11s_cabbage",
+  "model_version": "exp050",
+  "weight_path": "ai/subject8/models/final/final_best.pt",
+  "imgsz": 2240,
+  "conf": 0.25,
+  "classes": {
+    "0": "leaf_paper",
+    "1": "plastic_stone_metal",
+    "2": "branch",
+    "3": "insect",
+    "4": "rubber_glove_unused",
+    "5": "disease_browning",
+    "6": "green_onion_pepper"
+  }
+}
+```
