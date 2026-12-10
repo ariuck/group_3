@@ -56,6 +56,39 @@ class AIServingIntegrationTest(APITestCase):
         mock_predict.assert_called_once()
 
     @patch("kimchi.services.call_fastapi_predict")
+    def test_three_detections_save_one_event_and_three_details(self, mock_predict):
+        """검출 3개 고정 응답 → 검사 결과(Event) 1건 · 검출 상세(DetectionResult) 3건이 한 Job 에 연결돼 저장된다."""
+        detections = [
+            {"class_id": 1, "class_name": "plastic_stone_metal", "confidence": 0.88, "bbox": [0.10, 0.10, 0.15, 0.15]},
+            {"class_id": 2, "class_name": "branch", "confidence": 0.74, "bbox": [0.40, 0.50, 0.48, 0.53]},
+            {"class_id": 6, "class_name": "green_onion_pepper", "confidence": 0.66, "bbox": [0.70, 0.30, 0.76, 0.36]},
+        ]
+        mock_predict.return_value = (
+            detections,
+            {"image_width": 4848, "image_height": 2704, "inference_ms": 120.0, "mean_brightness": 140.0, "blur_score": 150.0},
+            130.0,
+        )
+        f = SimpleUploadedFile("three.jpg", b"\xff\xd8\xff\xe0fakejpeg", content_type="image/jpeg")
+        r = self.client.post(
+            "/api/v1/inspections/",
+            {"device_id": self.device.device_id, "input_ref": "three.jpg", "file": f},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r.data["status"], "SUCCESS")
+        self.assertEqual(r.data["event"]["decision"], "NG")
+        self.assertEqual(len(r.data["event"]["detections"]), 3)
+
+        self.assertEqual(InspectionJob.objects.count(), 1)
+        self.assertEqual(InferenceEvent.objects.count(), 1)
+        event = InferenceEvent.objects.get()
+        self.assertEqual(event.job_id, InspectionJob.objects.get().pk)
+        details = DetectionResult.objects.filter(inference_event=event)
+        self.assertEqual(details.count(), 3)
+        self.assertEqual(DetectionResult.objects.count(), 3)
+        self.assertEqual(sorted(details.values_list("detection_class_id", flat=True)), [1, 2, 6])
+
+    @patch("kimchi.services.call_fastapi_predict")
     def test_multipart_upload_empty_detections_saves_ok(self, mock_predict):
         mock_predict.return_value = (
             [],
