@@ -264,16 +264,19 @@ class EventListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        allowed_ids = accessible_device_ids(request.user)
         qs = (
             InferenceEvent.objects.select_related(
                 "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
             )
             .prefetch_related("detections__detection_class")
-            .filter(job__device_id__in=allowed_ids)
             .annotate(eff_decision=Coalesce("final_decision", "decision"))
             .order_by("-captured_at", "-id")
         )
+        # 관리자는 모든 라인을 보므로 라인 조건을 걸지 않는다.
+        # 전체 라인 IN 조건을 걸면 DB 가 captured_at 인덱스를 못 쓰고 전체 이력을 정렬한다
+        # (SQLite 10만 건 기준 이력 API 149ms → 5ms, docs/06 1-3 ⑤). 모든 Job 은 Device 가 필수라 결과는 같다.
+        if not request.user.is_staff:
+            qs = qs.filter(job__device_id__in=accessible_device_ids(request.user))
 
         line = request.query_params.get("line")
         if line:
