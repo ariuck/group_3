@@ -14,7 +14,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
-from .shifts import shift_of
+from .shifts import filter_by_shift
 from .models import (
     STORE_THRESHOLD,
     AIModel,
@@ -129,7 +129,6 @@ def _fail_job(job, message):
     return job, None
 
 
-@transaction.atomic
 def execute_inspection(
     device,
     input_ref,
@@ -149,6 +148,10 @@ def execute_inspection(
     FastAPI 로 보내 검출 결과를 받는다. 이미지가 없거나 AI 호출이 실패하면 Job 을 FAILED 로 남기고
     Event 를 만들지 않는다 (OK/NG 로 저장하거나 Mock 결과로 대체하지 않음).
     raw_detections 가 주어지면(테스트·시뮬레이터 전용, AI_ALLOW_MANUAL_DETECTIONS) 그 값으로 판정한다.
+
+    트랜잭션 범위: Job 의 RUNNING/FAILED 상태는 바로 저장(커밋)하고, FastAPI 호출은 트랜잭션 밖에서
+    기다린다. 추론(수 초) 동안 DB 쓰기 잠금을 잡고 있으면 SQLite 에서 다른 검사·로그인·조치 저장이
+    막히기 때문이다. 결과 저장(Event · DetectionResult · Job SUCCESS)만 하나의 트랜잭션으로 묶는다.
     """
     if job is None:
         job = InspectionJob.objects.create(
@@ -182,6 +185,17 @@ def execute_inspection(
         except AIServerError as exc:
             return _fail_job(job, f"{exc.code}: {exc.message}")
 
+    try:
+        return _save_inspection_result(device, job, raw_detections, details, ai_http_ms)
+    except Exception as exc:
+        # 결과 저장 트랜잭션은 롤백됐다 — Job 이 RUNNING 으로 멈춰 있지 않도록 FAILED 로 남긴다.
+        _fail_job(job, f"SAVE_ERROR: {exc}")
+        raise
+
+
+@transaction.atomic
+def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
+    """판정 후 InferenceEvent · DetectionResult 저장 및 Job SUCCESS 처리 (하나의 트랜잭션)."""
     rule = DecisionRule.objects.get(is_active=True)
     ai_model = AIModel.objects.filter(is_active=True).first()
     classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}
@@ -241,13 +255,19 @@ def build_handover_report(target_date, shift, line_name):
     """운영 DB 에서 해당 날짜(KST)·교대·라인의 인수인계 보고서(H-01)를 직접 집계한다."""
     line_devices = list(Device.objects.filter(line_name=line_name).order_by("id"))
 
-    all_events = InferenceEvent.objects.select_related("job__device").filter(
-        job__device__line_name=line_name
+    # 그 교대의 KST 8시간 범위만 DB 에서 읽는다 (라인 전체 이력을 읽지 않음)
+    shift_events = list(
+        filter_by_shift(
+            InferenceEvent.objects.select_related("job__device").filter(job__device__line_name=line_name),
+            "captured_at", target_date, shift,
+        )
     )
-    shift_events = [ev for ev in all_events if shift_of(ev.captured_at) == (target_date, shift)]
-
-    all_jobs = InspectionJob.objects.select_related("device").filter(device__line_name=line_name)
-    shift_jobs = [j for j in all_jobs if shift_of(j.created_at) == (target_date, shift)]
+    shift_jobs = list(
+        filter_by_shift(
+            InspectionJob.objects.select_related("device").filter(device__line_name=line_name),
+            "created_at", target_date, shift,
+        )
+    )
 
     ok_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.OK)
     ng_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.NG)

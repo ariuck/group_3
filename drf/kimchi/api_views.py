@@ -35,11 +35,11 @@ from .serializers import (
     UserMeSerializer,
 )
 from .services import build_handover_report, execute_inspection, save_inspection_image
+from .shifts import filter_by_shift, shift_of
 
 MAX_INSPECTION_IMAGE_BYTES = 20 * 1024 * 1024
 # 검출 결과를 요청 본문으로 직접 넣는 필드 (테스트·시뮬레이터 전용 — 운영에서는 거부)
 MANUAL_INPUT_FIELDS = ("detections", "details", "ai_http_ms", "simulate_error")
-from .shifts import shift_of
 
 
 def _parse_iso_date(value):
@@ -283,18 +283,10 @@ class EventListView(APIView):
         if decision:
             qs = qs.filter(eff_decision=decision)
 
+        # 날짜·교대는 KST 시각 범위로 바꿔 DB 에서 거른다 (전체 이력을 Python 으로 읽지 않음)
         target_date = _parse_iso_date(request.query_params.get("date"))
-        target_shift = request.query_params.get("shift")
-        if target_date or target_shift:
-            filtered = []
-            for ev in qs:
-                d, s = shift_of(ev.captured_at)
-                if target_date and d != target_date:
-                    continue
-                if target_shift and s != target_shift:
-                    continue
-                filtered.append(ev)
-            qs = filtered
+        target_shift = request.query_params.get("shift") or None
+        qs = filter_by_shift(qs, "captured_at", target_date, target_shift)
 
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
@@ -423,6 +415,13 @@ class JobRetryView(APIView):
                 "NOT_RETRYABLE",
                 "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
                 status.HTTP_400_BAD_REQUEST,
+            )
+        if job.retries.exists():
+            # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
+            return error_response(
+                "ALREADY_RETRIED",
+                "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
+                status.HTTP_409_CONFLICT,
             )
         new_job = InspectionJob.objects.create(
             device=job.device,
