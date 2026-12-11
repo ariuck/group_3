@@ -232,8 +232,9 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
     classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}
 
     raw_detections = raw_detections or []
-    details = details if details is not None else {"inference_ms": 25.0}
-    ai_http_ms = ai_http_ms if ai_http_ms is not None else 120
+    # 시간을 모르면(테스트 · 시뮬레이터 입력) 지어내지 않고 비워 둔다. 예전 기본값(inference 25 · ai_http 120ms)은
+    # 대시보드 평균(KPI-08)에 실제 측정값처럼 섞였다. 비운 값은 Mart 집계에서 건수 · 평균에서 빠진다.
+    details = details if details is not None else {}
 
     decision, predicted_label, top_confidence, reasons, storable = evaluate_detections(
         raw_detections, rule, classes_by_id, details=details
@@ -276,7 +277,9 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
 
     job.status = InspectionJob.Status.SUCCESS
     # total(전체 처리 시간)은 커밋 후 execute_inspection 이 실제 측정값으로 채운다 (예전: ai_http + 15 추정값)
-    job.durations_ms = {**(job.durations_ms or {}), "ai_http": ai_http_ms}
+    job.durations_ms = {**(job.durations_ms or {})}
+    if ai_http_ms is not None:
+        job.durations_ms["ai_http"] = ai_http_ms
     job.save(update_fields=["status", "durations_ms"])
 
     device.last_seen_at = now
