@@ -46,6 +46,24 @@ function refreshAccessToken() {
   return refreshing;
 }
 
+// 로그인 뒤 돌아갈 주소 — 같은 사이트 경로만 받는다 (//다른사이트 · 로그인 · 가입 화면은 제외 → 검사 화면)
+function safeNextPath(raw) {
+  const next = raw || "";
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/inspection/";
+  if (next.startsWith("/login/") || next.startsWith("/signup/")) return "/inspection/";
+  return next;
+}
+
+// 로그인 화면 주소 — 지금 보던 화면을 ?next= 로 넘겨 다시 로그인하면 그 화면으로 돌아온다
+function loginUrl(expired) {
+  const params = new URLSearchParams();
+  if (expired) params.set("expired", "1");
+  const here = window.location.pathname + window.location.search;
+  if (safeNextPath(here) === here) params.set("next", here);   // 로그인 · 가입 화면 자신은 넘기지 않는다
+  const qs = params.toString();
+  return qs ? `/login/?${qs}` : "/login/";
+}
+
 // 토큰이 있었는데 재발급까지 실패했으면 "만료" 안내, 처음부터 없었으면 그냥 로그인 화면
 // 동시에 실패한 요청이 여럿이어도 처음 한 번만 이동한다 (뒤 요청이 토큰을 이미 지운 상태로 덮어쓰지 않게)
 let goingToLogin = false;
@@ -54,7 +72,7 @@ function goLogin() {
   goingToLogin = true;
   const hadToken = Boolean(localStorage.getItem(REFRESH_TOKEN_KEY) || localStorage.getItem(ACCESS_TOKEN_KEY));
   clearTokens();
-  window.location.href = hadToken ? "/login/?expired=1" : "/login/";
+  window.location.href = loginUrl(hadToken);
 }
 
 async function apiFetch(url, options = {}, retried = false) {
@@ -142,7 +160,7 @@ async function guardPage() {
   const level = document.body.dataset.auth;          // public | user | staff
   if (level !== "user" && level !== "staff") return;
   if (!localStorage.getItem(ACCESS_TOKEN_KEY) && !localStorage.getItem(REFRESH_TOKEN_KEY)) {
-    window.location.replace("/login/");               // 로그인 안 함
+    window.location.replace(loginUrl(false));         // 로그인 안 함 (보던 화면을 next 로)
     return;
   }
   let user;

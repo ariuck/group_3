@@ -205,7 +205,7 @@ CSRF_COOKIE_SAMESITE = 'Lax'
 # - /admin/ (Django 관리자 사이트)만 Django 기본 세션 로그인 + CSRF 를 쓴다.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'kimchi.authentication.ApprovedJWTAuthentication',   # Simple JWT + 승인(APPROVED) 확인
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -222,4 +222,6 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(hours=12),
     'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY') or SECRET_KEY,
     'AUTH_HEADER_TYPES': ('Bearer',),
+    # 재발급(A-03)도 승인 · 활성 계정만 (로그인 후 반려 · 비활성화되면 재발급 불가)
+    'USER_AUTHENTICATION_RULE': 'kimchi.authentication.can_use_token',
 }
