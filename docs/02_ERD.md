@@ -18,7 +18,7 @@
 | 기준 정보 | `AIModel` | `inspections_aimodel` | AI 모델 버전 1개당 1줄 | YOLO 모델 키·버전, 활성 버전 1개 |
 | 기준 정보 | `DecisionRule` | `inspections_decisionrule` | 판정 기준 버전 1개당 1줄 | `ng_threshold`(0.50)·`review_threshold`(0.25), 활성 규칙 1개 |
 | 기준 정보 | `DetectionClass` | `inspections_detectionclass` | 검출 클래스(`0~6`) 1개당 1줄 | 3NF 클래스 마스터 (`is_defect`, `is_enabled`) |
-| 검사 기록 | `InspectionJob` | `inspections_inspectionjob` | 검사 요청 1회당 1줄 | 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`), 입력 이미지(`input_ref`), 재시도 원본(`retry_of`), 처리시간 |
+| 검사 기록 | `InspectionJob` | `inspections_inspectionjob` | 검사 작업 1회당 1줄 | 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`), 입력 이미지(`input_ref`), 재시도 원본(`retry_of`), 처리시간 |
 | 검사 기록 | `InferenceEvent` | `inspections_inferenceevent` | 성공한 Job 1건당 결과 1줄 | AI 판정(`OK`/`NG`/`UNKNOWN`), 사유, 품질 지표, 판정 검토·NG 조치 기록 |
 | 검사 기록 | `DetectionResult` | `inspections_detectionresult` | 저장 기준(`>=0.25`) 검출 객체 1개당 1줄 | 검출 클래스, 신뢰도, 정규화 BBox 좌표 |
 | 운영 | `HandoverNote` | `inspections_handovernote` | 날짜 + 교대 + 라인 1건당 1줄 | 교대 인수인계 메모, 작성자·관리자 확인 |
@@ -35,7 +35,7 @@
 flowchart TD
     U["User · 사용자"] --- UL["UserLine · 담당 라인"]
     D["Device · 라인 카메라"] --- UL
-    U --- J["InspectionJob · 검사 요청"]
+    U --- J["InspectionJob · 검사 작업"]
     D --- J
     J --- J2["InspectionJob · 재시도 Job (retry_of)"]
     J --- E["InferenceEvent · 검사 결과"]

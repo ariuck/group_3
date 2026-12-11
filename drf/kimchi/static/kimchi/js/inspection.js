@@ -1,40 +1,144 @@
-/* SCR-03 메인 검사 (L-01~03, I-01, I-03, I-06) */
+/* SCR-03 메인 검사 (L-01~03, I-01~03, I-05~07) */
 let devices = [];
 let currentEvent = null;
 
-function renderCanvas(ev) {
-  const canvas = document.getElementById("inspection-canvas");
-  if (!canvas) return;
+/* ── 검사 사진 + BBox 캔버스 ──
+ * 사진은 I-07 로 받아 그린다 (JWT 헤더가 필요해 <img src> 로는 못 부른다). bbox 는 0~1 비율이라
+ * 캔버스를 사진 비율로 맞추면 그대로 곱해 쓸 수 있다. */
+const CANVAS_WIDTH = 1040;            // 화면 표시 폭(약 520px)의 2배로 그려 사진이 흐리지 않게 한다
+const CANVAS_EMPTY_HEIGHT = 640;
+const CANVAS_FONT = "26px sans-serif";
+let canvasSeq = 0;                    // 사진을 받는 동안 다른 검사를 누르면 늦게 온 사진을 버린다
+let lastImage = { eventId: null, img: null };   // 같은 검사를 다시 그릴 때(NG 조치 등) 사진을 또 받지 않는다
+
+function loadImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 표시할 수 없는 형식입니다.")); };
+    img.src = url;
+  });
+}
+
+// 사진(없으면 어두운 배경)을 깔고 캔버스 크기를 사진 비율에 맞춘다
+function drawBackground(canvas, img) {
+  canvas.width = CANVAS_WIDTH;
+  canvas.height = img ? Math.round((CANVAS_WIDTH * img.naturalHeight) / img.naturalWidth) : CANVAS_EMPTY_HEIGHT;
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "13px sans-serif";
-  if (!ev) {
-    ctx.fillText("검사 결과가 표시됩니다.", 20, 32);
-    return;
+  ctx.font = CANVAS_FONT;
+  if (img) {
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  ctx.fillText(`이미지: ${ev.input_ref || "-"} (${ev.device_id || "-"})`, 16, 26);
+  return ctx;
+}
 
-  const dets = ev.detections || [];
-  dets.forEach((d) => {
-    const [x1, y1, x2, y2] = d.bbox || [0.1, 0.2, 0.4, 0.5];
-    const rx = x1 * canvas.width;
-    const ry = y1 * canvas.height;
-    const rw = Math.max((x2 - x1) * canvas.width, 10);
-    const rh = Math.max((y2 - y1) * canvas.height, 10);
-    const isNg = d.confidence >= 0.5 && d.class_id !== 4;
+// 글자표 크기와 위치. 캔버스 밖으로 나가지 않게 안쪽으로 맞춘다
+const LABEL_HEIGHT = 36;
+function labelRect(ctx, text, x, y) {
+  const w = ctx.measureText(text).width + 16;
+  return {
+    x: Math.max(0, Math.min(x, ctx.canvas.width - w)),
+    y: Math.max(0, Math.min(y, ctx.canvas.height - LABEL_HEIGHT)),
+    w,
+    h: LABEL_HEIGHT,
+  };
+}
+
+// 사진 위에서도 읽히게 글자 뒤에 바탕을 깐다
+function drawLabel(ctx, text, x, y, background) {
+  const r = labelRect(ctx, text, x, y);
+  ctx.fillStyle = background;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, r.x + 8, r.y + 27);
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+function drawDetections(ctx, detections) {
+  const { width, height } = ctx.canvas;
+  const items = detections.filter((d) => d.bbox).map((d) => {
+    const [x1, y1, x2, y2] = d.bbox;
+    return {
+      isNg: d.confidence >= 0.5 && d.class_id !== 4,
+      text: `${d.class_label_ko} ${(d.confidence * 100).toFixed(0)}%`,
+      box: { x: x1 * width, y: y1 * height, w: Math.max((x2 - x1) * width, 10), h: Math.max((y2 - y1) * height, 10) },
+    };
+  });
+
+  // 글자표가 다른 이물 상자나 앞서 놓은 글자표를 가리지 않게 위 → 아래 → 오른쪽 → 왼쪽 순서로 빈자리를 찾는다
+  const taken = items.map((it) => it.box);
+  items.forEach(({ text, box, isNg }) => {
+    const w = ctx.measureText(text).width + 16;
+    const spots = [
+      [box.x, box.y - LABEL_HEIGHT - 4],
+      [box.x, box.y + box.h + 4],
+      [box.x + box.w + 4, box.y],
+      [box.x - w - 4, box.y],
+    ].map(([x, y]) => labelRect(ctx, text, x, y));
+    const spot = spots.find((r) => !taken.some((t) => overlaps(r, t))) || spots[0];
+    taken.push(spot);
+    drawLabel(ctx, text, spot.x, spot.y, isNg ? "#b91c1c" : "#b45309");
+  });
+
+  // 상자는 마지막에 그려서 빈자리가 없을 때도 글자표에 가려지지 않게 한다
+  items.forEach(({ box, isNg }) => {
     ctx.save();
     ctx.strokeStyle = isNg ? "#ef4444" : "#f59e0b";
-    ctx.lineWidth = 2;
-    if (!isNg) ctx.setLineDash([6, 4]);
-    ctx.strokeRect(rx, ry, rw, rh);
-    ctx.fillStyle = isNg ? "#ef4444" : "#f59e0b";
-    ctx.fillText(`${d.class_label_ko} ${(d.confidence * 100).toFixed(0)}%`, rx + 4, Math.max(ry - 6, 44));
+    ctx.lineWidth = 4;
+    if (!isNg) ctx.setLineDash([12, 8]);
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
     ctx.restore();
   });
+}
+
+async function renderCanvas(ev) {
+  const canvas = document.getElementById("inspection-canvas");
+  if (!canvas) return;
+  const seq = ++canvasSeq;
+  if (!ev) {
+    drawLabel(drawBackground(canvas, null), "검사 결과가 표시됩니다.", 24, 24, "#334155");
+    return;
+  }
+
+  let img = lastImage.eventId === ev.event_id ? lastImage.img : null;
+  let notice = "";
+  if (!img) {
+    drawLabel(drawBackground(canvas, null), "검사 사진을 불러오는 중...", 24, 24, "#334155");
+    try {
+      const blob = await apiFetch(`/api/v1/events/${encodeURIComponent(ev.event_id)}/image/`, { asBlob: true });
+      img = await loadImage(blob);
+    } catch (err) {
+      notice = err.message;             // 사진이 없어도(데모 데이터 등) 검출 위치는 보여 준다
+    }
+    if (seq !== canvasSeq) return;      // 그사이 다른 검사 · 사진을 골랐다
+    if (img) lastImage = { eventId: ev.event_id, img };
+  }
+  const ctx = drawBackground(canvas, img);
+  drawDetections(ctx, ev.detections || []);
+  if (notice) drawLabel(ctx, notice, 24, ctx.canvas.height - 60, "#334155");
+}
+
+// 파일을 고르면 검사 전에 사진을 먼저 보여 준다. 이전 검사 결과가 새 사진의 결과로 보이지 않게 함께 비운다
+async function previewSelectedFile(file) {
+  renderEventDetail(null);
+  const canvas = document.getElementById("inspection-canvas");
+  const seq = ++canvasSeq;
+  let img = null;
+  let text = "검사 전 미리보기";
+  try {
+    img = await loadImage(file);
+  } catch (err) {
+    text = err.message;
+  }
+  if (seq !== canvasSeq) return;
+  drawLabel(drawBackground(canvas, img), text, 24, 24, "#334155");
 }
 
 function renderEventDetail(ev) {
@@ -47,6 +151,9 @@ function renderEventDetail(ev) {
 
   if (!ev) {
     card.textContent = "검사 대기 중";
+    const li = document.createElement("li");
+    li.textContent = "검출 내역 없음";
+    list.appendChild(li);
     ngBar.style.display = "none";
     renderCanvas(null);
     return;
@@ -202,6 +309,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const msg = document.getElementById("inspection-message");
   const sel = document.getElementById("device-select");
   sel.addEventListener("change", updateDeviceStatusBar);
+
+  document.getElementById("inspection-file").addEventListener("change", (e) => {
+    const file = e.currentTarget.files[0];
+    if (!file) return;
+    setMsg(msg, "");
+    previewSelectedFile(file);
+  });
 
   document.getElementById("line-start-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;

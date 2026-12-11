@@ -1,6 +1,6 @@
-"""관리자 대시보드 API (API 명세서 v1.1 · 06 관리자 대시보드 D-01 ~ D-08, FR-17 ~ 23).
+"""관리자 대시보드 API (API 명세서 v1.1 · 06 관리자 대시보드 D-01 ~ D-08, FR-13 ~ FR-16).
 
-- 권한: 관리자(is_staff) 전용 · 세션 인증 (POST 는 X-CSRFToken)
+- 권한: 관리자(is_staff) 전용 · JWT 인증 (Authorization: Bearer <access>, 화면은 api.js apiFetch)
 - D-02 는 스냅샷이 없으면 200 + id null (화면: "마지막 생성: 없음")
 - D-03 ~ D-07 은 마지막 MartSnapshot 의 Mart 파일을 읽는다. 스냅샷이 없으면 404 NO_SNAPSHOT
 - 시험용 장치(TEST-CAM*)는 Mart · D-08 에서 빠진다

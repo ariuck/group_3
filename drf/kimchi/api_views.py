@@ -1,20 +1,30 @@
-"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 토큰 재발급, JWT 인증)."""
+"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증)."""
 
 import logging
+import math
 import time
 import uuid
 from datetime import date
+from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import update_last_login
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .models import (
     Device,
@@ -39,7 +49,7 @@ from .serializers import (
     UserMeSerializer,
 )
 from .pipeline_log import log_event, ms_since
-from .services import build_handover_report, execute_inspection, save_inspection_image
+from .services import build_handover_report, execute_inspection, read_inspection_image, save_inspection_image
 from .shifts import filter_by_shift, shift_of
 from .tasks import enqueue_inspection_job
 
@@ -48,6 +58,15 @@ logger = logging.getLogger("kimchi.views")
 MAX_INSPECTION_IMAGE_BYTES = 20 * 1024 * 1024
 # 검출 결과를 요청 본문으로 직접 넣는 필드 (테스트·시뮬레이터 전용 — 운영에서는 거부)
 MANUAL_INPUT_FIELDS = ("detections", "details", "ai_http_ms", "simulate_error")
+# I-07 이 사진으로 내려주는 형식. 저장 파일의 확장자는 사용자 파일명에서 오므로, 여기 없는 확장자(.html · .svg 등)는
+# 브라우저가 문서로 실행하지 않게 일반 파일(application/octet-stream)로 보낸다.
+IMAGE_CONTENT_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+}
 
 
 def _parse_iso_date(value):
@@ -85,10 +104,19 @@ class LoginView(APIView):
     Simple JWT 의 TokenObtainPairView 는 비밀번호와 is_active 만 보므로, 승인 대기(PENDING) ·
     반려(REJECTED) 를 구분해 알려 주는 기존 검사를 유지하려고 RefreshToken.for_user() 로 직접 발급한다.
     세션은 만들지 않는다 — 화면도 이 토큰으로 접근을 확인한다 (api.js).
+    같은 IP 의 로그인 시도는 settings 'login' 비율(기본 1분 10번)을 넘으면 429 로 막는다.
     """
 
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def throttled(self, request, wait):
+        seconds = math.ceil(wait or 60)
+        exc = Throttled(detail=f"로그인 시도가 너무 많습니다. {seconds}초 뒤 다시 시도하세요.", code="LOGIN_THROTTLED")
+        exc.wait = seconds   # Retry-After 헤더
+        raise exc
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -123,10 +151,30 @@ class LoginView(APIView):
             )
 
         refresh = RefreshToken.for_user(user)
+        # 세션 login() 이 해 주던 마지막 로그인 시각 갱신을 토큰 발급 때 직접 한다 (관리자 화면 · 계정 관리용)
+        update_last_login(None, user)
         return Response(
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserMeSerializer(user).data},
             status=status.HTTP_200_OK,
         )
+
+
+class SafeTokenRefreshSerializer(TokenRefreshSerializer):
+    """Simple JWT 는 토큰의 사용자가 지워졌으면 DoesNotExist(500) 를 낸다 → 401 로 바꾼다."""
+
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except get_user_model().DoesNotExist:
+            raise AuthenticationFailed(
+                self.error_messages["no_active_account"], "no_active_account"
+            ) from None
+
+
+class SafeTokenRefreshView(TokenRefreshView):
+    """A-03 Access 재발급."""
+
+    serializer_class = SafeTokenRefreshSerializer
 
 
 class MeView(APIView):
@@ -396,6 +444,37 @@ class EventDetailView(APIView):
         return Response(InferenceEventSerializer(ev).data)
 
 
+class EventImageView(APIView):
+    """I-07 검사 사진 — 저장해 둔 원본(media/inspect/)을 담당 라인 사용자에게만 내려준다.
+
+    /media/ 를 그대로 열면 주소만 알아도 누구나 볼 수 있으므로, 권한을 확인하는 API 로만 제공한다.
+    <img src> 는 JWT 헤더를 못 붙이므로 화면은 apiFetch(asBlob) 로 받아 캔버스에 그린다.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, event_id):
+        ev = get_object_or_404(InferenceEvent.objects.select_related("job"), event_id=event_id)
+        if not has_device_access(request.user, ev.job.device_id):
+            return error_response(
+                "NOT_ASSIGNED_LINE",
+                "담당 라인이 아닙니다.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        image_bytes = read_inspection_image(ev.job.input_ref)
+        if image_bytes is None:
+            return error_response(
+                "IMAGE_NOT_FOUND",
+                "저장된 검사 사진이 없습니다.",
+                status.HTTP_404_NOT_FOUND,
+            )
+        content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
+        response = HttpResponse(image_bytes, content_type=content_type)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"   # 공용 PC 에서 로그아웃 뒤에 남지 않게
+        return response
+
+
 class JobDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -454,7 +533,7 @@ class ReviewListView(APIView):
         paginator = StandardPagination()
         if review_type == "failed":
             qs = (
-                InspectionJob.objects.select_related("device", "user")
+                InspectionJob.objects.select_related("device", "user", "event")   # event: 직렬화의 event_id (행마다 쿼리 방지)
                 .filter(status=InspectionJob.Status.FAILED, retries__isnull=True)
                 .order_by("created_at", "id")
             )
@@ -495,28 +574,33 @@ class JobRetryView(APIView):
     permission_classes = [IsAdminStaff]
 
     def post(self, request, job_id):
-        job = get_object_or_404(InspectionJob.objects.select_related("device"), id=job_id)
-        if job.status != InspectionJob.Status.FAILED:
-            return error_response(
-                "NOT_RETRYABLE",
-                "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
-                status.HTTP_400_BAD_REQUEST,
+        # 원래 Job 행을 잠그고 확인 · 생성한다. 잠그지 않으면 동시에 온 요청이 모두 "재시도 없음"으로 보고
+        # 새 Job 을 여러 개 만든다. 큐 등록은 커밋한 뒤(with 블록 밖)에 한다.
+        with transaction.atomic():
+            job = get_object_or_404(
+                InspectionJob.objects.select_related("device").select_for_update(of=("self",)), id=job_id
             )
-        if job.retries.exists():
-            # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
-            return error_response(
-                "ALREADY_RETRIED",
-                "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
-                status.HTTP_409_CONFLICT,
+            if job.status != InspectionJob.Status.FAILED:
+                return error_response(
+                    "NOT_RETRYABLE",
+                    "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            if job.retries.exists():
+                # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
+                return error_response(
+                    "ALREADY_RETRIED",
+                    "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
+                    status.HTTP_409_CONFLICT,
+                )
+            new_job = InspectionJob.objects.create(
+                device=job.device,
+                user=request.user,
+                task=job.task,
+                status=InspectionJob.Status.PENDING,
+                input_ref=job.input_ref,
+                retry_of=job,
             )
-        new_job = InspectionJob.objects.create(
-            device=job.device,
-            user=request.user,
-            task=job.task,
-            status=InspectionJob.Status.PENDING,
-            input_ref=job.input_ref,
-            retry_of=job,
-        )
         log_event(logger, "job.retry.created", job_id=new_job.id, retry_of=job.id, status=new_job.status)
         # 저장해 둔 같은 이미지(input_ref)를 다시 추론한다. 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND).
         if settings.INSPECTION_ASYNC:

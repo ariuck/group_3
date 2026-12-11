@@ -174,6 +174,94 @@ class JWTAuthTest(APITestCase):
         res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_rejected_after_login_token_and_refresh_stop_working(self):
+        """로그인 뒤 관리자가 반려(REJECTED)하면 이미 받은 Access · Refresh 모두 바로 막힌다."""
+        self.worker.approval_status = User.ApprovalStatus.REJECTED
+        self.worker.save(update_fields=["approval_status"])   # is_active 는 그대로 TRUE
+        self.bearer(self.access)
+        res = self.client.get("/api/v1/lines/")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(res.data["detail"].code, "user_not_approved")
+        self.client.credentials()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_admin_reject_revokes_refresh_even_after_reapproval(self):
+        """관리 화면에서 반려하면 Refresh 가 블랙리스트에 들어가, 다시 승인해도 예전 Refresh 로는 재발급이 안 된다."""
+        from django.contrib.admin.sites import site
+
+        admin_user = User.objects.create_superuser("jwt_admin", password="Password123!")
+        request = self.client_class().request().wsgi_request   # message_user 용 요청
+        request.user = admin_user
+        request._messages = type("M", (), {"add": lambda *a, **k: None})()
+        model_admin = site._registry[User]
+        # 목록이 '승인됨' 으로 걸러진 상태에서 반려해도 (update 뒤 다시 읽으면 0명이 되는 경우) 폐기돼야 한다
+        model_admin.reject_users(request, User.objects.filter(pk=self.worker.pk, approval_status="APPROVED"))
+        model_admin.approve_users(request, User.objects.filter(pk=self.worker.pk))
+
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        # 다시 로그인하면 정상
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_refresh_for_deleted_user_is_401_not_500(self):
+        self.worker.delete()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_login_is_throttled_per_ip(self):
+        """A-02: 같은 IP 에서 1분에 정해진 횟수를 넘으면 429 (비밀번호 대입 방지)."""
+        from unittest import mock
+
+        from django.core.cache import cache
+        from rest_framework.throttling import ScopedRateThrottle
+
+        cache.clear()
+        self.client.credentials()
+        body = {"username": "jwt_worker", "password": "wrong-password"}
+        with mock.patch.object(ScopedRateThrottle, "THROTTLE_RATES", {"login": "3/min"}):
+            responses = [self.client.post("/api/v1/auth/login/", body, format="json") for _ in range(4)]
+        cache.clear()
+        codes = [r.status_code for r in responses]
+        self.assertIn("로그인 시도가 너무 많습니다", responses[3].data["detail"])
+        self.assertTrue(responses[3].has_header("Retry-After"))
+        self.assertEqual(codes[:3], [status.HTTP_401_UNAUTHORIZED] * 3)
+        self.assertEqual(codes[3], status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_debug_off_refuses_public_secret_key(self):
+        """DJANGO_DEBUG=0 인데 DJANGO_SECRET_KEY · JWT_SIGNING_KEY 가 없으면 서버가 켜지지 않는다."""
+        import os
+        import subprocess
+        import sys
+
+        from django.conf import settings
+
+        # 빈 값으로 넣어 두면 load_dotenv 가 .env 값으로 덮어쓰지 않는다 (각자 PC 의 .env 와 무관하게)
+        env = dict(os.environ, DJANGO_DEBUG="0", DJANGO_SETTINGS_MODULE="mysite.settings",
+                   DJANGO_SECRET_KEY="", JWT_SIGNING_KEY="")
+        code = "import django; django.setup()"
+        no_key = subprocess.run([sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+        self.assertNotEqual(no_key.returncode, 0)
+        self.assertIn("DJANGO_SECRET_KEY", no_key.stderr)
+        env.update(DJANGO_SECRET_KEY="x" * 50, JWT_SIGNING_KEY="y" * 50)
+        ok = subprocess.run([sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stderr[-500:])
+
+    def test_login_updates_last_login(self):
+        """세션 login() 대신 토큰을 발급해도 마지막 로그인 시각(last_login)은 갱신된다."""
+        self.worker.last_login = None
+        self.worker.save(update_fields=["last_login"])
+        self.client.credentials()
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.worker.refresh_from_db()
+        self.assertIsNotNone(self.worker.last_login)
+
     def test_stale_token_does_not_block_login(self):
         self.bearer("expired.or.broken")
         res = self.client.post(
@@ -418,6 +506,32 @@ class ReviewAPITest(APITestCase):
         load_step07_sample()
         self.worker = User.objects.create_user(username="worker1", password="Password123!")
         self.admin = User.objects.create_superuser(username="admin1", password="Password123!")
+
+    def test_failed_queue_query_count_does_not_grow_with_rows(self):
+        """R-01 failed 목록: 실패 Job 이 늘어도 쿼리 수가 같다 (Job 마다 event 를 따로 조회하지 않음)."""
+        import uuid
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.force_authenticate(user=self.admin)
+        base = InspectionJob.objects.get(status=InspectionJob.Status.FAILED)
+
+        def count_queries():
+            with CaptureQueriesContext(connection) as ctx:
+                res = self.client.get("/api/v1/review/?type=failed")
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            return len(ctx), res.data["count"]
+
+        few, n1 = count_queries()
+        for _ in range(10):
+            InspectionJob.objects.create(
+                device=base.device, user=base.user, status=InspectionJob.Status.FAILED,
+                input_ref=base.input_ref, request_id=uuid.uuid4(), error_message="AI_SERVER_ERROR: test",
+            )
+        many, n2 = count_queries()
+        self.assertEqual(n2, n1 + 10)
+        self.assertEqual(few, many)
 
     def test_review_queue_confirm_and_retry(self):
         # 작업자는 관리자 검토 API 접근 불가 (403)

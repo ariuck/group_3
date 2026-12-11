@@ -69,7 +69,7 @@ group_3/
 │   ├── manage.py
 │   ├── requirements.txt
 │   ├── mysite/                          # settings.py, urls.py
-│   ├── kimchi/                          # 운영 DB 11테이블 · API 26개 · Lakehouse · 화면
+│   ├── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
 │   │   ├── models.py, serializers.py, services.py, lakehouse.py
 │   │   ├── api_views.py, api_dashboard.py, api_urls.py, views.py
 │   │   ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
@@ -150,7 +150,7 @@ python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v
 python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test kimchi      # 전체 테스트 실행 (82 tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
+python manage.py test kimchi      # 전체 테스트 실행 (100 tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
