@@ -96,14 +96,17 @@ class AuthAPITest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data["username"], "worker_new")
 
-        # 9. Access 재발급 (A-07) — Refresh 로 새 Access
-        res = self.client.post("/api/v1/auth/refresh/", {"refresh": refresh}, format="json")
+        # 9. Access 재발급 (A-03) — Refresh 로 새 Access
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn("access", res.data)
 
-        # 10. 로그아웃 (A-06) -> 204. 브라우저가 토큰을 지운 뒤(clearTokens) /auth/me/ -> 401
-        res = self.client.post("/api/v1/auth/logout/")
-        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        # 10. 로그아웃 (A-06) -> Refresh 폐기 205. 폐기된 Refresh 로는 재발급 불가 -> 401
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_205_RESET_CONTENT)
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        # 브라우저가 토큰을 지운 뒤(clearTokens) /auth/me/ -> 401
         self.client.credentials()
         res = self.client.get("/api/v1/auth/me/")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -145,16 +148,16 @@ class JWTAuthTest(APITestCase):
         self.assertEqual(res.data["code"], "token_not_valid")
 
         self.client.credentials()
-        res = self.client.post("/api/v1/auth/refresh/", {"refresh": self.refresh}, format="json")
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.bearer(res.data["access"])
         self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_200_OK)
 
     def test_bad_refresh_is_401(self):
-        res = self.client.post("/api/v1/auth/refresh/", {"refresh": "bad"}, format="json")
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": "bad"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
         # Access 를 Refresh 자리에 넣어도 안 된다 (토큰 종류 검사)
-        res = self.client.post("/api/v1/auth/refresh/", {"refresh": self.access}, format="json")
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.access}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_worker_token_on_admin_api_is_403_not_401(self):
@@ -168,7 +171,7 @@ class JWTAuthTest(APITestCase):
         self.bearer(self.access)
         self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
         self.client.credentials()
-        res = self.client.post("/api/v1/auth/refresh/", {"refresh": self.refresh}, format="json")
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_stale_token_does_not_block_login(self):
@@ -177,6 +180,31 @@ class JWTAuthTest(APITestCase):
             "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_logout_requires_own_valid_refresh(self):
+        self.bearer(self.access)
+        res = self.client.post("/api/v1/auth/logout/", {}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "REFRESH_REQUIRED"))
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": "broken"}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "INVALID_REFRESH"))
+        # 다른 사람의 Refresh 는 폐기할 수 없다
+        other = User.objects.create_user(
+            username="jwt_other", password="Password123!", approval_status=User.ApprovalStatus.APPROVED,
+        )
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        other_refresh = str(RefreshToken.for_user(other))
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": other_refresh}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (403, "NOT_YOUR_TOKEN"))
+        self.client.credentials()
+        self.assertEqual(
+            self.client.post("/api/v1/auth/token/refresh/", {"refresh": other_refresh}, format="json").status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_logout_without_access_token_is_401(self):
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_session_login_alone_cannot_use_api(self):
         # Django 세션으로 로그인해도(/admin/ 등) API 는 JWT 만 받는다

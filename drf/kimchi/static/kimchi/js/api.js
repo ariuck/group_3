@@ -10,7 +10,8 @@
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
 // 토큰 없이 부르는 인증 API (만료된 토큰을 붙이면 401 로 막히므로 헤더를 넣지 않는다)
-const NO_TOKEN_URLS = ["/api/v1/auth/login/", "/api/v1/auth/signup/", "/api/v1/auth/refresh/"];
+const REFRESH_URL = "/api/v1/auth/token/refresh/";   // A-03
+const NO_TOKEN_URLS = ["/api/v1/auth/login/", "/api/v1/auth/signup/", REFRESH_URL];
 
 function saveTokens({ access, refresh }) {
   if (access) localStorage.setItem(ACCESS_TOKEN_KEY, access);
@@ -29,7 +30,7 @@ function refreshAccessToken() {
     refreshing = (async () => {
       const refresh = localStorage.getItem(REFRESH_TOKEN_KEY);
       if (!refresh) return false;
-      const res = await fetch("/api/v1/auth/refresh/", {
+      const res = await fetch(REFRESH_URL, {
         method: "POST",
         credentials: "same-origin",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -173,7 +174,11 @@ document.addEventListener("DOMContentLoaded", () => {
     logoutBtn.addEventListener("click", async () => {
       logoutBtn.disabled = true;
       try {
-        await apiFetch("/api/v1/auth/logout/", { method: "POST" });   // A-06 (서버는 204 만)
+        // A-06: 서버가 Refresh 를 블랙리스트에 올려 재발급에 못 쓰게 한다
+        await apiFetch("/api/v1/auth/logout/", {
+          method: "POST",
+          body: JSON.stringify({ refresh: localStorage.getItem(REFRESH_TOKEN_KEY) }),
+        });
       } catch (_) {
         // 토큰이 이미 만료됐어도 아래에서 지우고 로그인 화면으로 간다
       }

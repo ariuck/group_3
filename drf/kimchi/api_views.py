@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import (
@@ -136,17 +137,28 @@ class MeView(APIView):
 
 
 class LogoutView(APIView):
-    """A-06 로그아웃 — JWT 는 서버에 저장하지 않으므로 서버가 지울 것이 없다 (204 만 돌려준다).
+    """A-06 로그아웃 — 보낸 Refresh 를 Simple JWT 블랙리스트에 올려 더 이상 재발급(A-03)에 못 쓰게 한다.
 
-    실제 로그아웃은 브라우저(api.js clearTokens())가 localStorage 의 토큰을 지우는 것 (5회차 STEP 10).
-    이미 발급된 Access 는 만료(30분)까지 되돌릴 수 없다 — 그래서 Access 수명을 짧게 둔다.
-    로그아웃 시 Refresh 를 폐기하려면 Simple JWT 블랙리스트를 추가해야 한다 (미적용).
+    요청: {"refresh": "<JWT>"} (Authorization: Bearer <access> 필요) → 205 Reset Content.
+    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens(), 5회차 STEP 10).
+    이미 발급된 Access 는 만료(30분)까지는 남는다 — JWT 특성이라 Access 수명을 짧게 둔다.
     """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        raw = request.data.get("refresh")
+        if not raw:
+            return error_response("REFRESH_REQUIRED", "refresh 토큰을 함께 보내야 합니다.", status.HTTP_400_BAD_REQUEST)
+        try:
+            refresh = RefreshToken(raw)
+        except TokenError:
+            # 이미 만료 · 폐기됐거나 위조된 토큰 — 쓸 수 없는 토큰이므로 폐기할 것도 없다
+            return error_response("INVALID_REFRESH", "유효하지 않은 refresh 토큰입니다.", status.HTTP_400_BAD_REQUEST)
+        if str(refresh.get("user_id")) != str(request.user.pk):
+            return error_response("NOT_YOUR_TOKEN", "본인의 refresh 토큰만 폐기할 수 있습니다.", status.HTTP_403_FORBIDDEN)
+        refresh.blacklist()
+        return Response(status=status.HTTP_205_RESET_CONTENT)
 
 
 # ── 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05 · I-06) ──────────
