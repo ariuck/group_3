@@ -16,13 +16,23 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-#5%j#ro7&5!4c!b^qpv_-@864qyh^%2!ui1elbfxfh7olz$vcj'
+# 이 저장소는 공개(PUBLIC)라 아래 기본 키는 누구나 볼 수 있다 → 로컬 개발에서만 쓴다.
+# 배포 · 공유 서버에서는 .env 에 DJANGO_SECRET_KEY · JWT_SIGNING_KEY 를 넣고 DJANGO_DEBUG=0 으로 실행한다.
+_DEV_SECRET_KEY = 'django-insecure-#5%j#ro7&5!4c!b^qpv_-@864qyh^%2!ui1elbfxfh7olz$vcj'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or _DEV_SECRET_KEY
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'   # 값이 없으면 지금처럼 개발 모드
 
-ALLOWED_HOSTS = []
+# 쉼표로 구분 (예: DJANGO_ALLOWED_HOSTS=10.0.0.5,kimchi.local). DEBUG 에서 비우면 localhost 만 허용
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+
+if not DEBUG:
+    # 공개된 키로 운영하면 세션 · JWT 를 누구나 위조할 수 있으므로 아예 켜지지 않게 한다
+    from django.core.exceptions import ImproperlyConfigured
+    if SECRET_KEY == _DEV_SECRET_KEY:
+        raise ImproperlyConfigured('DJANGO_DEBUG=0 이면 .env 에 DJANGO_SECRET_KEY 를 넣어야 합니다.')
+    if not os.environ.get('JWT_SIGNING_KEY'):
+        raise ImproperlyConfigured('DJANGO_DEBUG=0 이면 .env 에 JWT_SIGNING_KEY 를 넣어야 합니다.')
 
 
 # Application definition
@@ -212,6 +222,10 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
+    # 로그인(A-02) 시도 횟수 제한 — 같은 IP 에서 1분에 10번 (비밀번호 무작위 대입 방지). 테스트에서는 끈다
+    'DEFAULT_THROTTLE_RATES': {
+        'login': None if TESTING else os.environ.get('LOGIN_RATE', '10/min'),
+    },
 }
 
 # Simple JWT — Access 는 짧게(도난 시 피해 시간 제한), Refresh 는 한 교대(12시간) 동안 재로그인 없이 쓰게

@@ -1,6 +1,7 @@
 """REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증)."""
 
 import logging
+import math
 import time
 import uuid
 from datetime import date
@@ -14,8 +15,9 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -101,10 +103,19 @@ class LoginView(APIView):
     Simple JWT 의 TokenObtainPairView 는 비밀번호와 is_active 만 보므로, 승인 대기(PENDING) ·
     반려(REJECTED) 를 구분해 알려 주는 기존 검사를 유지하려고 RefreshToken.for_user() 로 직접 발급한다.
     세션은 만들지 않는다 — 화면도 이 토큰으로 접근을 확인한다 (api.js).
+    같은 IP 의 로그인 시도는 settings 'login' 비율(기본 1분 10번)을 넘으면 429 로 막는다.
     """
 
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def throttled(self, request, wait):
+        seconds = math.ceil(wait or 60)
+        exc = Throttled(detail=f"로그인 시도가 너무 많습니다. {seconds}초 뒤 다시 시도하세요.", code="LOGIN_THROTTLED")
+        exc.wait = seconds   # Retry-After 헤더
+        raise exc
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -521,7 +532,7 @@ class ReviewListView(APIView):
         paginator = StandardPagination()
         if review_type == "failed":
             qs = (
-                InspectionJob.objects.select_related("device", "user")
+                InspectionJob.objects.select_related("device", "user", "event")   # event: 직렬화의 event_id (행마다 쿼리 방지)
                 .filter(status=InspectionJob.Status.FAILED, retries__isnull=True)
                 .order_by("created_at", "id")
             )
