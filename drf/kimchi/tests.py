@@ -15,6 +15,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from .admin import AIModelAdmin, DecisionRuleAdmin, KimchiUserAdmin
 from .lakehouse import MART_NAMES, read_mart, refresh_marts, snapshot_dir
+from .testing import login_jwt
 from .models import (
     AIModel,
     DecisionRule,
@@ -117,7 +118,7 @@ class LakehouseTestCase(TestCase):
     def admin_get(self, path, **params):
         if not getattr(self, "_admin", None):
             self._admin = User.objects.create_superuser(username="kpi_admin", password="pw-12345678")
-            self.client.force_login(self._admin)
+            login_jwt(self.client, self._admin)
         return self.client.get(path, params).json()
 
 

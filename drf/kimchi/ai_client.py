@@ -8,6 +8,8 @@ import uuid
 
 from django.conf import settings
 
+from .pipeline_log import log_event
+
 logger = logging.getLogger("kimchi.ai_client")
 
 
@@ -88,10 +90,11 @@ def call_fastapi_predict(
         url,
         data=body,
         method="POST",
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        # 10회차: FastAPI 로그에도 같은 job_id 가 찍히도록 헤더로 넘긴다 (추론 결과에는 영향 없음)
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-Job-ID": str(job_id)},
     )
 
-    logger.info("FastAPI 추론 요청: job_id=%s url=%s file=%s bytes=%d", job_id, url, filename, len(file_bytes))
+    log_event(logger, "fastapi.request", job_id=job_id, url=url, bytes=len(file_bytes))
     t0 = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -130,10 +133,8 @@ def call_fastapi_predict(
 
     ai_http_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     detections, details = validate_predict_response(data)
-    logger.info(
-        "FastAPI 추론 응답: job_id=%s detections=%d ai_http_ms=%.1f",
-        job_id,
-        len(detections),
-        ai_http_ms,
+    log_event(
+        logger, "fastapi.response", job_id=job_id, http_status=200, detections=len(detections),
+        ai_http_ms=ai_http_ms, inference_ms=details.get("inference_ms"),
     )
     return detections, details, ai_http_ms

@@ -1,4 +1,6 @@
 import os
+import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -27,6 +29,7 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     'rest_framework',                     # DRF
+    'rest_framework_simplejwt.token_blacklist',   # JWT 로그아웃 시 Refresh 폐기 (라이브러리 테이블 2개, 우리 ERD 밖)
     'kimchi.apps.KimchiConfig',           # 김치 앱: 운영 DB 11개 테이블 · REST API · Data Mart · 대시보드 (v1.1)
     'ai_gateway.apps.AiGatewayConfig',    # AI 게이트웨이 앱
     'django.contrib.admin',
@@ -77,14 +80,16 @@ DATABASES = {
     }
 }
 
-# STEP 08: POSTGRES_DB 환경변수가 있으면 PostgreSQL 사용 (없으면 위 sqlite3)
+# 운영 DB = PostgreSQL (9회차 전환). drf/.env 에 POSTGRES_DB 가 있으면 PostgreSQL 을 쓰고,
+# 없으면 위 sqlite3 로 동작한다 (PostgreSQL 이 없는 PC 에서 테스트만 돌릴 때).
+# 9회차: 앱은 postgres 슈퍼유저로 접속하지 않으므로 계정 · 비밀번호는 기본값 없이 .env 에서 반드시 읽는다.
 if os.environ.get('POSTGRES_DB'):
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ['POSTGRES_DB'],
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'USER': os.environ['POSTGRES_USER'],
+        'PASSWORD': os.environ['POSTGRES_PASSWORD'],
+        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 
@@ -102,6 +107,42 @@ AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
 # 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
 AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') == '1'
+
+# manage.py test 실행 여부 (테스트에서는 Celery 작업을 큐 없이 바로 실행하고, 로그를 줄인다)
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+
+# 10회차 비동기 검사 (Redis + Celery)
+# True: 검사 요청을 DB 에 PENDING 으로 저장 → Redis 큐 등록 → 202 응답, Celery Worker 가 추론 · 저장.
+# False: 9회차까지의 동기 처리 (요청 안에서 추론 · 저장 후 201). 동기/비동기 시간 비교용으로만 남겨 둔다.
+INSPECTION_ASYNC = os.environ.get('INSPECTION_ASYNC', '1') == '1'
+
+# Celery: 브로커 = Redis. 작업 상태 · 결과는 PostgreSQL(InspectionJob)에 저장하므로 결과 백엔드는 쓰지 않는다.
+CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TIMEZONE = 'Asia/Seoul'
+CELERY_BROKER_CONNECTION_TIMEOUT = 3          # Redis 가 꺼져 있을 때 접수 응답이 오래 멈추지 않게
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Worker 가 작업을 미리 많이 가져가지 않게
+CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
+CELERY_TASK_EAGER_PROPAGATES = TESTING
+
+# 10회차 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'CRITICAL' if TESTING else 'INFO')   # 테스트는 실패 시나리오 로그를 숨김 (assertLogs 로 확인)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'pipeline': {'format': '[{asctime}] {levelname} {name} {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'pipeline'},
+    },
+    'loggers': {
+        'kimchi': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+    },
+}
 
 
 # Password validation
@@ -157,14 +198,28 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-# DRF: 1차 세션+CSRF 인증 (추후 JWTAuthentication 추가 시 이 설정만 확장)
+# 인증: JWT (5회차 설계 기준, 2026-12-11 팀 결정으로 세션에서 되돌림)
+# - /api/v1/ 은 JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
+#   헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다.
+# - 화면(템플릿) 접근도 api.js 가 같은 토큰으로 /api/v1/auth/me/ 를 불러 확인한다 (kimchi/views.py).
+# - /admin/ (Django 관리자 사이트)만 Django 기본 세션 로그인 + CSRF 를 쓴다.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
+}
+
+# Simple JWT — Access 는 짧게(도난 시 피해 시간 제한), Refresh 는 한 교대(12시간) 동안 재로그인 없이 쓰게
+# 서명 키: SECRET_KEY 가 저장소에 그대로 있어 그 값으로 서명하면 누구나 토큰을 만들 수 있다.
+#          → drf/.env 의 JWT_SIGNING_KEY 를 쓰고, 없을 때만(로컬 개발) SECRET_KEY 로 대신한다.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(hours=12),
+    'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY') or SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }
