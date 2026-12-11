@@ -1,7 +1,7 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.8 (`H-01` 특이사항 처리 상태 `status` · `result` · `handled_by`, 카드 `unknown_open` · `failed_open` 추가 / `R-02` · `H-03` 다시 보내면 `409`) — v1.7 (검사 사진 조회 `I-07` 추가 — `SCR-03` 캔버스에 사진 + BBox) — v1.6 (처음 설계대로 재발급 `A-03` `/auth/token/refresh/` · 로그아웃 시 Refresh 블랙리스트 `205`) — v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **문서 버전:** v1.8  
 > **최종 수정일:** 2026-12-11
 
 ---
@@ -21,7 +21,7 @@
 | `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
 | `I-02` | `F-004` | SCR-04 | 검사 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
 | `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
-| `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 10회차 화면 Polling |
+| `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 화면 상태 조회(Polling) |
 | `I-06` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
 | `I-07` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/events/{event_id}/image/` | 로그인(담당) | 검사에 쓴 사진 원본 조회 (캔버스에 BBox 와 함께 표시) |
 | `H-01` | `F-004` | SCR-05 | 인수인계 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
@@ -43,9 +43,9 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **화면 ID 기준 (중간검사 보완, 2026-12-10)**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 2026-12-11 JWT 전환 후 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다 (그 전에는 서버 템플릿이 사용자 정보를 표시해 호출하지 않았다). `I-05`(작업 상태)는 10회차에 `SCR-03` 상태 조회(Polling)에 연결했다.
+> **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
 >
-> **빈 번호**: `A-04`, `A-07`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다. `A-03`(토큰 재발급)은 12-07 설계 번호로, 세션 방식일 때 비워 뒀다가 2026-12-11 JWT 전환 때 되살렸다 (그날 잠깐 `A-03` `/auth/refresh/` 로 만들었다가 설계대로 되돌림).
+> **빈 번호**: `A-04`, `A-07`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다. `A-03` 은 토큰 재발급 `/auth/token/refresh/` 이다.
 >
 > **ID 표기 주의**: 내부 AI API `F-01`·`F-02` 는 기능 ID `F-001`~`F-005` 와 접두어가 같아 헷갈릴 수 있다. 이름을 바꿀 경우 팀 합의 후 `AI-01`·`AI-02` 등으로 통일한다.
 
@@ -57,10 +57,10 @@
 - **`L-01` `POST /api/v1/lines/{id}/start/`**: 담당 라인 확인 후 `is_running = TRUE` 전환.
   - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `200`/`409` (`LINE_ALREADY_RUNNING`).
 - **`L-02` `POST /api/v1/lines/{id}/stop/`**: `is_running = FALSE` 전환 (이미 생성된 Job은 끝까지 처리).
-- **`I-01` `POST /api/v1/inspections/`** *(10회차 비동기)*: 입력 · 권한 확인 → 이미지 저장 → `InspectionJob(status='PENDING')` 저장(커밋) → Redis 큐에 `job_id` 등록 → **`202 Accepted`** `{ "job_id", "request_id", "status": "PENDING", "status_url": "/api/v1/jobs/{job_id}/" }`. FastAPI 추론 · 판정 · `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장은 Celery Worker(`kimchi/tasks.py` `run_inspection_job` → `services.execute_inspection()`)가 한다. 결과는 `I-05` 로 상태를 조회한 뒤 `SUCCESS` 면 `event_id` 로 `I-02` 를 조회한다.
+- **`I-01` `POST /api/v1/inspections/`** *(비동기)*: 입력 · 권한 확인 → 이미지 저장 → `InspectionJob(status='PENDING')` 저장(커밋) → Redis 큐에 `job_id` 등록 → **`202 Accepted`** `{ "job_id", "request_id", "status": "PENDING", "status_url": "/api/v1/jobs/{job_id}/" }`. FastAPI 추론 · 판정 · `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장은 Celery Worker(`kimchi/tasks.py` `run_inspection_job` → `services.execute_inspection()`)가 한다. 결과는 `I-05` 로 상태를 조회한 뒤 `SUCCESS` 면 `event_id` 로 `I-02` 를 조회한다.
   - **큐 등록 실패(Redis 중지 등) → `503 QUEUE_UNAVAILABLE`** `{ "code", "message", "job_id" }`, Job 은 `FAILED`(`QUEUE_ERROR`). 접수 성공(`202`)으로 응답하지 않는다.
-  - **동기 비교 모드**: 서버 환경변수 `INSPECTION_ASYNC=0` 이면 9회차와 같이 요청 안에서 추론 · 저장하고 `201 Created` `{ "job_id", "status", "error_message", "event" }` 를 돌려준다 (동기/비동기 시간 비교용). AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null`.
-  - **Request (7회차)**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 이미지 1장, 20MB 이하).
+  - **동기 비교 모드**: 서버 환경변수 `INSPECTION_ASYNC=0` 이면 요청 안에서 추론 · 저장하고 `201 Created` `{ "job_id", "status", "error_message", "event" }` 를 돌려준다 (동기/비동기 시간 비교용). AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null`.
+  - **Request**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 사진 1장, 20MB 이하).
   - **이미지 보관**: Django가 `MEDIA_ROOT/inspect/<device_id>_<YYYYmmdd-HHMMSS>_<난수>.<확장자>` 로 저장하고, 그 경로(`inspect/...`)를 `InspectionJob.input_ref` 에 기록한다 (사용자 파일명을 서버 경로로 쓰지 않음). 이미지 파일은 Git 에 올리지 않는다.
   - **이미지 없음 → `400 IMAGE_REQUIRED`** (Job 미생성). 20MB 초과 → `400 IMAGE_TOO_LARGE`. 이미지 없이 OK 로 저장하는 Mock 경로는 없다.
   - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`.
@@ -75,13 +75,13 @@
 ### 2-2. 교대 인수인계 (`H-01~03`)
 - **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `unknown_open`, `ng_rate_pct`, `failed_job`, `failed_open`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`). 특이사항은 교대 기록이라 관리자가 처리한 뒤에도 빠지지 않고, `status` 로 처리 여부를 알려 준다 — `OPEN`(미처리) · `REVIEWED`(판정 검토로 확정, `result` = `OK`/`NG`) · `RETRIED`(재시도함, `result` = 새 작업 상태), `handled_by` = 처리한 관리자. `*_open` 은 아직 처리 안 한 건수.
 - **`H-02` `POST /api/v1/handover/`**: 요청 `{ "date", "shift", "line", "note" }` → 같은 날짜·교대·라인 메모 저장/덮어쓰기 (`200`/`201`).
-- **`H-03` `POST /api/v1/handover/{id}/confirm/`**: 관리자 전용, `confirmed_by`·`confirmed_at` 기록 (`200 OK`, 작업자 `403`). 이미 확인한 메모는 `409` (`ALREADY_CONFIRMED`) — 확인 기록은 한 번만 남기고 정정은 Admin 에서 *(2026-12-11, 06 R-7)*.
+- **`H-03` `POST /api/v1/handover/{id}/confirm/`**: 관리자 전용, `confirmed_by`·`confirmed_at` 기록 (`200 OK`, 작업자 `403`). 이미 확인한 메모는 `409` (`ALREADY_CONFIRMED`) — 확인 기록은 한 번만 남기고 정정은 Admin 에서.
 
 ### 2-3. 판정 검토 (`R-01~03` — 관리자 전용)
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
-- **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`). 이미 검토한 결과는 `409` (`ALREADY_REVIEWED`) — 두 관리자가 동시에 보내도 먼저 온 1건만 저장, 정정은 Admin 에서 *(2026-12-11, 06 R-7)*.
-- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`) — *8회차 추가 (중복 재시도 방지)*
-  - **10회차**: 새 Job(`PENDING`)을 검사 버튼과 같은 큐 · Task 로 실행한다 (`202`, 응답 `status` 는 접수 시점 값). 큐 등록 실패 시 `503 QUEUE_UNAVAILABLE`. `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내며, 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
+- **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`). 이미 검토한 결과는 `409` (`ALREADY_REVIEWED`) — 두 관리자가 동시에 보내도 먼저 온 1건만 저장, 정정은 Admin 에서.
+- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`, 중복 재시도 방지)
+  - 새 Job(`PENDING`)을 검사 버튼과 같은 큐 · Task 로 실행한다 (`202`, 응답 `status` 는 접수 시점 값). 큐 등록 실패 시 `503 QUEUE_UNAVAILABLE`. `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내며, 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
   - **동시 재시도 · 멈춘 작업**: 원래 Job 행을 잠그고 확인하므로 동시에 여러 번 요청해도 새 Job 은 1개다 (나머지 `409`). `RUNNING` 에 멈춘 Job 은 `python manage.py fail_stuck_jobs` 로 `FAILED`(`STUCK_JOB`)로 바꾼 뒤 재시도한다 (`--dry-run` 으로 대상 먼저 확인, 기본 30분 초과만).
 
 ---
@@ -96,7 +96,7 @@
 
 ---
 
-## 4. 회원가입 · JWT 인증 API (5회차 · 2026-12-11 JWT 전환)
+## 4. 회원가입 · JWT 인증 API
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
 - **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(토큰 없이 호출)*
@@ -123,7 +123,7 @@
 
 ---
 
-## 5. API별 인증 및 접근 권한 요약 (5회차 보완)
+## 5. API별 인증 및 접근 권한 요약
 
 > `A-01` · `A-02` · `A-03` 외 모든 API 는 `Authorization: Bearer <access>` 헤더가 필요하다 (`api.js` `apiFetch()` 가 자동 첨부). 헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다 — `/admin/` 의 세션 · CSRF 보호는 그대로 둔다.
 
@@ -136,7 +136,7 @@
 
 ---
 
-## 6. FastAPI 내부 AI 추론 API 상세 명세 (7회차 추가)
+## 6. FastAPI 내부 AI 추론 API 상세 명세
 
 > 브라우저는 FastAPI(`http://127.0.0.1:8001`)를 직접 호출하지 않으며, Django 서버(`drf/kimchi/ai_client.py` `call_fastapi_predict()`, `services.py` `execute_inspection()`에서 호출)만 내부 HTTP로 호출한다. FastAPI는 순수 객체검출 추론과 이미지 품질 지표 산출만 전담하며, OK/NG/UNKNOWN 판정 및 DB 저장은 Django가 전담한다.
 
@@ -159,8 +159,8 @@
 
 ### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
 - **참조 기능 ID**: `F-003` (AI 검사 시작)
-- **Request**: `multipart/form-data`, `file` 필드에 검사 이미지 1장 (`jpg`/`jpeg`/`png`, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
-- **추론 설정 (교과 8 Final 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
+- **Request**: `multipart/form-data`, `file` 필드에 검사 사진 1장 (`jpg`/`jpeg`/`png`, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
+- **추론 설정 (학습 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
 - **Response (`200 OK`)**:
   ```json
   {
@@ -194,7 +194,7 @@
 
 ## 7. API별 구현 위치 및 실제 호출 검증
 
-> 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. `I-01` · `I-05` · `R-03`은 10회차 비동기 구성(Django + Redis + Celery Worker + FastAPI)에서 다시 호출한 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
+> 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. `I-01` · `I-05` · `R-03`은 비동기 구성(Django + Redis + Celery Worker + FastAPI)에서 호출한 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
 
 ### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
 
@@ -259,7 +259,7 @@
 
 #### `A-02` `POST` `/api/v1/auth/login/`
 
-- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LoginView · 결과 200 OK · 2026-12-10 로컬 호출 (세션 방식 당시 응답 — 2026-12-11 부터는 아래처럼 `access` · `refresh` · `user` 로 감싼다)
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LoginView · 결과 200 OK · 2026-12-11 로컬 실서버
 
 요청:
 
@@ -270,7 +270,7 @@
 }
 ```
 
-응답 (2026-12-11 JWT 전환 후):
+응답:
 
 ```json
 {
@@ -335,7 +335,7 @@
 #### `A-05` `GET` `/api/v1/auth/me/`
 
 - 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · MeView · 결과 200 OK · 2026-12-10 로컬 호출
-- 비고: 2026-12-11 부터 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출 (화면 접근 확인 · 이름 · 관리자 메뉴)
+- 비고: 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출 (화면 접근 확인 · 이름 · 관리자 메뉴)
 
 요청:
 
@@ -365,7 +365,7 @@
 
 #### `A-06` `POST` `/api/v1/auth/logout/`
 
-- 요구사항 FR-03 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LogoutView · 결과 205 Reset Content · 2026-12-11 로컬 실서버(화면 F12) — 12-10 세션 방식 당시는 본문 없이 `204`
+- 요구사항 FR-03 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LogoutView · 결과 205 Reset Content · 2026-12-11 로컬 실서버(화면 F12)
 - 비고: 공통 헤더 로그아웃 버튼 (`api.js`)
 
 요청:
@@ -463,7 +463,7 @@
 
 #### `I-01` `POST` `/api/v1/inspections/`
 
-- 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 10회차 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
+- 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
 
 비동기 응답 (`202`, 기본):
 
@@ -582,8 +582,8 @@
 #### `I-05` `GET` `/api/v1/jobs/{job_id}/`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
-- 비고: 10회차 — `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
-- 응답 `durations_ms` (10회차): Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
+- 비고: `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
+- 응답 `durations_ms`: Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
 
 요청:
 
@@ -712,7 +712,7 @@
 }
 ```
 
-특이사항이 있을 때 `issues` 한 줄 (2026-12-11 로컬 확인, 판정보류를 관리자가 NG 로 확정한 경우):
+특이사항이 있을 때 `issues` 한 줄 (판정보류를 관리자가 NG 로 정한 경우):
 
 ```json
 {
