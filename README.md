@@ -69,12 +69,11 @@ group_3/
 │   ├── manage.py
 │   ├── requirements.txt
 │   ├── mysite/                          # settings.py, urls.py
-│   ├── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
-│   │   ├── models.py, serializers.py, services.py, lakehouse.py
-│   │   ├── api_views.py, api_dashboard.py, api_urls.py, views.py
-│   │   ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
-│   │   └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
-│   └── ai_gateway/                      # AI 서빙 연동 게이트웨이 앱
+│   └── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
+│       ├── models.py, serializers.py, services.py, lakehouse.py
+│       ├── api_views.py, api_dashboard.py, api_urls.py, views.py
+│       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
+│       └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
 ├── ai-server/                           # 7회차 FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25 + OpenCV)
 │   ├── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
