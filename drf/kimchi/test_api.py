@@ -192,6 +192,18 @@ class JWTAuthTest(APITestCase):
         self.bearer(self.access)
         self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_200_OK)
 
+    def test_login_updates_last_login(self):
+        """세션 login() 대신 토큰을 발급해도 마지막 로그인 시각(last_login)은 갱신된다."""
+        self.worker.last_login = None
+        self.worker.save(update_fields=["last_login"])
+        self.client.credentials()
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.worker.refresh_from_db()
+        self.assertIsNotNone(self.worker.last_login)
+
     def test_stale_token_does_not_block_login(self):
         self.bearer("expired.or.broken")
         res = self.client.post(

@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 
 from django.conf import settings
+from django.contrib.auth.models import update_last_login
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -123,6 +124,8 @@ class LoginView(APIView):
             )
 
         refresh = RefreshToken.for_user(user)
+        # 세션 login() 이 해 주던 마지막 로그인 시각 갱신을 토큰 발급 때 직접 한다 (관리자 화면 · 계정 관리용)
+        update_last_login(None, user)
         return Response(
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserMeSerializer(user).data},
             status=status.HTTP_200_OK,

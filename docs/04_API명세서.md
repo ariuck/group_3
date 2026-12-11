@@ -102,7 +102,7 @@
 - **Request**: `{ "username": "worker01", "password": "********" }` *(토큰 없이 호출 — 남은 토큰이 있어도 보지 않는다)*
 - **Response (`200 OK`)**: `{ "access": "<JWT>", "refresh": "<JWT>", "user": { "id": 3, "username": "worker01", "is_staff": false, "approval_status": "APPROVED", "assigned_lines": [...] } }` (세션 쿠키는 만들지 않는다)
 - **브라우저 저장**: `auth.js` → `saveTokens()` 가 `localStorage` 의 `access_token` · `refresh_token` 에 저장 (교육용 저장 방식 — 운영은 HttpOnly 쿠키 검토)
-- **구현**: 승인 대기 · 반려 사유를 구분하려고 `TokenObtainPairView` 대신 기존 `LoginView` 에서 `RefreshToken.for_user()` 로 발급
+- **구현**: 승인 대기 · 반려 사유를 구분하려고 `TokenObtainPairView` 대신 기존 `LoginView` 에서 `RefreshToken.for_user()` 로 발급. 세션 `login()` 이 해 주던 마지막 로그인 시각(`last_login`) 갱신은 `update_last_login()` 으로 직접 한다
 - **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분)
 
 ### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
