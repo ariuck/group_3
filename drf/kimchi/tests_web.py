@@ -1,4 +1,4 @@
-"""6회차 화면(SCR-01 ~ SCR-08) 필수 HTML ID · JWT 화면 접근 확인 구조 테스트.
+"""화면(SCR-01 ~ SCR-08) 필수 HTML ID · JWT 화면 접근 확인 구조 테스트.
 
 화면은 데이터 없는 틀만 내려주고 api.js 가 토큰으로 /api/v1/auth/me/ 를 불러 접근을 확인한다.
 실제 데이터 차단(401 · 403)은 API 테스트(test_api · JWTAuthTest)가 확인한다.

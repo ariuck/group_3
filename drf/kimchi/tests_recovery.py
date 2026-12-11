@@ -1,4 +1,4 @@
-"""10회차 검수에서 찾은 예외 상황 테스트 — 활성 기준 전환 · 동시 재시도 · 멈춘 Job 정리."""
+"""검수에서 찾은 예외 상황 테스트 — 활성 기준 전환 · 동시 재시도 · 멈춘 Job 정리."""
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch

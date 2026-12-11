@@ -1,4 +1,4 @@
-"""7회차 FastAPI 배추 이물검출 AI 서빙 서버 (순수 추론 · 이미지 품질 지표 전담).
+"""FastAPI 배추 이물검출 AI 서빙 서버 (순수 추론 · 이미지 품질 지표 전담).
 
 실행:
     cd ai-server
@@ -27,7 +27,7 @@ FALLBACK_WEIGHT = BASE_DIR.parent / "ai" / "subject8" / "models" / "final" / "fi
 MODEL_KEY = os.environ.get("AI_MODEL_KEY", "yolo11s_cabbage")
 MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
-# 교과 8 Final(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
+# 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 실제 촬영본 4848×2704 약 3MB
 # 흐림 점수는 가로 1280 으로 줄인 흑백 이미지에서 계산한다.
@@ -45,7 +45,7 @@ def quality_metrics(img):
     blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
     return mean_brightness, blur_score
 
-# 교과 7·8 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
+# 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
 CLASS_NAMES = {
     0: "leaf_paper",
     1: "plastic_stone_metal",
@@ -133,7 +133,7 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     # async def 가 아닌 일반 def: FastAPI 가 스레드풀에서 실행한다.
     # 이미지 디코딩·YOLO 추론은 수 초 동안 CPU/GPU 를 붙잡는 동기 작업이라, async def 안에서 돌리면
     # 이벤트 루프가 멈춰 그동안 /health 등 다른 요청이 전혀 처리되지 않는다. 추론 동시 실행은 state.lock 이 막는다.
-    # 10회차: Django 가 보낸 X-Job-ID 헤더를 로그에만 남긴다 (같은 검사를 Django · Worker 로그와 잇기 위함).
+    # Django 가 보낸 X-Job-ID 헤더를 로그에만 남긴다 (같은 검사를 Django · Worker 로그와 잇기 위함).
     job_id = (x_job_id or "-")[:64]
     t_recv = time.perf_counter()
     logger.info("event=predict.received job_id=%s", job_id)

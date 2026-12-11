@@ -89,9 +89,9 @@ DATABASES = {
     }
 }
 
-# 운영 DB = PostgreSQL (9회차 전환). drf/.env 에 POSTGRES_DB 가 있으면 PostgreSQL 을 쓰고,
+# 운영 DB = PostgreSQL. drf/.env 에 POSTGRES_DB 가 있으면 PostgreSQL 을 쓰고,
 # 없으면 위 sqlite3 로 동작한다 (PostgreSQL 이 없는 PC 에서 테스트만 돌릴 때).
-# 9회차: 앱은 postgres 슈퍼유저로 접속하지 않으므로 계정 · 비밀번호는 기본값 없이 .env 에서 반드시 읽는다.
+# 앱은 postgres 슈퍼유저로 접속하지 않으므로 계정 · 비밀번호는 기본값 없이 .env 에서 반드시 읽는다.
 if os.environ.get('POSTGRES_DB'):
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.postgresql',
@@ -111,7 +111,7 @@ LOGIN_URL = '/login/'
 # STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
 LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
-# 7회차 FastAPI AI 추론 서버 (내부 HTTP 동기 호출)
+# FastAPI AI 추론 서버 (내부 HTTP 동기 호출)
 AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
 # 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
@@ -120,9 +120,9 @@ AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') =
 # manage.py test 실행 여부 (테스트에서는 Celery 작업을 큐 없이 바로 실행하고, 로그를 줄인다)
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
-# 10회차 비동기 검사 (Redis + Celery)
+# 비동기 검사 (Redis + Celery)
 # True: 검사 요청을 DB 에 PENDING 으로 저장 → Redis 큐 등록 → 202 응답, Celery Worker 가 추론 · 저장.
-# False: 9회차까지의 동기 처리 (요청 안에서 추론 · 저장 후 201). 동기/비동기 시간 비교용으로만 남겨 둔다.
+# False: 동기 처리 (요청 안에서 추론 · 저장 후 201). 동기/비동기 시간 비교용으로만 남겨 둔다.
 INSPECTION_ASYNC = os.environ.get('INSPECTION_ASYNC', '1') == '1'
 
 # Celery: 브로커 = Redis. 작업 상태 · 결과는 PostgreSQL(InspectionJob)에 저장하므로 결과 백엔드는 쓰지 않는다.
@@ -137,7 +137,7 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Wo
 CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
 CELERY_TASK_EAGER_PROPAGATES = TESTING
 
-# 10회차 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
+# 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'CRITICAL' if TESTING else 'INFO')   # 테스트는 실패 시나리오 로그를 숨김 (assertLogs 로 확인)
 LOGGING = {
     'version': 1,
@@ -207,7 +207,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-# 인증: JWT (5회차 설계 기준, 2026-12-11 팀 결정으로 세션에서 되돌림)
+# 인증: JWT
 # - /api/v1/ 은 JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
 #   헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다.
 # - 화면(템플릿) 접근도 api.js 가 같은 토큰으로 /api/v1/auth/me/ 를 불러 확인한다 (kimchi/views.py).

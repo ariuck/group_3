@@ -113,7 +113,7 @@ class AuthAPITest(APITestCase):
 
 
 class JWTAuthTest(APITestCase):
-    """5회차 STEP 06 · 07 · 09 · 10 완료 기준 — 토큰 검증 · 재발급 · 401/403 구분."""
+    """JWT — 토큰 검증 · 재발급 · 401/403 구분."""
 
     def setUp(self):
         self.worker = User.objects.create_user(

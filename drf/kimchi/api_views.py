@@ -188,7 +188,7 @@ class LogoutView(APIView):
     """A-06 로그아웃 — 보낸 Refresh 를 Simple JWT 블랙리스트에 올려 더 이상 재발급(A-03)에 못 쓰게 한다.
 
     요청: {"refresh": "<JWT>"} (Authorization: Bearer <access> 필요) → 205 Reset Content.
-    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens(), 5회차 STEP 10).
+    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens()).
     이미 발급된 Access 는 만료(30분)까지는 남는다 — JWT 특성이라 Access 수명을 짧게 둔다.
     """
 
@@ -296,11 +296,11 @@ class InspectionCreateView(APIView):
         manual_allowed = getattr(settings, "AI_ALLOW_MANUAL_DETECTIONS", False)
 
         if uploaded is not None:
-            # 실제 AI 경로: 이미지 저장 → Job(PENDING) 저장 → [10회차] Redis 큐 등록 후 202 / [동기] 바로 추론 · 저장
+            # 실제 AI 경로: 이미지 저장 → Job(PENDING) 저장 → [비동기] Redis 큐 등록 후 202 / [동기] 바로 추론 · 저장
             if uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
                 return error_response(
                     "IMAGE_TOO_LARGE",
-                    "검사 이미지는 20MB 이하만 가능합니다.",
+                    "검사 사진은 20MB 이하만 가능합니다.",
                     status.HTTP_400_BAD_REQUEST,
                 )
             run_async = settings.INSPECTION_ASYNC
@@ -367,7 +367,7 @@ class InspectionCreateView(APIView):
         elif any(k in request.data for k in MANUAL_INPUT_FIELDS):
             return error_response(
                 "MANUAL_INPUT_DISABLED",
-                "검출 결과를 직접 입력할 수 없습니다. 검사 이미지를 보내 주세요.",
+                "검출 결과를 직접 입력할 수 없습니다. 검사 사진을 보내 주세요.",
                 status.HTTP_400_BAD_REQUEST,
             )
         else:
@@ -489,7 +489,7 @@ class JobDetailView(APIView):
                 "담당 라인이 아닙니다.",
                 status.HTTP_403_FORBIDDEN,
             )
-        # 10회차: 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
+        # 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
         log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
 
@@ -615,7 +615,7 @@ class JobRetryView(APIView):
         log_event(logger, "job.retry.created", job_id=new_job.id, retry_of=job.id, status=new_job.status)
         # 저장해 둔 같은 이미지(input_ref)를 다시 추론한다. 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND).
         if settings.INSPECTION_ASYNC:
-            # 10회차: 검사 버튼과 같은 큐 · Task 로 실행 (Worker 가 처리)
+            # 검사 버튼과 같은 큐 · Task 로 실행 (Worker 가 처리)
             if not enqueue_inspection_job(new_job):
                 return Response(
                     {

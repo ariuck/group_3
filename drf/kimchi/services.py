@@ -94,12 +94,12 @@ def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
     return decision, predicted_label, top_confidence, reasons, storable
 
 
-# ── 7회차: 검사 이미지 보관 (MEDIA_ROOT/inspect/) ──────────────
+# ── 검사 사진 보관 (MEDIA_ROOT/inspect/) ──────────────
 INSPECT_IMAGE_DIR = "inspect"
 
 
 def save_inspection_image(device, file_bytes, original_name):
-    """업로드된 검사 이미지를 MEDIA_ROOT/inspect/ 에 저장하고 input_ref(MEDIA_ROOT 기준 경로)를 돌려준다.
+    """업로드된 검사 사진을 MEDIA_ROOT/inspect/ 에 저장하고 input_ref(MEDIA_ROOT 기준 경로)를 돌려준다.
 
     파일명은 서버가 만든다 (장치 ID · 시각 · 난수) — 사용자 파일명을 경로로 쓰지 않는다.
     """
@@ -112,7 +112,7 @@ def save_inspection_image(device, file_bytes, original_name):
 
 
 def read_inspection_image(input_ref):
-    """Django 가 저장한 검사 이미지를 읽는다. 없거나 MEDIA_ROOT 밖을 가리키면 None."""
+    """Django 가 저장한 검사 사진을 읽는다. 없거나 MEDIA_ROOT 밖을 가리키면 None."""
     name = (input_ref or "").strip()
     if name.startswith("media/"):
         name = name[len("media/"):]
@@ -156,7 +156,7 @@ def execute_inspection(
 ):
     """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장.
 
-    9회차까지는 View 가 직접 호출했고(동기), 10회차부터는 Celery Task(kimchi.tasks.run_inspection_job)가
+    동기 모드에서는 View 가 직접 호출하고, 비동기 모드에서는 Celery Task(kimchi.tasks.run_inspection_job)가
     호출한다. 이 함수의 FastAPI 호출 · 판정 · 저장 규칙은 그대로 재사용한다.
     timings: 호출한 쪽이 잰 구간 시간(ms) — 예: {"queue_wait": 35.2}. 끝나면 Job.durations_ms 에 함께 저장한다.
 
@@ -186,7 +186,7 @@ def execute_inspection(
     if simulate_error:
         return _fail_job(job, simulate_error, {**timings, "run": ms_since(t_run)})
 
-    # 7회차: 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
+    # 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
     if raw_detections is None:
         if image_bytes is None:
             image_bytes = read_inspection_image(input_ref)
