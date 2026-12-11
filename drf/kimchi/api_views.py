@@ -188,7 +188,7 @@ class LogoutView(APIView):
     """A-06 로그아웃 — 보낸 Refresh 를 Simple JWT 블랙리스트에 올려 더 이상 재발급(A-03)에 못 쓰게 한다.
 
     요청: {"refresh": "<JWT>"} (Authorization: Bearer <access> 필요) → 205 Reset Content.
-    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens(), 5회차 STEP 10).
+    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens()).
     이미 발급된 Access 는 만료(30분)까지는 남는다 — JWT 특성이라 Access 수명을 짧게 둔다.
     """
 
@@ -296,11 +296,11 @@ class InspectionCreateView(APIView):
         manual_allowed = getattr(settings, "AI_ALLOW_MANUAL_DETECTIONS", False)
 
         if uploaded is not None:
-            # 실제 AI 경로: 이미지 저장 → Job(PENDING) 저장 → [10회차] Redis 큐 등록 후 202 / [동기] 바로 추론 · 저장
+            # 실제 AI 경로: 이미지 저장 → Job(PENDING) 저장 → [비동기] Redis 큐 등록 후 202 / [동기] 바로 추론 · 저장
             if uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
                 return error_response(
                     "IMAGE_TOO_LARGE",
-                    "검사 이미지는 20MB 이하만 가능합니다.",
+                    "검사 사진은 20MB 이하만 가능합니다.",
                     status.HTTP_400_BAD_REQUEST,
                 )
             run_async = settings.INSPECTION_ASYNC
@@ -367,7 +367,7 @@ class InspectionCreateView(APIView):
         elif any(k in request.data for k in MANUAL_INPUT_FIELDS):
             return error_response(
                 "MANUAL_INPUT_DISABLED",
-                "검출 결과를 직접 입력할 수 없습니다. 검사 이미지를 보내 주세요.",
+                "검출 결과를 직접 입력할 수 없습니다. 검사 사진을 보내 주세요.",
                 status.HTTP_400_BAD_REQUEST,
             )
         else:
@@ -489,7 +489,7 @@ class JobDetailView(APIView):
                 "담당 라인이 아닙니다.",
                 status.HTTP_403_FORBIDDEN,
             )
-        # 10회차: 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
+        # 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
         log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
 
@@ -562,11 +562,22 @@ class EventReviewView(APIView):
         )
         serializer = EventReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        ev.final_decision = serializer.validated_data["final_decision"]
-        ev.review_reason = serializer.validated_data["review_reason"]
-        ev.reviewed_by = request.user
-        ev.reviewed_at = timezone.now()
-        ev.save(update_fields=["final_decision", "review_reason", "reviewed_by", "reviewed_at"])
+        # 이미 검토한 결과는 API 로 덮어쓰지 않는다 (누가 · 왜 바꿨는지 기록이 사라지므로). 정정은 Admin 에서 하고,
+        # Admin 이 변경 이력을 남긴다. "아직 검토 전" 확인과 저장을 UPDATE 한 번으로 해서 두 관리자가 동시에
+        # 눌러도 먼저 도착한 한 명만 저장되고 나머지는 409 를 받는다.
+        saved = InferenceEvent.objects.filter(pk=ev.pk, final_decision__isnull=True).update(
+            final_decision=serializer.validated_data["final_decision"],
+            review_reason=serializer.validated_data["review_reason"],
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+        )
+        if not saved:
+            return error_response(
+                "ALREADY_REVIEWED",
+                "이미 검토한 판정입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                status.HTTP_409_CONFLICT,
+            )
+        ev.refresh_from_db()
         return Response(InferenceEventSerializer(ev).data, status=status.HTTP_200_OK)
 
 
@@ -604,7 +615,7 @@ class JobRetryView(APIView):
         log_event(logger, "job.retry.created", job_id=new_job.id, retry_of=job.id, status=new_job.status)
         # 저장해 둔 같은 이미지(input_ref)를 다시 추론한다. 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND).
         if settings.INSPECTION_ASYNC:
-            # 10회차: 검사 버튼과 같은 큐 · Task 로 실행 (Worker 가 처리)
+            # 검사 버튼과 같은 큐 · Task 로 실행 (Worker 가 처리)
             if not enqueue_inspection_job(new_job):
                 return Response(
                     {
@@ -685,9 +696,17 @@ class HandoverConfirmView(APIView):
 
     def post(self, request, pk):
         note_obj = get_object_or_404(HandoverNote.objects.select_related("device"), pk=pk)
-        note_obj.confirmed_by = request.user
-        note_obj.confirmed_at = timezone.now()
-        note_obj.save(update_fields=["confirmed_by", "confirmed_at"])
+        # 확인 기록(누가 · 언제)은 한 번만 남긴다 — 검토(R-02)와 같은 방식, 정정은 Admin 에서
+        saved = HandoverNote.objects.filter(pk=note_obj.pk, confirmed_at__isnull=True).update(
+            confirmed_by=request.user, confirmed_at=timezone.now(),
+        )
+        if not saved:
+            return error_response(
+                "ALREADY_CONFIRMED",
+                "이미 확인한 인수인계입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                status.HTTP_409_CONFLICT,
+            )
+        note_obj.refresh_from_db()
         return Response(HandoverNoteSerializer(note_obj).data, status=status.HTTP_200_OK)
 
 

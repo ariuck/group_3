@@ -25,9 +25,9 @@
   <div class="card"><div class="k">전체 검사</div><div id="ho-total" class="v">0</div></div>
   <div class="card"><div class="k">정상 (OK)</div><div id="ho-ok" class="v">0</div></div>
   <div class="card"><div class="k">불량 (NG)</div><div id="ho-ng" class="v">0</div></div>
-  <div class="card"><div class="k">판정보류</div><div id="ho-unk" class="v">0</div></div>
+  <div class="card"><div class="k">판정보류</div><div id="ho-unk" class="v">0</div><div id="ho-unk-open" class="open-left"></div></div>
   <div class="card"><div class="k">불량 판정률</div><div id="ho-rate" class="v">-</div></div>
-  <div class="card"><div class="k">작업 실패</div><div id="ho-fail" class="v">0</div></div>
+  <div class="card"><div class="k">작업 실패</div><div id="ho-fail" class="v">0</div><div id="ho-fail-open" class="open-left"></div></div>
 </div>
 
 <div class="grid-2">
@@ -46,8 +46,8 @@
       <a href="/review/" class="staff-only" hidden>판정 검토로 이동 →</a>
     </div>
     <table style="margin-top:8px;">
-      <thead><tr><th>시각</th><th>구분</th><th>장치</th><th>내용</th></tr></thead>
-      <tbody id="handover-issues"><tr><td colspan="4" class="muted">특이사항 없음</td></tr></tbody>
+      <thead><tr><th>시각</th><th>구분</th><th>장치</th><th>내용</th><th>처리</th></tr></thead>
+      <tbody id="handover-issues"><tr><td colspan="5" class="muted">특이사항 없음</td></tr></tbody>
     </table>
   </div>
 </div>

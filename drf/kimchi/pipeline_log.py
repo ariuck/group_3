@@ -1,4 +1,4 @@
-"""10회차 AI 검사 파이프라인 로그 — 한 줄 key=value 형식.
+"""AI 검사 파이프라인 로그 — 한 줄 key=value 형식.
 
 같은 검사는 job_id 로 Django · Celery Worker · FastAPI 로그를 이어 본다.
 Job 이 만들어지기 전에는 request_id(InspectionJob.request_id 로 저장되는 값)로 연결한다.

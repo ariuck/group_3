@@ -245,7 +245,7 @@ function renderRecent(events) {
   });
 }
 
-/* 10회차: 202 접수 후 GET /api/v1/jobs/{id}/ (I-05)를 반복 조회해 상태를 표시한다. */
+/* 202 접수 후 GET /api/v1/jobs/{id}/ (I-05)를 반복 조회해 상태를 표시한다. */
 const JOB_POLL_INTERVAL_MS = 1000;
 const JOB_POLL_TIMEOUT_MS = 60000;   // 이 시간 동안 끝나지 않으면 조회만 멈춘다 (작업은 서버에 남아 있음)
 const JOB_STATUS_LABEL = { PENDING: "대기 중", RUNNING: "처리 중", SUCCESS: "완료", FAILED: "실패" };
@@ -358,7 +358,7 @@ document.addEventListener("DOMContentLoaded", () => {
       setMsg(msg, "검사할 장치를 선택하세요.");
       return;
     }
-    // 7회차: 실제 이미지가 있어야 검사한다 (이미지 없이 OK 로 저장하는 Mock 경로 제거)
+    // 실제 사진이 있어야 검사한다 (이미지 없이 OK 로 저장하는 Mock 경로 제거)
     const fileInput = document.getElementById("inspection-file");
     const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
     if (!file) {
@@ -380,7 +380,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else if (res.status === "FAILED") {
         setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
       } else if (res.job_id) {
-        // 10회차 비동기: 202 접수 → 작업 상태 반복 조회 → 완료되면 결과 조회
+        // 비동기: 202 접수 → 작업 상태 반복 조회 → 완료되면 결과 조회
         const job = await pollJob(res.job_id, msg);
         if (!job) {
           setMsg(msg, `처리가 늦어지고 있습니다. 판정 이력에서 나중에 확인하세요. (작업 ${String(res.job_id).slice(0, 8)})`);

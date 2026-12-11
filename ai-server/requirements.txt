@@ -1,5 +1,5 @@
-# ai-server (7회차 FastAPI 배추 이물검출 AI 서빙)
-# 교과 8 검증 버전 기준 (Python 3.14)
+# ai-server (FastAPI 배추 이물검출 AI 서빙)
+# 모델 학습 검증 버전 기준 (Python 3.14)
 fastapi==0.150.0
 uvicorn[standard]==0.54.0
 python-multipart>=0.0.20

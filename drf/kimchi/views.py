@@ -1,23 +1,14 @@
 """kimchi 앱 화면 뷰 (SCR-01 ~ SCR-08). 데이터는 각 화면이 /api/v1/ 을 불러 채운다.
 
-인증은 JWT (5회차 설계 기준): 화면 HTML 은 데이터가 없는 틀만 내려주고,
+인증은 JWT: 화면 HTML 은 데이터가 없는 틀만 내려주고,
 static/kimchi/js/api.js 가 localStorage 의 토큰으로 GET /api/v1/auth/me/ 를 불러
 - 토큰 없음 · 만료 → /login/ 이동
 - 관리자 화면(data-auth="staff")인데 is_staff=False → /inspection/ 이동
 - 사용자 이름 · 관리자 메뉴 표시
 를 처리한다. 실제 데이터 권한은 각 API 가 JWT 로 다시 검사한다 (화면 제어 ≠ 서버 권한).
-/admin/ 은 Django 기본 관리자 사이트라 세션 로그인을 따로 쓴다.
+/admin/ 은 Django 기본 관리 화면이라 세션 로그인을 따로 쓴다.
 """
 from django.shortcuts import redirect, render
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-
-
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def index(request):
-    return Response({"app": "kimchi", "message": "Hello, world. You're at the kimchi index."})
 
 
 def root_redirect(request):

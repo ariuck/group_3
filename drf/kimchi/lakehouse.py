@@ -59,7 +59,7 @@ def _jsonl(path: Path, rows):
 
 
 def extract_bronze(out: Path) -> dict:
-    """운영 DB → 원본 그대로(JSONL). 장치 · 모델 정보도 함께 꺼낸다 (가이드: device_id · ai_model_id 누락 주의)."""
+    """운영 DB → 원본 그대로(JSONL). 장치 · 모델 정보도 함께 꺼낸다 (device_id · ai_model_id 누락 주의)."""
     events = (
         InferenceEvent.objects.order_by("id")
         .values(

@@ -1,9 +1,9 @@
-"""10회차 비동기 AI 검사 — Celery Task (Worker 가 실행) 와 작업 등록 함수 (Django View 가 호출).
+"""비동기 AI 검사 — Celery Task (Worker 가 실행) 와 작업 등록 함수 (Django View 가 호출).
 
 역할 분리
 - View(api_views.py): 입력 · 권한 확인, 이미지 저장, Job(PENDING) 저장, enqueue_inspection_job() 로 큐 등록, 202 응답
 - Task(이 파일): job_id 로 Job 을 꺼내 PENDING → RUNNING 으로 바꾸고, 기존 services.execute_inspection() 호출
-- Service(services.py): FastAPI 호출 · 판정 · 결과 저장 (9회차 동기 처리와 같은 함수, 저장은 여기 한 곳에서만)
+- Service(services.py): FastAPI 호출 · 판정 · 결과 저장 (동기 처리와 같은 함수, 저장은 여기 한 곳에서만)
 
 큐(Redis)에는 job_id 문자열만 보낸다. 이미지 · 요청 객체는 보내지 않고, Worker 가 DB 에서 다시 읽는다.
 """

@@ -12,7 +12,7 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Prefetch
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
@@ -94,12 +94,12 @@ def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
     return decision, predicted_label, top_confidence, reasons, storable
 
 
-# ── 7회차: 검사 이미지 보관 (MEDIA_ROOT/inspect/) ──────────────
+# ── 검사 사진 보관 (MEDIA_ROOT/inspect/) ──────────────
 INSPECT_IMAGE_DIR = "inspect"
 
 
 def save_inspection_image(device, file_bytes, original_name):
-    """업로드된 검사 이미지를 MEDIA_ROOT/inspect/ 에 저장하고 input_ref(MEDIA_ROOT 기준 경로)를 돌려준다.
+    """업로드된 검사 사진을 MEDIA_ROOT/inspect/ 에 저장하고 input_ref(MEDIA_ROOT 기준 경로)를 돌려준다.
 
     파일명은 서버가 만든다 (장치 ID · 시각 · 난수) — 사용자 파일명을 경로로 쓰지 않는다.
     """
@@ -112,7 +112,7 @@ def save_inspection_image(device, file_bytes, original_name):
 
 
 def read_inspection_image(input_ref):
-    """Django 가 저장한 검사 이미지를 읽는다. 없거나 MEDIA_ROOT 밖을 가리키면 None."""
+    """Django 가 저장한 검사 사진을 읽는다. 없거나 MEDIA_ROOT 밖을 가리키면 None."""
     name = (input_ref or "").strip()
     if name.startswith("media/"):
         name = name[len("media/"):]
@@ -156,7 +156,7 @@ def execute_inspection(
 ):
     """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장.
 
-    9회차까지는 View 가 직접 호출했고(동기), 10회차부터는 Celery Task(kimchi.tasks.run_inspection_job)가
+    동기 모드에서는 View 가 직접 호출하고, 비동기 모드에서는 Celery Task(kimchi.tasks.run_inspection_job)가
     호출한다. 이 함수의 FastAPI 호출 · 판정 · 저장 규칙은 그대로 재사용한다.
     timings: 호출한 쪽이 잰 구간 시간(ms) — 예: {"queue_wait": 35.2}. 끝나면 Job.durations_ms 에 함께 저장한다.
 
@@ -186,7 +186,7 @@ def execute_inspection(
     if simulate_error:
         return _fail_job(job, simulate_error, {**timings, "run": ms_since(t_run)})
 
-    # 7회차: 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
+    # 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
     if raw_detections is None:
         if image_bytes is None:
             image_bytes = read_inspection_image(input_ref)
@@ -232,8 +232,9 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
     classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}
 
     raw_detections = raw_detections or []
-    details = details if details is not None else {"inference_ms": 25.0}
-    ai_http_ms = ai_http_ms if ai_http_ms is not None else 120
+    # 시간을 모르면(테스트 · 시뮬레이터 입력) 지어내지 않고 비워 둔다. 예전 기본값(inference 25 · ai_http 120ms)은
+    # 대시보드 평균(KPI-08)에 실제 측정값처럼 섞였다. 비운 값은 Mart 집계에서 건수 · 평균에서 빠진다.
+    details = details if details is not None else {}
 
     decision, predicted_label, top_confidence, reasons, storable = evaluate_detections(
         raw_detections, rule, classes_by_id, details=details
@@ -276,7 +277,9 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
 
     job.status = InspectionJob.Status.SUCCESS
     # total(전체 처리 시간)은 커밋 후 execute_inspection 이 실제 측정값으로 채운다 (예전: ai_http + 15 추정값)
-    job.durations_ms = {**(job.durations_ms or {}), "ai_http": ai_http_ms}
+    job.durations_ms = {**(job.durations_ms or {})}
+    if ai_http_ms is not None:
+        job.durations_ms["ai_http"] = ai_http_ms
     job.save(update_fields=["status", "durations_ms"])
 
     device.last_seen_at = now
@@ -291,13 +294,17 @@ def build_handover_report(target_date, shift, line_name):
     # 그 교대의 KST 8시간 범위만 DB 에서 읽는다 (라인 전체 이력을 읽지 않음)
     shift_events = list(
         filter_by_shift(
-            InferenceEvent.objects.select_related("job__device").filter(job__device__line_name=line_name),
+            InferenceEvent.objects.select_related("job__device", "reviewed_by").filter(
+                job__device__line_name=line_name
+            ),
             "captured_at", target_date, shift,
         )
     )
     shift_jobs = list(
         filter_by_shift(
-            InspectionJob.objects.select_related("device").filter(device__line_name=line_name),
+            InspectionJob.objects.select_related("device")
+            .prefetch_related(Prefetch("retries", queryset=InspectionJob.objects.select_related("user")))
+            .filter(device__line_name=line_name),
             "created_at", target_date, shift,
         )
     )
@@ -328,29 +335,40 @@ def build_handover_report(target_date, shift, line_name):
         for (cid, label), cnt in defect_counter.most_common(3)
     ]
 
+    # 특이사항은 교대 기록이라 AI 판정 · 실패 그대로 남기고, 관리자가 이미 처리했는지(status)를 같이 보여 준다.
+    # OPEN = 아직 처리 안 함 · REVIEWED = 판정 검토로 최종 확정(result = OK/NG) · RETRIED = 재시도함(result = 새 Job 상태)
     issues = []
     for ev in shift_events:
         if ev.decision == InferenceEvent.Decision.UNKNOWN:
             msg = "; ".join(ev.reasons) if ev.reasons else "판정보류"
+            reviewed = ev.final_decision is not None
             issues.append(
                 {
                     "time": timezone.localtime(ev.captured_at).strftime("%H:%M"),
                     "type": "UNKNOWN",
                     "device_id": ev.job.device.device_id,
                     "message": msg,
+                    "status": "REVIEWED" if reviewed else "OPEN",
+                    "result": ev.final_decision,
+                    "handled_by": ev.reviewed_by.username if reviewed and ev.reviewed_by else None,
                 }
             )
     for j in shift_jobs:
         if j.status == InspectionJob.Status.FAILED:
+            retry = next(iter(j.retries.all()), None)   # 재시도는 Job 당 1번 (R-03 409 ALREADY_RETRIED)
             issues.append(
                 {
                     "time": timezone.localtime(j.created_at).strftime("%H:%M"),
                     "type": "FAILED",
                     "device_id": j.device.device_id,
                     "message": j.error_message or "FAILED",
+                    "status": "RETRIED" if retry else "OPEN",
+                    "result": retry.status if retry else None,
+                    "handled_by": retry.user.username if retry and retry.user else None,
                 }
             )
     issues.sort(key=lambda x: (x["time"], x["type"]))
+    open_cnt = {kind: sum(1 for i in issues if i["type"] == kind and i["status"] == "OPEN") for kind in ("UNKNOWN", "FAILED")}
 
     note_obj = (
         HandoverNote.objects.select_related("written_by", "confirmed_by")
@@ -378,8 +396,10 @@ def build_handover_report(target_date, shift, line_name):
             "ok": ok_cnt,
             "ng": ng_cnt,
             "unknown": unk_cnt,
+            "unknown_open": open_cnt["UNKNOWN"],     # 판정보류 중 아직 검토 안 한 건수
             "ng_rate_pct": ng_rate_pct,
             "failed_job": failed_cnt,
+            "failed_open": open_cnt["FAILED"],       # 실패 중 아직 재시도 안 한 건수
         },
         "top_defects": top_defects,
         "issues": issues,

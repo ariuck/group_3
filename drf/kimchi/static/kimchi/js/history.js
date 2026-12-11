@@ -39,7 +39,7 @@ async function loadEventDetail(eventId) {
     } else {
       dets.forEach((d) => {
         const li = document.createElement("li");
-        li.textContent = `${d.class_label_ko} (신뢰도 ${(d.confidence * 100).toFixed(1)}%, bbox: ${(d.bbox || []).map((v) => v.toFixed(2)).join(", ")})`;
+        li.textContent = `${d.class_label_ko} (확신도 ${(d.confidence * 100).toFixed(1)}%, bbox: ${(d.bbox || []).map((v) => v.toFixed(2)).join(", ")})`;
         ul.appendChild(li);
       });
     }

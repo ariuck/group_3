@@ -4,8 +4,8 @@
  * - 재발급도 실패하면 토큰을 지우고 로그인 화면(/login/?expired=1)으로 보낸다.
  * - 403(권한 부족)은 토큰 문제가 아니므로 재발급하지 않는다.
  * - 화면 접근 확인(guardPage): <body data-auth="user|staff"> 화면은 /api/v1/auth/me/ 로 로그인 · 관리자 여부를
- *   확인한 뒤에 보여 준다. 화면 제어일 뿐이고 실제 권한은 API 가 다시 검사한다 (5회차 STEP 08).
- * localStorage 는 교육용 저장 방식(5회차 가이드) — 운영에서는 HttpOnly 쿠키 등을 검토한다.
+ *   확인한 뒤에 보여 준다. 화면 제어일 뿐이고 실제 권한은 API 가 다시 검사한다.
+ * 토큰은 localStorage 에 둔다 — 운영에서는 HttpOnly 쿠키 등을 검토한다.
  */
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
@@ -210,7 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (_) {
         // 토큰이 이미 만료됐어도 아래에서 지우고 로그인 화면으로 간다
       }
-      clearTokens();                                                     // JWT 삭제 = 로그아웃 (5회차 STEP 10)
+      clearTokens();                                                     // JWT 삭제 = 로그아웃
       window.location.href = "/login/";
     });
   }

@@ -101,6 +101,14 @@ class DecisionRuleAdmin(admin.ModelAdmin):
     list_display = ("version", "ng_threshold", "review_threshold", "is_active", "created_by", "created_at")
     list_filter = ("is_active",)
     actions = ("activate_rule",)
+    readonly_fields = ("created_by", "created_at")   # 손으로 고르지 않는다 — 저장한 관리자 · 시각이 기록된다
+
+    def save_model(self, request, obj, form, change):
+        # 판정 기준을 처음 만들 때 로그인한 관리자를 작성자로 남긴다. 수정할 때는 처음 작성자를 그대로 둔다
+        # (누가 바꿨는지는 Admin 변경 이력에 따로 남는다).
+        if not change and obj.created_by_id is None:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
 
     @admin.action(description="선택한 판정 기준을 활성 규칙으로 전환")
     def activate_rule(self, request, queryset):

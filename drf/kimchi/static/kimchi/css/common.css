@@ -129,6 +129,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .badge.NG { background: var(--ng-bg); color: var(--series-ng); }
 .badge.UNKNOWN { background: var(--unk-bg); color: var(--series-unknown); }
 .badge.FAILED { background: var(--fail-bg); color: var(--series-failed); }
+.badge.SUCCESS { background: var(--ok-bg); color: var(--series-ok); }
+.badge.PENDING, .badge.RUNNING { background: var(--unk-bg); color: var(--series-unknown); }
+
+/* 인수인계: 이미 처리한 특이사항은 흐리게, 미처리는 눈에 띄게 */
+.open-left { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.open-left.has-open { color: var(--danger-text); font-weight: 700; }
+tr.handled td:not(:last-child) { color: var(--text-secondary); }
 
 table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }

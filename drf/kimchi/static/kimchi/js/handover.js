@@ -16,6 +16,40 @@ async function loadLines() {
   });
 }
 
+// 카드 아래 "미처리 N건": 판정보류 · 실패 건수는 교대 기록이라 그대로 두고, 아직 처리할 것만 따로 보여 준다.
+function renderOpenLeft(id, total, open) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!total) { el.textContent = ""; el.classList.remove("has-open"); return; }
+  el.textContent = open ? `미처리 ${open}건` : "모두 처리됨";
+  el.classList.toggle("has-open", Boolean(open));
+}
+
+// 특이사항 "처리" 칸: OPEN → 미처리, REVIEWED → 검토 완료 → OK/NG, RETRIED → 재시도 → 새 작업 상태
+function issueStatusCell(it) {
+  const td = document.createElement("td");
+  if (!it.status || it.status === "OPEN") {
+    const span = document.createElement("span");
+    span.className = "open-left has-open";
+    span.textContent = "미처리";
+    td.appendChild(span);
+    return td;
+  }
+  const label = document.createElement("span");
+  label.textContent = it.status === "REVIEWED" ? "검토 완료 → " : "재시도 → ";
+  const badge = document.createElement("span");
+  badge.className = `badge ${it.result || ""}`;
+  badge.textContent = it.result || "-";
+  td.append(label, badge);
+  if (it.handled_by) {
+    const who = document.createElement("div");
+    who.className = "muted";
+    who.textContent = it.handled_by;
+    td.appendChild(who);
+  }
+  return td;
+}
+
 async function loadHandover(preserveMsg = false) {
   const btn = document.getElementById("handover-search-btn");
   const msg = document.getElementById("handover-message");
@@ -42,6 +76,8 @@ async function loadHandover(preserveMsg = false) {
     document.getElementById("ho-unk").textContent = `${c.unknown ?? 0}건`;
     document.getElementById("ho-rate").textContent = c.ng_rate_pct != null ? `${c.ng_rate_pct}%` : "-";
     document.getElementById("ho-fail").textContent = `${c.failed_job ?? 0}건`;
+    renderOpenLeft("ho-unk-open", c.unknown, c.unknown_open);
+    renderOpenLeft("ho-fail-open", c.failed_job, c.failed_open);
 
     const topBody = document.getElementById("handover-top-defects");
     topBody.textContent = "";
@@ -72,7 +108,7 @@ async function loadHandover(preserveMsg = false) {
     if (!issues.length) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 4;
+      td.colSpan = 5;
       td.className = "muted";
       td.textContent = "특이사항이 없습니다.";
       tr.appendChild(td);
@@ -85,6 +121,8 @@ async function loadHandover(preserveMsg = false) {
           td.textContent = v;
           tr.appendChild(td);
         });
+        tr.appendChild(issueStatusCell(it));
+        if (it.status && it.status !== "OPEN") tr.classList.add("handled");
         issBody.appendChild(tr);
       });
     }
@@ -162,7 +200,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         await loadHandover(true);
       } catch (err) {
         setMsg(msg, err.message);
-        confirmBtn.disabled = false;
+        // 다른 관리자가 먼저 확인한 경우(409) — 누가 확인했는지 보이도록 다시 불러온다 (버튼은 계속 잠김)
+        if (err.code === "ALREADY_CONFIRMED") await loadHandover(true);
+        else confirmBtn.disabled = false;
       }
     });
   }
