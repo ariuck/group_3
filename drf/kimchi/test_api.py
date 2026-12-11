@@ -174,6 +174,24 @@ class JWTAuthTest(APITestCase):
         res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_rejected_after_login_token_and_refresh_stop_working(self):
+        """로그인 뒤 관리자가 반려(REJECTED)하면 이미 받은 Access · Refresh 모두 바로 막힌다."""
+        self.worker.approval_status = User.ApprovalStatus.REJECTED
+        self.worker.save(update_fields=["approval_status"])   # is_active 는 그대로 TRUE
+        self.bearer(self.access)
+        res = self.client.get("/api/v1/lines/")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(res.data["detail"].code, "user_not_approved")
+        self.client.credentials()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 다시 승인하면 같은 토큰을 다시 쓸 수 있다 (토큰 자체가 폐기된 것은 아님)
+        self.worker.approval_status = User.ApprovalStatus.APPROVED
+        self.worker.save(update_fields=["approval_status"])
+        self.bearer(self.access)
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_200_OK)
+
     def test_stale_token_does_not_block_login(self):
         self.bearer("expired.or.broken")
         res = self.client.post(

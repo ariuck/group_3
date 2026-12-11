@@ -106,15 +106,15 @@
 - **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분)
 
 ### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
-- **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (토큰 없음 · 만료 · 위조 시 `401`)
+- **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (토큰 없음 · 만료 · 위조 시 `401`, 로그인 뒤 반려 · 비활성화된 계정의 토큰도 `401`)
 - **로그아웃 (`A-06`)**: Request `{ "refresh": "<JWT>" }` (+ `Authorization: Bearer <access>`) → 서버가 그 Refresh 를 Simple JWT 블랙리스트에 올리고 `205 Reset Content`. 이후 그 Refresh 로 `A-03` 을 부르면 `401` (`Token is blacklisted`). 브라우저는 응답과 관계없이 `clearTokens()` 로 토큰을 지우고 `/login/` 이동
   - **오류**: `refresh` 없음 `400 REFRESH_REQUIRED`, 깨짐 · 만료 · 이미 폐기 `400 INVALID_REFRESH`, 다른 사람의 Refresh `403 NOT_YOUR_TOKEN`, Access 없음 · 만료 `401`
   - 이미 발급된 Access 는 만료(30분)까지 남는다 — JWT 특성이라 Access 수명을 짧게 둔다
 
 ### `A-03` Access 재발급 (`POST /api/v1/auth/token/refresh/`)
 - **Request**: `{ "refresh": "<JWT>" }` · **Response (`200 OK`)**: `{ "access": "<새 JWT>" }`
-- **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 된 경우
-- **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1`. `403`(권한 부족)은 재발급하지 않는다
+- **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 되거나 반려(`approval_status = 'REJECTED'`)된 경우 (`USER_AUTHENTICATION_RULE` = `kimchi.authentication.can_use_token`)
+- **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1&next=<보던 화면>` — 다시 로그인하면 보던 화면으로 돌아간다. `403`(권한 부족)은 재발급하지 않는다
 
 ---
 
@@ -125,7 +125,7 @@
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
 | 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
-| 로그인 사용자 | `JWTAuthentication` + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~06`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
+| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~06`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
 | 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
 
