@@ -562,11 +562,22 @@ class EventReviewView(APIView):
         )
         serializer = EventReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        ev.final_decision = serializer.validated_data["final_decision"]
-        ev.review_reason = serializer.validated_data["review_reason"]
-        ev.reviewed_by = request.user
-        ev.reviewed_at = timezone.now()
-        ev.save(update_fields=["final_decision", "review_reason", "reviewed_by", "reviewed_at"])
+        # 이미 검토한 결과는 API 로 덮어쓰지 않는다 (누가 · 왜 바꿨는지 기록이 사라지므로). 정정은 Admin 에서 하고,
+        # Admin 이 변경 이력을 남긴다. "아직 검토 전" 확인과 저장을 UPDATE 한 번으로 해서 두 관리자가 동시에
+        # 눌러도 먼저 도착한 한 명만 저장되고 나머지는 409 를 받는다.
+        saved = InferenceEvent.objects.filter(pk=ev.pk, final_decision__isnull=True).update(
+            final_decision=serializer.validated_data["final_decision"],
+            review_reason=serializer.validated_data["review_reason"],
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+        )
+        if not saved:
+            return error_response(
+                "ALREADY_REVIEWED",
+                "이미 검토한 판정입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                status.HTTP_409_CONFLICT,
+            )
+        ev.refresh_from_db()
         return Response(InferenceEventSerializer(ev).data, status=status.HTTP_200_OK)
 
 
@@ -685,9 +696,17 @@ class HandoverConfirmView(APIView):
 
     def post(self, request, pk):
         note_obj = get_object_or_404(HandoverNote.objects.select_related("device"), pk=pk)
-        note_obj.confirmed_by = request.user
-        note_obj.confirmed_at = timezone.now()
-        note_obj.save(update_fields=["confirmed_by", "confirmed_at"])
+        # 확인 기록(누가 · 언제)은 한 번만 남긴다 — 검토(R-02)와 같은 방식, 정정은 Admin 에서
+        saved = HandoverNote.objects.filter(pk=note_obj.pk, confirmed_at__isnull=True).update(
+            confirmed_by=request.user, confirmed_at=timezone.now(),
+        )
+        if not saved:
+            return error_response(
+                "ALREADY_CONFIRMED",
+                "이미 확인한 인수인계입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                status.HTTP_409_CONFLICT,
+            )
+        note_obj.refresh_from_db()
         return Response(HandoverNoteSerializer(note_obj).data, status=status.HTTP_200_OK)
 
 

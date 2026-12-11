@@ -162,7 +162,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         await loadHandover(true);
       } catch (err) {
         setMsg(msg, err.message);
-        confirmBtn.disabled = false;
+        // 다른 관리자가 먼저 확인한 경우(409) — 누가 확인했는지 보이도록 다시 불러온다 (버튼은 계속 잠김)
+        if (err.code === "ALREADY_CONFIRMED") await loadHandover(true);
+        else confirmBtn.disabled = false;
       }
     });
   }
