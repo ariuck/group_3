@@ -130,8 +130,8 @@
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
 | 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
-| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~06`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
-| 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
+| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~03`, `I-05~07`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
+| 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02`, `I-01`, `I-02`, `I-05~07`, `H-01`, `H-02` (작업자 담당 라인 외 차단 `NOT_ASSIGNED_LINE`). 목록 `L-03` · `I-03` 은 담당 라인 것만 보여 줌 | `403 Forbidden` |
 | 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
 
 ---
@@ -202,7 +202,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `A-01` | `F-001` | SCR-01 | FR-01 | drf/kimchi/api_views.py · SignupView | static/kimchi/js/auth.js | 201 Created · 2026-12-10 로컬 호출 |
 | `A-02` | `F-002` | SCR-02 | FR-02 | drf/kimchi/api_views.py · LoginView | static/kimchi/js/auth.js | 200 OK · 2026-12-10 로컬 호출 |
-| `A-05` | `F-002` | 없음 | FR-02 | drf/kimchi/api_views.py · MeView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
+| `A-03` | `F-002` | 공통 (api.js `apiFetch()` 401 → 재발급) | FR-02 | drf/kimchi/api_views.py · SafeTokenRefreshView | static/kimchi/js/api.js · apiFetch() | 200 OK · 2026-12-11 로컬 실서버(화면 F12) |
+| `A-05` | `F-002` | SCR-03~08 (공통) | FR-02 | drf/kimchi/api_views.py · MeView | static/kimchi/js/api.js · guardPage() | 200 OK · 2026-12-10 로컬 호출 |
 | `A-06` | `F-002` | 공통 헤더 (로그인 후 모든 화면) | FR-03 | drf/kimchi/api_views.py · LogoutView | static/kimchi/js/api.js | 205 Reset Content · 2026-12-11 로컬 실서버 |
 | `L-01` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `L-02` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
@@ -295,7 +296,7 @@
 
 #### `A-03` `POST` `/api/v1/auth/token/refresh/`
 
-- 요구사항 FR-02 · 기능 `F-002` · 뷰 Simple JWT `TokenRefreshView` (drf/kimchi/api_urls.py) · 결과 200 OK · 2026-12-11 로컬 실서버(화면 F12)
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · SafeTokenRefreshView (Simple JWT `TokenRefreshView` 기반) · 결과 200 OK · 2026-12-11 로컬 실서버(화면 F12)
 
 요청:
 
