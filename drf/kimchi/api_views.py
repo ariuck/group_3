@@ -8,6 +8,7 @@ from datetime import date
 from django.conf import settings
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -495,28 +496,33 @@ class JobRetryView(APIView):
     permission_classes = [IsAdminStaff]
 
     def post(self, request, job_id):
-        job = get_object_or_404(InspectionJob.objects.select_related("device"), id=job_id)
-        if job.status != InspectionJob.Status.FAILED:
-            return error_response(
-                "NOT_RETRYABLE",
-                "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
-                status.HTTP_400_BAD_REQUEST,
+        # 원래 Job 행을 잠그고 확인 · 생성한다. 잠그지 않으면 동시에 온 요청이 모두 "재시도 없음"으로 보고
+        # 새 Job 을 여러 개 만든다. 큐 등록은 커밋한 뒤(with 블록 밖)에 한다.
+        with transaction.atomic():
+            job = get_object_or_404(
+                InspectionJob.objects.select_related("device").select_for_update(of=("self",)), id=job_id
             )
-        if job.retries.exists():
-            # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
-            return error_response(
-                "ALREADY_RETRIED",
-                "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
-                status.HTTP_409_CONFLICT,
+            if job.status != InspectionJob.Status.FAILED:
+                return error_response(
+                    "NOT_RETRYABLE",
+                    "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            if job.retries.exists():
+                # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
+                return error_response(
+                    "ALREADY_RETRIED",
+                    "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
+                    status.HTTP_409_CONFLICT,
+                )
+            new_job = InspectionJob.objects.create(
+                device=job.device,
+                user=request.user,
+                task=job.task,
+                status=InspectionJob.Status.PENDING,
+                input_ref=job.input_ref,
+                retry_of=job,
             )
-        new_job = InspectionJob.objects.create(
-            device=job.device,
-            user=request.user,
-            task=job.task,
-            status=InspectionJob.Status.PENDING,
-            input_ref=job.input_ref,
-            retry_of=job,
-        )
         log_event(logger, "job.retry.created", job_id=new_job.id, retry_of=job.id, status=new_job.status)
         # 저장해 둔 같은 이미지(input_ref)를 다시 추론한다. 이미지가 없으면 새 Job 도 FAILED(IMAGE_NOT_FOUND).
         if settings.INSPECTION_ASYNC:

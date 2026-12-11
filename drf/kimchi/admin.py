@@ -57,6 +57,19 @@ class UserLineAdmin(admin.ModelAdmin):
     list_filter = ("device",)
 
 
+def activate_only(model, queryset):
+    """선택한 1개만 활성으로 바꾸고 그 행을 돌려준다 (모델 · 판정 기준 공통).
+
+    queryset 에는 목록 필터(예: 사용 중)가 걸려 있을 수 있다. 활성 값을 바꾼 뒤 다시 쓰면 대상이 빠져
+    활성 행이 0개가 되므로, 바꾸기 전에 pk 를 잡아 두고 pk 로만 바꾼다.
+    """
+    pk = queryset.get().pk
+    with transaction.atomic():
+        model.objects.filter(is_active=True).exclude(pk=pk).update(is_active=False)
+        model.objects.filter(pk=pk).update(is_active=True)
+    return model.objects.get(pk=pk)
+
+
 @admin.register(AIModel)
 class AIModelAdmin(admin.ModelAdmin):
     list_display = ("model_key", "version", "name", "is_active")
@@ -68,10 +81,8 @@ class AIModelAdmin(admin.ModelAdmin):
         if queryset.count() != 1:
             self.message_user(request, "활성화할 모델을 1개만 선택해 주세요.", level=messages.WARNING)
             return
-        with transaction.atomic():
-            AIModel.objects.filter(is_active=True).update(is_active=False)
-            queryset.update(is_active=True)
-        self.message_user(request, f"활성 모델을 {queryset.first()}로 전환했습니다.")
+        active = activate_only(AIModel, queryset)
+        self.message_user(request, f"활성 모델을 {active}로 전환했습니다.")
 
 
 @admin.register(DecisionRule)
@@ -85,10 +96,8 @@ class DecisionRuleAdmin(admin.ModelAdmin):
         if queryset.count() != 1:
             self.message_user(request, "활성화할 판정 규칙을 1개만 선택해 주세요.", level=messages.WARNING)
             return
-        with transaction.atomic():
-            DecisionRule.objects.filter(is_active=True).update(is_active=False)
-            queryset.update(is_active=True)
-        self.message_user(request, f"활성 판정 규칙을 {queryset.first().version}로 전환했습니다.")
+        active = activate_only(DecisionRule, queryset)
+        self.message_user(request, f"활성 판정 규칙을 {active.version}로 전환했습니다.")
 
 
 @admin.register(DetectionClass)
