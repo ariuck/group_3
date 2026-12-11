@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | :---: | --- | --- | --- |
 | `A-01` | `F-001` | SCR-01 | 인증 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
 | `A-02` | `F-002` | SCR-02 | 인증 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (JWT Access · Refresh 발급) |
-| `A-03` | `F-002` | 공통 (`api.js`) | 인증 | `POST` | `/api/v1/auth/token/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView`) |
+| `A-03` | `F-002` | 공통 (`api.js`) | 인증 | `POST` | `/api/v1/auth/token/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView` 기반 `SafeTokenRefreshView`) |
 | `A-05` | `F-002` | 공통 (`api.js` 화면 접근 확인) | 인증 | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | 인증 | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Refresh 블랙리스트 폐기 `205` + 브라우저 토큰 삭제) |
 | `L-01` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
@@ -113,7 +113,7 @@
 
 ### `A-03` Access 재발급 (`POST /api/v1/auth/token/refresh/`)
 - **Request**: `{ "refresh": "<JWT>" }` · **Response (`200 OK`)**: `{ "access": "<새 JWT>" }`
-- **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 되거나 반려(`approval_status = 'REJECTED'`)된 경우 (`USER_AUTHENTICATION_RULE` = `kimchi.authentication.can_use_token`)
+- **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 되거나 반려(`approval_status = 'REJECTED'`)된 경우 (`USER_AUTHENTICATION_RULE` = `kimchi.authentication.can_use_token`), 관리 화면에서 반려 · 비활성화돼 그때까지 받은 Refresh 가 블랙리스트에 들어간 경우 (다시 승인돼도 다시 로그인해야 함), 계정이 지워진 경우 (`no_active_account`)
 - **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1&next=<보던 화면>` — 다시 로그인하면 보던 화면으로 돌아간다. `403`(권한 부족)은 재발급하지 않는다
 
 ---

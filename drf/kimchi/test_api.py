@@ -186,11 +186,31 @@ class JWTAuthTest(APITestCase):
         res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        # 다시 승인하면 같은 토큰을 다시 쓸 수 있다 (토큰 자체가 폐기된 것은 아님)
-        self.worker.approval_status = User.ApprovalStatus.APPROVED
-        self.worker.save(update_fields=["approval_status"])
-        self.bearer(self.access)
-        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_200_OK)
+    def test_admin_reject_revokes_refresh_even_after_reapproval(self):
+        """관리 화면에서 반려하면 Refresh 가 블랙리스트에 들어가, 다시 승인해도 예전 Refresh 로는 재발급이 안 된다."""
+        from django.contrib.admin.sites import site
+
+        admin_user = User.objects.create_superuser("jwt_admin", password="Password123!")
+        request = self.client_class().request().wsgi_request   # message_user 용 요청
+        request.user = admin_user
+        request._messages = type("M", (), {"add": lambda *a, **k: None})()
+        model_admin = site._registry[User]
+        # 목록이 '승인됨' 으로 걸러진 상태에서 반려해도 (update 뒤 다시 읽으면 0명이 되는 경우) 폐기돼야 한다
+        model_admin.reject_users(request, User.objects.filter(pk=self.worker.pk, approval_status="APPROVED"))
+        model_admin.approve_users(request, User.objects.filter(pk=self.worker.pk))
+
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        # 다시 로그인하면 정상
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_refresh_for_deleted_user_is_401_not_500(self):
+        self.worker.delete()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_login_updates_last_login(self):
         """세션 login() 대신 토큰을 발급해도 마지막 로그인 시각(last_login)은 갱신된다."""

@@ -46,12 +46,21 @@ function refreshAccessToken() {
   return refreshing;
 }
 
-// 로그인 뒤 돌아갈 주소 — 같은 사이트 경로만 받는다 (//다른사이트 · 로그인 · 가입 화면은 제외 → 검사 화면)
+// 로그인 뒤 돌아갈 주소 — 브라우저와 같은 방식(URL)으로 해석해 같은 사이트 경로만 받는다.
+// 문자열 모양으로만 막으면 /<탭>/다른사이트 · /<줄바꿈>/다른사이트 가 통과한다 (브라우저는 탭 · 줄바꿈을 지우고 읽음).
+// 다른 사이트 · 로그인 · 가입 화면 · 해석 실패 → 검사 화면
 function safeNextPath(raw) {
-  const next = raw || "";
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/inspection/";
-  if (next.startsWith("/login/") || next.startsWith("/signup/")) return "/inspection/";
-  return next;
+  const fallback = "/inspection/";
+  if (!raw || !raw.startsWith("/")) return fallback;
+  let url;
+  try {
+    url = new URL(raw, window.location.origin);
+  } catch (_) {
+    return fallback;
+  }
+  if (url.origin !== window.location.origin) return fallback;
+  if (url.pathname.startsWith("/login/") || url.pathname.startsWith("/signup/")) return fallback;
+  return url.pathname + url.search + url.hash;
 }
 
 // 로그인 화면 주소 — 지금 보던 화면을 ?next= 로 넘겨 다시 로그인하면 그 화면으로 돌아온다

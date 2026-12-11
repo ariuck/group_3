@@ -6,16 +6,20 @@ import uuid
 from datetime import date
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .models import (
     Device,
@@ -130,6 +134,24 @@ class LoginView(APIView):
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserMeSerializer(user).data},
             status=status.HTTP_200_OK,
         )
+
+
+class SafeTokenRefreshSerializer(TokenRefreshSerializer):
+    """Simple JWT 는 토큰의 사용자가 지워졌으면 DoesNotExist(500) 를 낸다 → 401 로 바꾼다."""
+
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except get_user_model().DoesNotExist:
+            raise AuthenticationFailed(
+                self.error_messages["no_active_account"], "no_active_account"
+            ) from None
+
+
+class SafeTokenRefreshView(TokenRefreshView):
+    """A-03 Access 재발급."""
+
+    serializer_class = SafeTokenRefreshSerializer
 
 
 class MeView(APIView):
