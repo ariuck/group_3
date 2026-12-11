@@ -1,4 +1,4 @@
-"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트, 세션+CSRF 인증)."""
+"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 토큰 재발급, JWT 인증)."""
 
 import logging
 import time
@@ -6,7 +6,6 @@ import uuid
 from datetime import date
 
 from django.conf import settings
-from django.contrib.auth import login, logout
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -14,6 +13,8 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import (
     Device,
@@ -60,6 +61,8 @@ def _parse_iso_date(value):
 
 # ── 03. 인증 (A-01 · A-02 · A-05 · A-06) ──────────────────────
 class SignupView(APIView):
+    # 로그인 전 화면에서 부르므로 토큰을 보지 않는다 (만료된 토큰이 남아 있어도 401 로 막히지 않게)
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -77,6 +80,14 @@ class SignupView(APIView):
 
 
 class LoginView(APIView):
+    """A-02 로그인 — 승인 상태를 확인한 뒤 JWT(Access · Refresh)를 발급한다.
+
+    Simple JWT 의 TokenObtainPairView 는 비밀번호와 is_active 만 보므로, 승인 대기(PENDING) ·
+    반려(REJECTED) 를 구분해 알려 주는 기존 검사를 유지하려고 RefreshToken.for_user() 로 직접 발급한다.
+    세션은 만들지 않는다 — 화면도 이 토큰으로 접근을 확인한다 (api.js).
+    """
+
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -111,8 +122,11 @@ class LoginView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
 
-        login(request, user)
-        return Response(UserMeSerializer(user).data, status=status.HTTP_200_OK)
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserMeSerializer(user).data},
+            status=status.HTTP_200_OK,
+        )
 
 
 class MeView(APIView):
@@ -123,11 +137,28 @@ class MeView(APIView):
 
 
 class LogoutView(APIView):
+    """A-06 로그아웃 — 보낸 Refresh 를 Simple JWT 블랙리스트에 올려 더 이상 재발급(A-03)에 못 쓰게 한다.
+
+    요청: {"refresh": "<JWT>"} (Authorization: Bearer <access> 필요) → 205 Reset Content.
+    브라우저는 응답과 관계없이 localStorage 의 토큰을 지운다 (api.js clearTokens(), 5회차 STEP 10).
+    이미 발급된 Access 는 만료(30분)까지는 남는다 — JWT 특성이라 Access 수명을 짧게 둔다.
+    """
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        logout(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        raw = request.data.get("refresh")
+        if not raw:
+            return error_response("REFRESH_REQUIRED", "refresh 토큰을 함께 보내야 합니다.", status.HTTP_400_BAD_REQUEST)
+        try:
+            refresh = RefreshToken(raw)
+        except TokenError:
+            # 이미 만료 · 폐기됐거나 위조된 토큰 — 쓸 수 없는 토큰이므로 폐기할 것도 없다
+            return error_response("INVALID_REFRESH", "유효하지 않은 refresh 토큰입니다.", status.HTTP_400_BAD_REQUEST)
+        if str(refresh.get("user_id")) != str(request.user.pk):
+            return error_response("NOT_YOUR_TOKEN", "본인의 refresh 토큰만 폐기할 수 있습니다.", status.HTTP_403_FORBIDDEN)
+        refresh.blacklist()
+        return Response(status=status.HTTP_205_RESET_CONTENT)
 
 
 # ── 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05 · I-06) ──────────

@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -28,6 +29,7 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     'rest_framework',                     # DRF
+    'rest_framework_simplejwt.token_blacklist',   # JWT 로그아웃 시 Refresh 폐기 (라이브러리 테이블 2개, 우리 ERD 밖)
     'kimchi.apps.KimchiConfig',           # 김치 앱: 운영 DB 11개 테이블 · REST API · Data Mart · 대시보드 (v1.1)
     'ai_gateway.apps.AiGatewayConfig',    # AI 게이트웨이 앱
     'django.contrib.admin',
@@ -196,14 +198,28 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-# DRF: 1차 세션+CSRF 인증 (추후 JWTAuthentication 추가 시 이 설정만 확장)
+# 인증: JWT (5회차 설계 기준, 2026-12-11 팀 결정으로 세션에서 되돌림)
+# - /api/v1/ 은 JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
+#   헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다.
+# - 화면(템플릿) 접근도 api.js 가 같은 토큰으로 /api/v1/auth/me/ 를 불러 확인한다 (kimchi/views.py).
+# - /admin/ (Django 관리자 사이트)만 Django 기본 세션 로그인 + CSRF 를 쓴다.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
+}
+
+# Simple JWT — Access 는 짧게(도난 시 피해 시간 제한), Refresh 는 한 교대(12시간) 동안 재로그인 없이 쓰게
+# 서명 키: SECRET_KEY 가 저장소에 그대로 있어 그 값으로 서명하면 누구나 토큰을 만들 수 있다.
+#          → drf/.env 의 JWT_SIGNING_KEY 를 쓰고, 없을 때만(로컬 개발) SECRET_KEY 로 대신한다.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(hours=12),
+    'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY') or SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }

@@ -1,4 +1,4 @@
-"""REST API v1 26개 엔드포인트 및 세션+CSRF 인증·권한·비즈니스 규칙 테스트.
+"""REST API v1 26개 엔드포인트 + 토큰 재발급, JWT 인증·권한·비즈니스 규칙 테스트.
 
 python manage.py test kimchi
 """
@@ -81,19 +81,146 @@ class AuthAPITest(APITestCase):
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertIn("sessionid", self.client.cookies)
-        self.assertEqual([d["device_id"] for d in res.data["assigned_lines"]], ["LINE1-CAM01"])
+        self.assertEqual(set(res.data), {"access", "refresh", "user"})   # JWT 2개 + 사용자 정보
+        self.assertNotIn("sessionid", self.client.cookies)                 # 세션은 만들지 않는다
+        self.assertEqual([d["device_id"] for d in res.data["user"]["assigned_lines"]], ["LINE1-CAM01"])
+        access, refresh = res.data["access"], res.data["refresh"]
 
-        # 7. 내 정보 조회 (A-05)
+        # 7. 토큰 없이 부르면 401
+        res = self.client.get("/api/v1/auth/me/")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 8. 내 정보 조회 (A-05) — Authorization: Bearer <access>
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         res = self.client.get("/api/v1/auth/me/")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data["username"], "worker_new")
 
-        # 8. 로그아웃 (A-06) -> 204, 이후 /auth/me/ 403
-        res = self.client.post("/api/v1/auth/logout/")
-        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        # 9. Access 재발급 (A-03) — Refresh 로 새 Access
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", res.data)
+
+        # 10. 로그아웃 (A-06) -> Refresh 폐기 205. 폐기된 Refresh 로는 재발급 불가 -> 401
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_205_RESET_CONTENT)
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        # 브라우저가 토큰을 지운 뒤(clearTokens) /auth/me/ -> 401
+        self.client.credentials()
         res = self.client.get("/api/v1/auth/me/")
-        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class JWTAuthTest(APITestCase):
+    """5회차 STEP 06 · 07 · 09 · 10 완료 기준 — 토큰 검증 · 재발급 · 401/403 구분."""
+
+    def setUp(self):
+        self.worker = User.objects.create_user(
+            username="jwt_worker", password="Password123!", approval_status=User.ApprovalStatus.APPROVED,
+        )
+        UserLine.objects.create(user=self.worker, device=Device.objects.get(device_id="LINE1-CAM01"))
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json",
+        )
+        self.access, self.refresh = res.data["access"], res.data["refresh"]
+
+    def bearer(self, token):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_missing_or_broken_token_is_401(self):
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.bearer("not-a-jwt")
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.bearer(self.access[:-4] + "AAAA")   # 서명 위조
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_expired_access_is_401_and_refresh_issues_new_access(self):
+        from datetime import timedelta
+
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        expired = AccessToken.for_user(self.worker)
+        expired.set_exp(lifetime=-timedelta(seconds=1))
+        self.bearer(str(expired))
+        res = self.client.get("/api/v1/lines/")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(res.data["code"], "token_not_valid")
+
+        self.client.credentials()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.bearer(res.data["access"])
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_200_OK)
+
+    def test_bad_refresh_is_401(self):
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": "bad"}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        # Access 를 Refresh 자리에 넣어도 안 된다 (토큰 종류 검사)
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.access}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_worker_token_on_admin_api_is_403_not_401(self):
+        self.bearer(self.access)
+        self.assertEqual(self.client.get("/api/v1/review/").status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get("/api/v1/dashboard/summary/").status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_deactivated_user_token_and_refresh_stop_working(self):
+        self.worker.is_active = False
+        self.worker.save(update_fields=["is_active"])
+        self.bearer(self.access)
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.credentials()
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_stale_token_does_not_block_login(self):
+        self.bearer("expired.or.broken")
+        res = self.client.post(
+            "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_logout_requires_own_valid_refresh(self):
+        self.bearer(self.access)
+        res = self.client.post("/api/v1/auth/logout/", {}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "REFRESH_REQUIRED"))
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": "broken"}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "INVALID_REFRESH"))
+        # 다른 사람의 Refresh 는 폐기할 수 없다
+        other = User.objects.create_user(
+            username="jwt_other", password="Password123!", approval_status=User.ApprovalStatus.APPROVED,
+        )
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        other_refresh = str(RefreshToken.for_user(other))
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": other_refresh}, format="json")
+        self.assertEqual((res.status_code, res.data["code"]), (403, "NOT_YOUR_TOKEN"))
+        self.client.credentials()
+        self.assertEqual(
+            self.client.post("/api/v1/auth/token/refresh/", {"refresh": other_refresh}, format="json").status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_logout_without_access_token_is_401(self):
+        res = self.client.post("/api/v1/auth/logout/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_session_login_alone_cannot_use_api(self):
+        # Django 세션으로 로그인해도(/admin/ 등) API 는 JWT 만 받는다
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_password_and_token_never_logged(self):
+        with self.assertLogs("kimchi", level="DEBUG") as logs:
+            import logging
+
+            logging.getLogger("kimchi").debug("probe")
+            self.bearer(self.access)
+            self.client.get("/api/v1/jobs/00000000-0000-0000-0000-000000000000/")
+        joined = "\n".join(logs.output)
+        self.assertNotIn(self.access, joined)
+        self.assertNotIn("Password123!", joined)
 
 
 # 판정 규칙(OK/NG/UNKNOWN) 검증은 요청 본문의 검출 결과로 한다 — 시뮬레이터 입력은 테스트에서만 허용

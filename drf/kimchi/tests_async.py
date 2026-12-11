@@ -17,6 +17,7 @@ from kombu.exceptions import OperationalError
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from .testing import login_jwt
 from .models import DetectionResult, Device, InferenceEvent, InspectionJob, User
 from .tasks import run_inspection_job
 
@@ -41,7 +42,7 @@ class AsyncInspectionTest(APITestCase):
             approval_status=User.ApprovalStatus.APPROVED,
         )
         self.device = Device.objects.filter(is_active=True).first()
-        self.client.force_login(self.admin)
+        login_jwt(self.client, self.admin)
 
     def _post(self, name="a.jpg"):
         return self.client.post(

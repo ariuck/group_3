@@ -43,7 +43,7 @@
     <div class="row">
       <h2 style="margin:0;">2. 특이사항 (판정보류 · 실패)</h2>
       <div class="spacer"></div>
-      {% if request.user.is_staff %}<a href="/review/">판정 검토로 이동 →</a>{% endif %}
+      <a href="/review/" class="staff-only" hidden>판정 검토로 이동 →</a>
     </div>
     <table style="margin-top:8px;">
       <thead><tr><th>시각</th><th>구분</th><th>장치</th><th>내용</th></tr></thead>
@@ -59,9 +59,7 @@
     <span id="handover-note-meta" class="muted"></span>
     <div class="spacer"></div>
     <button id="handover-save-btn" type="button" class="primary">메모 저장</button>
-    {% if request.user.is_staff %}
-    <button id="handover-confirm-btn" type="button" class="ok-btn" disabled>확인 ✓ (관리자)</button>
-    {% endif %}
+    <button id="handover-confirm-btn" type="button" class="ok-btn staff-only" disabled hidden>확인 ✓ (관리자)</button>
   </div>
 </div>
 {% endblock %}

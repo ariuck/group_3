@@ -1,3 +1,4 @@
+{% load static %}
 <!doctype html>
 <html lang="ko">
 <head>
@@ -71,8 +72,13 @@
   .failures { margin-top: 16px; }
   .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
 </style>
+  <style>
+    /* JWT 화면 접근 확인(api.js) 전에는 가린다. 확인되면 body 에 auth-ok 가 붙는다 */
+    body[data-auth="user"]:not(.auth-ok), body[data-auth="staff"]:not(.auth-ok) { visibility: hidden; }
+    [hidden] { display: none !important; }
+  </style>
 </head>
-<body>
+<body data-auth="{{ auth_level }}">
 <header class="top">
   <h1>배추 이물검출 · 품질 분석</h1>
   <nav>
@@ -84,7 +90,7 @@
     <a href="/admin/">관리</a>
   </nav>
   <div class="spacer"></div>
-  <span class="muted">{{ request.user.username }}</span>
+  <span class="muted" id="nav-user-info"></span>   <!-- api.js: /me 의 username -->
 </header>
 
 <main>
@@ -148,6 +154,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'kimchi/js/api.js' %}"></script>   <!-- apiFetch: JWT Bearer 헤더 · 토큰 재발급 -->
 <script>
 (() => {
   const API = "/api/v1";
@@ -157,7 +164,6 @@
   const pct = (n) => (n === null || n === undefined ? "N/A" : `${n.toFixed(1)}%`);
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const csrf = () => (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
   const charts = {};
   let failPage = 1;
 
@@ -172,10 +178,7 @@
     return p.toString();
   }
   async function get(path, extra) {
-    const r = await fetch(`${API}${path}?${query(extra)}`, { credentials: "same-origin" });
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(body.message || r.statusText), { code: body.code, status: r.status });
-    return body;
+    return apiFetch(`${API}${path}?${query(extra)}`);   // 실패 시 Error(message · code · status)
   }
 
   // ── 공통 차트 옵션: 얇은 막대 · 4px 둥근 끝 · 흐린 격자 · 막대 사이 2px 표면색 간격 ──
@@ -340,10 +343,7 @@
     if (!confirm("집계에 시간이 걸릴 수 있어요. 갱신할까요?")) return;
     $("btnRefresh").disabled = true; $("msg").textContent = "집계 중…";
     try {
-      const r = await fetch(`${API}/marts/refresh/`, { method: "POST", credentials: "same-origin",
-                                                     headers: { "X-CSRFToken": csrf() } });
-      const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.message || r.statusText);
+      await apiFetch(`${API}/marts/refresh/`, { method: "POST" });
       await loadAll();
       $("msg").textContent = "";
     } catch (e) {
