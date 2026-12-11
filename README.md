@@ -13,7 +13,7 @@
 
 ## 2. 주요 기능
 
-- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 Django 세션+CSRF 로그인, 작업자/관리자 접근 제어
+- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
 - **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
 - **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, KPI 카드 및 4종 차트(Chart.js), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
@@ -26,7 +26,7 @@
 | --- | --- |
 | AI 모델 (교과 7·8) | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
 | AI 서빙 (7회차) | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
-| 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 (세션 + CSRF) |
+| 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 · Simple JWT 5.5 (API: JWT Bearer / 화면 · Admin: 세션) |
 | 비동기 처리 (10회차) | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
 | 운영 DB (9회차) | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
@@ -38,7 +38,7 @@
 
 ```mermaid
 flowchart LR
-    UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>Session + CSRF"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
+    UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>JWT Bearer"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
     DRF <-->|"OLTP 저장·조회"| DB[("PostgreSQL 18<br/>kimchi_db")]
     DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
     MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]

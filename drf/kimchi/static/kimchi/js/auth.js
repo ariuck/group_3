@@ -6,7 +6,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (loginMsg) {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("registered") === "1") {
+    if (params.get("expired") === "1") {
+      clearTokens();
+      setMsg(loginMsg, "로그인이 만료되었습니다. 다시 로그인하세요.");
+    }
+        if (params.get("registered") === "1") {
       setMsg(loginMsg, "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.", true);
     }
   }
@@ -30,10 +34,11 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.disabled = true;
       setMsg(loginMsg, "");
       try {
-        await apiFetch("/api/v1/auth/login/", {
+        const data = await apiFetch("/api/v1/auth/login/", {
           method: "POST",
           body: JSON.stringify({ username, password }),
         });
+        saveTokens(data);   // access_token · refresh_token → localStorage (api.js)
         window.location.href = "/inspection/";
       } catch (err) {
         setMsg(loginMsg, err.message);

@@ -1,11 +1,13 @@
 from django.urls import path
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from . import api_dashboard, api_views
 
 urlpatterns = [
-    # 03. 인증 (A-01 · A-02 · A-05 · A-06)
+    # 03. 인증 (A-01 · A-02 · A-05 · A-06 · A-07)
     path("auth/signup/", api_views.SignupView.as_view(), name="api-auth-signup"),
     path("auth/login/", api_views.LoginView.as_view(), name="api-auth-login"),
+    path("auth/refresh/", TokenRefreshView.as_view(), name="api-auth-refresh"),   # A-07 Access 재발급 (Simple JWT)
     path("auth/me/", api_views.MeView.as_view(), name="api-auth-me"),
     path("auth/logout/", api_views.LogoutView.as_view(), name="api-auth-logout"),
 

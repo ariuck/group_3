@@ -15,6 +15,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from .testing import login_jwt, logout_jwt
+
 from .models import (
     AIModel, DecisionRule, DetectionClass, DetectionResult, Device, InferenceEvent, InspectionJob, MartSnapshot,
 )
@@ -169,16 +171,16 @@ class MartBuildTests(TestCase):
     # ── API ──
     def admin_client(self):
         admin = get_user_model().objects.create_user("admin", password="pw-12345678", is_staff=True)
-        self.client.force_login(admin)
-        return self.client
+        self.client.force_login(admin)          # 화면(/dashboard/)은 세션
+        return login_jwt(self.client, admin)    # API 는 JWT
 
     def test_api_requires_staff(self):
         worker = get_user_model().objects.create_user("worker", password="pw-12345678")
-        self.client.force_login(worker)
-        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 403)
+        login_jwt(self.client, worker)
+        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 403)   # 로그인했지만 관리자 아님
         self.assertEqual(self.client.post(reverse("api-mart-refresh")).status_code, 403)
-        self.client.logout()
-        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 403)
+        logout_jwt(self.client)
+        self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 401)   # 토큰 없음 = 인증 실패
         self.assertEqual(self.client.get("/dashboard/").status_code, 302)  # 로그인 화면으로
 
     def test_api_no_snapshot(self):

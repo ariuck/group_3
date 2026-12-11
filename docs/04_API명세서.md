@@ -1,8 +1,8 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
-> **최종 수정일:** 2026-12-10
+> **문서 버전:** v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, `A-07` 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **최종 수정일:** 2026-12-11
 
 ---
 
@@ -11,9 +11,10 @@
 | 분류 | API ID | 기능 ID | 화면 ID | Method | Endpoint | 권한 | 요약 |
 | --- | --- | --- | --- | :---: | --- | --- | --- |
 | 인증 | `A-01` | `F-001` | SCR-01 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
-| 인증 | `A-02` | `F-002` | SCR-02 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (Django 세션 쿠키 발급) |
+| 인증 | `A-02` | `F-002` | SCR-02 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (JWT Access · Refresh 발급 + 화면용 세션) |
 | 인증 | `A-05` | `F-002` | — (화면 미호출) | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
-| 인증 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Django 세션 종료) |
+| 인증 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (화면 세션 종료, 토큰은 브라우저가 삭제) |
+| 인증 | `A-07` | `F-002` | 공통 (`api.js`) | `POST` | `/api/v1/auth/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView`) |
 | 라인 | `L-01` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | 라인 | `L-02` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | 라인 | `L-03` | `F-003` | SCR-03, SCR-05 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
@@ -90,32 +91,39 @@
 
 ---
 
-## 4. 회원가입 · 세션 인증 API (5회차 반영)
+## 4. 회원가입 · JWT 인증 API (5회차 · 2026-12-11 JWT 전환)
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
-- **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(CSRF 토큰 포함)*
+- **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(토큰 없이 호출)*
 - **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING", "message": "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다." }`
 - **오류 (`400`)**: 아이디 중복, 비밀번호 규칙 위반, `password != password2`
 
 ### `A-02` 로그인 (`POST /api/v1/auth/login/`)
-- **Request**: `{ "username": "worker01", "password": "********" }` *(CSRF 토큰 포함)*
-- **Response (`200 OK`)**: Django `sessionid` 쿠키 설정 + `{ "user": { "id": 3, "username": "worker01", "is_staff": false } }`
+- **Request**: `{ "username": "worker01", "password": "********" }` *(토큰 없이 호출 — 남은 토큰이 있어도 보지 않는다)*
+- **Response (`200 OK`)**: `{ "access": "<JWT>", "refresh": "<JWT>", "user": { "id": 3, "username": "worker01", "is_staff": false, "approval_status": "APPROVED", "assigned_lines": [...] } }` + 화면 접근용 `sessionid` 쿠키
+- **브라우저 저장**: `auth.js` → `saveTokens()` 가 `localStorage` 의 `access_token` · `refresh_token` 에 저장 (교육용 저장 방식 — 운영은 HttpOnly 쿠키 검토)
+- **구현**: 승인 대기 · 반려 사유를 구분하려고 `TokenObtainPairView` 대신 기존 `LoginView` 에서 `RefreshToken.for_user()` 로 발급
 - **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분)
 
 ### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
-- **내 정보 (`A-05`)**: 세션 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (미로그인 시 `401`/`403`)
-- **로그아웃 (`A-06`)**: Django `logout(request)`로 서버 세션 종료 후 `200`/`204` 반환 (브라우저는 `/login/` 이동)
+- **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (토큰 없음 · 만료 · 위조 시 `401`)
+- **로그아웃 (`A-06`)**: 화면 세션 종료(`logout(request)`) 후 `204`. 브라우저는 `clearTokens()` 로 토큰을 지우고 `/login/` 이동. 이미 발급된 Access 는 만료(30분)까지 서버가 되돌리지 못한다 (Refresh 블랙리스트는 미적용)
+
+### `A-07` Access 재발급 (`POST /api/v1/auth/refresh/`)
+- **Request**: `{ "refresh": "<JWT>" }` · **Response (`200 OK`)**: `{ "access": "<새 JWT>" }`
+- **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 계정이 비활성(`is_active = FALSE`)이 된 경우
+- **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1`. `403`(권한 부족)은 재발급하지 않는다
 
 ---
 
 ## 5. API별 인증 및 접근 권한 요약 (5회차 보완)
 
-> 모든 `POST`/`PUT`/`PATCH`/`DELETE` 요청은 브라우저 쿠키의 `csrftoken` 값을 `X-CSRFToken` 헤더에 담아 전송한다 (`credentials: "same-origin"`).
+> `A-01` · `A-02` · `A-07` 외 모든 API 는 `Authorization: Bearer <access>` 헤더가 필요하다 (`api.js` `apiFetch()` 가 자동 첨부). 헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다 — 화면 · `/admin/` 의 세션 쪽 CSRF 보호는 그대로 둔다.
 
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
-| 공개 | `AllowAny` | `A-01`, `A-02` | - |
-| 로그인 사용자 | `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-02~06`, `H-01~02` | `401` / `403` |
+| 공개 | `AllowAny` | `A-01`, `A-02`, `A-07` | - |
+| 로그인 사용자 | `JWTAuthentication` + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~06`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02` (작업자 담당 라인 외 차단) | `403 Forbidden` |
 | 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
 
@@ -242,7 +250,7 @@
 
 #### `A-02` `POST` `/api/v1/auth/login/`
 
-- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LoginView · 결과 200 OK · 2026-12-10 로컬 호출
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 drf/kimchi/api_views.py · LoginView · 결과 200 OK · 2026-12-10 로컬 호출 (세션 방식 당시 응답 — 2026-12-11 부터는 아래처럼 `access` · `refresh` · `user` 로 감싼다)
 
 요청:
 
@@ -253,23 +261,65 @@
 }
 ```
 
+응답 (2026-12-11 JWT 전환 후):
+
+```json
+{
+  "access": "<JWT — 30분>",
+  "refresh": "<JWT — 12시간>",
+  "user": {
+    "id": 1,
+    "username": "<관리자 계정>",
+    "is_staff": true,
+    "approval_status": "APPROVED",
+    "assigned_lines": [
+      {
+        "id": 1,
+        "device_id": "LINE1-CAM01",
+        "name": "1라인 카메라 1",
+        "line_name": "LINE1"
+      },
+      "... 외 1건"
+    ]
+  }
+}
+```
+
+#### `A-07` `POST` `/api/v1/auth/refresh/`
+
+- 요구사항 FR-02 · 기능 `F-002` · 뷰 Simple JWT `TokenRefreshView` (drf/kimchi/api_urls.py) · 결과 200 OK · 2026-12-11 로컬 실서버(화면 F12)
+
+요청:
+
+```json
+{
+  "refresh": "<JWT>"
+}
+```
+
 응답:
 
 ```json
 {
-  "id": 1,
-  "username": "<관리자 계정>",
-  "is_staff": true,
-  "approval_status": "APPROVED",
-  "assigned_lines": [
-    {
-      "id": 1,
-      "device_id": "LINE1-CAM01",
-      "name": "1라인 카메라 1",
-      "line_name": "LINE1"
-    },
-    "... 외 1건"
-  ]
+  "access": "<새 JWT>"
+}
+```
+
+토큰 없이 업무 API 호출 (`401`):
+
+```json
+{
+  "detail": "Authentication credentials were not provided."
+}
+```
+
+만료된 Access 로 호출 (`401`):
+
+```json
+{
+  "detail": "Given token not valid for any token type",
+  "code": "token_not_valid",
+  "messages": ["... token_class: AccessToken, message: Token is expired ..."]
 }
 ```
 

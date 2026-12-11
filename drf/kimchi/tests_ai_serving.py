@@ -16,6 +16,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .ai_client import AIServerError
+from .testing import login_jwt
 from .models import DetectionResult, Device, InferenceEvent, InspectionJob, User
 
 TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="kimchi_test_media_")
@@ -37,7 +38,7 @@ class AIServingIntegrationTest(APITestCase):
             approval_status=User.ApprovalStatus.APPROVED,
         )
         self.device = Device.objects.filter(is_active=True).first()
-        self.client.force_login(self.admin)
+        login_jwt(self.client, self.admin)
 
     def _inspect(self, filename, content, content_type="image/jpeg", input_ref=None):
         """검사 접수(202) → 작업 상태 조회 → (있으면) 결과 조회. (job, event) 를 돌려준다."""

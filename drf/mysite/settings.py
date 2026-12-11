@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -196,10 +197,14 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-# DRF: 1차 세션+CSRF 인증 (추후 JWTAuthentication 추가 시 이 설정만 확장)
+# 인증 (11회차 이후 팀 결정: JWT)
+# - /api/v1/ : JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
+#   헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다.
+# - 화면(/inspection/ 등 템플릿)과 /admin/ : 지금처럼 세션 로그인 + CSRF 를 유지한다.
+#   로그인 API 가 세션도 함께 만들어 두 쪽이 같은 사용자로 맞춰진다.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -207,3 +212,15 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
 }
+
+# Simple JWT — Access 는 짧게(도난 시 피해 시간 제한), Refresh 는 한 교대(12시간) 동안 재로그인 없이 쓰게
+# 서명 키: SECRET_KEY 가 저장소에 그대로 있어 그 값으로 서명하면 누구나 토큰을 만들 수 있다.
+#          → drf/.env 의 JWT_SIGNING_KEY 를 쓰고, 없을 때만(로컬 개발) SECRET_KEY 로 대신한다.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(hours=12),
+    'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY') or SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+# 화면 세션도 Refresh 와 같은 12시간 뒤 끝나게 맞춘다 (토큰만 만료되고 화면은 열리는 시간을 줄임)
+SESSION_COOKIE_AGE = 12 * 60 * 60

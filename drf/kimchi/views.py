@@ -1,5 +1,6 @@
 """kimchi 앱 화면 뷰 (SCR-01 ~ SCR-08). 데이터는 각 화면이 /api/v1/ 을 불러 채운다."""
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -22,7 +23,13 @@ def root_redirect(request):
 
 @ensure_csrf_cookie
 def login_page(request):
-    """SCR-02 /login/ — 로그인 화면."""
+    """SCR-02 /login/ — 로그인 화면.
+
+    ?expired=1 : api.js 가 토큰 재발급에 실패해 보낸 경우. 화면 세션만 남아 있으면
+    /inspection/ ↔ /login/ 을 오가므로 세션도 끝내고 로그인 화면을 보여 준다.
+    """
+    if request.GET.get("expired") == "1":
+        logout(request)
     if request.user.is_authenticated:
         return redirect("inspection")
     return render(request, "kimchi/login.html")
