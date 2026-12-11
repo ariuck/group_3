@@ -87,6 +87,7 @@ async function apiFetch(url, options = {}, retried = false) {
   }
 
   if (res.status === 204) return null;
+  if (res.ok && options.asBlob) return res.blob();   // 검사 사진(I-07)처럼 JSON 이 아닌 응답. 오류는 아래에서 JSON 으로 읽는다
 
   let data = null;
   try {

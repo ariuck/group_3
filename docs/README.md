@@ -11,11 +11,11 @@
 | 01 | [01_기능정의서.md](01_기능정의서.md) | 서비스 목적, 사용자별 기능(`F-001~005`, `FR-01~16`), 판정 기준, 관리자 통계, JWT 인증 기능 | 3·4·5회차 |
 | 02 | [02_ERD.md](02_ERD.md) | 엔티티 목록, 개념·논리·물리 ERD, Lakehouse·Data Mart 구조 | 3·3-1회차 |
 | 03 | [03_테이블명세서.md](03_테이블명세서.md) | 데이터 기준·정의, 운영 DB 테이블 명세(`models.py` 11개), KPI(01~12), Lakehouse·Mart·매핑, 사용자 정보, 테이블 명세 = ERD = ORM 대응, 미사용 컬럼 | 3·3-1·5회차 |
-| 04 | [04_API명세서.md](04_API명세서.md) | 전체 API 목록(Django 26개 + FastAPI 내부 `F-01`·`F-02`), 업무·통계·JWT 인증 API 상세, 접근 권한, API별 요구사항 ID · 뷰 함수 · 실제 호출 요청/응답 JSON | 4·5회차 |
+| 04 | [04_API명세서.md](04_API명세서.md) | 전체 API 목록(Django 28개 + FastAPI 내부 `F-01`·`F-02`), 업무·통계·JWT 인증 API 상세, 접근 권한, API별 요구사항 ID · 뷰 함수 · 실제 호출 요청/응답 JSON | 4·5회차 |
 | 05 | [05_화면설계서.md](05_화면설계서.md) | `SCR-01~08` 화면 기본 정보, 흐름도, HTML 요소·ID 명세, 버튼 동작, 상태별 처리 | 3·5·6회차 |
 | 06 | [06_실행검증및연결도.md](06_실행검증및연결도.md) | 샘플 데이터 검증 시나리오, 회차별 실행 검증표, `F-001~005` 기능구현 파이프라인, 단계별 파이프라인 연결도(`P-01~20`: 기능 · 요구사항 · API · 화면 ID + 파일 경로 · 함수명) | 3·4·5·6회차 |
 | 07 | [07_공통개발규약.md](07_공통개발규약.md) | 개발 기본·기존 코드 보호·JWT 인증·HTML/CSS/JS·실행 검증·리팩토링 규약 | 5·6회차 |
-| 08 | [08_요구사항추적표.md](08_요구사항추적표.md) | 기능 ID → 요구사항 ID → 화면 ID → API ID → 뷰 함수 → 테이블 추적표 (`FR-01~16`, API 28개) | 2026-12-10 |
+| 08 | [08_요구사항추적표.md](08_요구사항추적표.md) | 기능 ID → 요구사항 ID → 화면 ID → API ID → 뷰 함수 → 테이블 추적표 (`FR-01~16`, API 29개) | 2026-12-10 |
 
 - [spec_sheet/](spec_sheet/README.md) — 팀 명세서 시트의 기능명세서 · 화면정의서 · ORM 탭 (다른 탭은 위 문서에 들어 있음)
 
@@ -50,7 +50,7 @@
 | 07 | 검증 · 기준선 v1.1 | ✅ | 피그마 v1.1 · 문서 10, 11 |
 | 08 | DB 구현 (ORM · Admin · 시드, 테이블 11개) | ✅ | [`drf/kimchi/models.py`](../drf/kimchi/models.py), [`admin.py`](../drf/kimchi/admin.py), `migrations/` |
 | 09 | Lakehouse · Data Mart · 대시보드 | ✅ | [`drf/kimchi/lakehouse.py`](../drf/kimchi/lakehouse.py) · API D-01~08 ([`api_dashboard.py`](../drf/kimchi/api_dashboard.py)) · `/dashboard/` |
-| — | REST API v1.1 (26개) | ✅ | [`drf/kimchi/api_urls.py`](../drf/kimchi/api_urls.py) · [`api_views.py`](../drf/kimchi/api_views.py) |
+| — | REST API v1.1 (28개) | ✅ | [`drf/kimchi/api_urls.py`](../drf/kimchi/api_urls.py) · [`api_views.py`](../drf/kimchi/api_views.py) |
 
 ### 핵심 기준 (기준선 v1.1)
 
@@ -92,7 +92,7 @@ uv venv .venv && uv pip install -p .venv -r requirements.txt
 cp .env.example .env                               # PostgreSQL 쓸 때 (비밀번호 수정)
 bash scripts/setup_postgres.sh                     # PostgreSQL 계정 · DB 만들기 (sudo)
 .venv/bin/python manage.py migrate                 # 테이블 11개 + 초기 시드(클래스 7, 장치 2, 모델 1, 규칙 1)
-.venv/bin/python manage.py test kimchi             # 제약 · 명세서 · 삭제 규칙 · API 26개 · Data Mart 테스트
+.venv/bin/python manage.py test kimchi             # 제약 · 명세서 · 삭제 규칙 · API 28개 · Data Mart 테스트
 .venv/bin/python manage.py seed_demo               # 시연 데이터 (장치 3대 · 14일)
 .venv/bin/python manage.py refresh_marts           # D-01 과 같은 집계 (Bronze → Silver → Gold)
 .venv/bin/python manage.py createsuperuser         # 대시보드 · 관리 화면 로그인용
@@ -101,7 +101,7 @@ bash scripts/setup_postgres.sh                     # PostgreSQL 계정 · DB 만
 
 운영 DB 는 PostgreSQL 이다 (9회차 전환). 환경변수(또는 `drf/.env`) `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_HOST` · `POSTGRES_PORT` 로 접속하며, `POSTGRES_DB` 가 없으면 테스트용 sqlite3 로 동작한다.
 
-### REST API (`/api/v1/`, 기준선 v1.1 · 26개)
+### REST API (`/api/v1/`, 기준선 v1.1 26개 + 재발급 `A-03` · 검사 사진 `I-07`)
 
 - **인증 방식**: API(`/api/v1/`)는 **JWT** — 로그인(`A-02`)이 Access(30분) · Refresh(12시간)를 발급하고 `api.js` 가 `Authorization: Bearer` 로 보낸다. 화면 접근도 같은 토큰으로 `A-05` 를 불러 확인한다. Django 관리자 사이트(`/admin/`)만 세션 (`mysite/settings.py` `REST_FRAMEWORK` · `SIMPLE_JWT`, 2026-12-11 팀 결정으로 처음 설계인 JWT 로 되돌림)
 - **권한**: `공개` / `작업자` (`UserLine` 담당 라인만) / `관리자` (`is_staff = TRUE`, 전체 라인 + 검토·재시도·대시보드)
@@ -110,7 +110,7 @@ bash scripts/setup_postgres.sh                     # PostgreSQL 계정 · DB 만
 | 영역 | 엔드포인트 |
 | --- | --- |
 | 인증 (`A-01·02·05·06`) | `POST /api/v1/auth/signup/` · `login/` · `logout/`, `GET /api/v1/auth/me/` |
-| 라인·검사 (`L-01~03`, `I-01~03·05·06`) | `GET /api/v1/lines/`, `POST /api/v1/lines/{id}/start|stop/`, `POST /api/v1/inspections/`, `GET /api/v1/events/` · `{event_id}/`, `POST /api/v1/events/{id}/action/`, `GET /api/v1/jobs/{job_id}/` |
+| 라인·검사 (`L-01~03`, `I-01~03·05~07`) | `GET /api/v1/lines/`, `POST /api/v1/lines/{id}/start|stop/`, `POST /api/v1/inspections/`, `GET /api/v1/events/` · `{event_id}/` · `{event_id}/image/`, `POST /api/v1/events/{id}/action/`, `GET /api/v1/jobs/{job_id}/` |
 | 판정 검토 (`R-01~03`) | `GET /api/v1/review/?type=unknown|failed`, `POST /api/v1/events/{id}/review/`, `POST /api/v1/jobs/{job_id}/retry/` |
 | 인수인계 (`H-01~03`) | `GET|POST /api/v1/handover/`, `POST /api/v1/handover/{id}/confirm/` |
 | Mart·대시보드 (`D-01~08`) | `POST /api/v1/marts/refresh/`, `GET /api/v1/marts/latest/`, `GET /api/v1/dashboard/{summary|shifts|defect-types|devices|models|failures}/` |

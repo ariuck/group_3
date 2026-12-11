@@ -1,7 +1,7 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.6 (처음 설계대로 재발급 `A-03` `/auth/token/refresh/` · 로그아웃 시 Refresh 블랙리스트 `205`) — v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **문서 버전:** v1.7 (검사 사진 조회 `I-07` 추가 — `SCR-03` 캔버스에 사진 + BBox) — v1.6 (처음 설계대로 재발급 `A-03` `/auth/token/refresh/` · 로그아웃 시 Refresh 블랙리스트 `205`) — v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
 > **최종 수정일:** 2026-12-11
 
 ---
@@ -23,6 +23,7 @@
 | 검사 | `I-03` | `F-004` | SCR-03, SCR-04 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
 | 검사 | `I-05` | `F-003` | SCR-03 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 10회차 화면 Polling |
 | 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
+| 검사 | `I-07` | `F-003` | SCR-03 | `GET` | `/api/v1/events/{event_id}/image/` | 로그인(담당) | 검사에 쓴 사진 원본 조회 (캔버스에 BBox 와 함께 표시) |
 | 인수인계 | `H-01` | `F-004` | SCR-05 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
 | 인수인계 | `H-02` | `F-004` | SCR-05 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
 | 인수인계 | `H-03` | `F-005` | SCR-05 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
@@ -67,6 +68,9 @@
 - **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
 - **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`).
 - **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVED" | "REINSERTED" }` → `action_type`·`action_by`·`action_at` 기록 (`200 OK`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, NG가 아닌 결과 `400 NOT_NG_EVENT`.
+- **`I-07` `GET /api/v1/events/{event_id}/image/`**: `Job.input_ref` 에 저장된 검사 사진 원본을 바이트로 반환 (`200 OK`, `image/jpeg` · `png` · `webp` · `bmp`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, 사진 파일 없음 `404 IMAGE_NOT_FOUND`(데모 데이터 등).
+  - `/media/` 주소로 직접 열지 않고 권한을 확인하는 이 API 로만 제공한다. 사진이 아닌 확장자로 저장된 파일은 `application/octet-stream` 으로 보낸다.
+  - `<img src>` 는 JWT 헤더를 붙이지 못하므로 화면은 `apiFetch(url, { asBlob: true })` 로 받아 캔버스에 그린다.
 
 ### 2-2. 교대 인수인계 (`H-01~03`)
 - **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `ng_rate_pct`, `failed_job`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`).
@@ -207,6 +211,7 @@
 | `I-03` | FR-05, FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
 | `I-05` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
 | `I-06` | FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-07` | FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · EventImageView | static/kimchi/js/inspection.js (`renderCanvas()`) | 200 OK · 2026-12-11 테스트 DB + 실제 FastAPI, 브라우저 확인 |
 | `H-01` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
 | `H-02` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
 | `H-03` | FR-07 | `F-005` | SCR-05 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
@@ -637,6 +642,25 @@
   "predicted_label": "green_onion_pepper",
   "confidence": 0.9181,
   "...": "키 14개 더"
+}
+```
+
+#### `I-07` `GET` `/api/v1/events/{event_id}/image/`
+
+- 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 6개 (2026-12-11)
+
+요청:
+
+```
+(본문 없음, Authorization: Bearer <access>)
+```
+
+응답: JSON 이 아니라 사진 원본 바이트 (`Content-Type: image/jpeg` 등, `Cache-Control: private, no-store`). 오류만 JSON 이다.
+
+```json
+{
+  "code": "IMAGE_NOT_FOUND",
+  "message": "저장된 검사 사진이 없습니다."
 }
 ```
 
