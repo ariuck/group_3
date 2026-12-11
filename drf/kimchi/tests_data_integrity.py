@@ -5,13 +5,14 @@ from unittest.mock import patch
 
 from django.contrib import admin
 from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from . import api_views
 from .lakehouse import read_mart, refresh_marts
-from .models import Device, HandoverNote, InferenceEvent, InspectionJob, User
+from .models import DecisionRule, Device, HandoverNote, InferenceEvent, InspectionJob, User
 from .sample_data import load_step07_sample
 from .services import execute_inspection
 from .testing import login_jwt
@@ -115,3 +116,24 @@ class WriteOnceReviewAndConfirmTest(APITestCase):
         note_admin = admin.site._registry[HandoverNote]
         self.assertNotIn("final_decision", ev_admin.get_readonly_fields(request, self.e004))
         self.assertNotIn("confirmed_by", note_admin.get_readonly_fields(request))
+
+
+class DecisionRuleAuthorTest(TestCase):
+    """⑤ created_by: Admin 에서 판정 기준을 만들면 만든 관리자가 기록되고, 다른 관리자가 고쳐도 바뀌지 않는다."""
+
+    def setUp(self):
+        self.admin1 = User.objects.create_superuser(username="rule_admin1", password="Password123!")
+        self.admin2 = User.objects.create_superuser(username="rule_admin2", password="Password123!")
+
+    def _post(self, user, url, version):
+        self.client.force_login(user)
+        r = self.client.post(url, {"version": version, "ng_threshold": "0.5", "review_threshold": "0.25"})
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
+
+    def test_creator_is_recorded_and_kept_on_edit(self):
+        self._post(self.admin1, reverse("admin:kimchi_decisionrule_add"), "v-test")
+        rule = DecisionRule.objects.get(version="v-test")
+        self.assertEqual(rule.created_by, self.admin1)
+        self._post(self.admin2, reverse("admin:kimchi_decisionrule_change", args=[rule.pk]), "v-test-2")
+        rule.refresh_from_db()
+        self.assertEqual((rule.version, rule.created_by), ("v-test-2", self.admin1))
