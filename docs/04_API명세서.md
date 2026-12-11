@@ -8,37 +8,37 @@
 
 ## 1. API 목록 (전체 요약)
 
-| 분류 | API ID | 기능 ID | 화면 ID | Method | Endpoint | 권한 | 요약 |
+| API ID | 기능 ID | 화면 ID | 분류 | Method | Endpoint | 권한 | 요약 |
 | --- | --- | --- | --- | :---: | --- | --- | --- |
-| 인증 | `A-01` | `F-001` | SCR-01 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
-| 인증 | `A-02` | `F-002` | SCR-02 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (JWT Access · Refresh 발급) |
-| 인증 | `A-03` | `F-002` | 공통 (`api.js`) | `POST` | `/api/v1/auth/token/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView`) |
-| 인증 | `A-05` | `F-002` | 공통 (`api.js` 화면 접근 확인) | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
-| 인증 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Refresh 블랙리스트 폐기 `205` + 브라우저 토큰 삭제) |
-| 라인 | `L-01` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
-| 라인 | `L-02` | `F-003` | SCR-03 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
-| 라인 | `L-03` | `F-003` | SCR-03, SCR-05 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
-| 검사 | `I-01` | `F-003` | SCR-03 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
-| 검사 | `I-02` | `F-004` | SCR-04 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
-| 검사 | `I-03` | `F-004` | SCR-03, SCR-04 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
-| 검사 | `I-05` | `F-003` | SCR-03 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 10회차 화면 Polling |
-| 검사 | `I-06` | `F-003` | SCR-03 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
-| 인수인계 | `H-01` | `F-004` | SCR-05 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
-| 인수인계 | `H-02` | `F-004` | SCR-05 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
-| 인수인계 | `H-03` | `F-005` | SCR-05 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
-| 판정검토 | `R-01` | `F-005` | SCR-08 | `GET` | `/api/v1/review/?type=unknown\|failed` | 관리자 | 판정보류 Event / 작업실패 Job 대기 목록 조회 |
-| 판정검토 | `R-02` | `F-005` | SCR-08 | `POST` | `/api/v1/events/{id}/review/` | 관리자 | 판정보류 최종 확정(`OK`/`NG` + 정정 사유 필수) |
-| 판정검토 | `R-03` | `F-005` | SCR-08 | `POST` | `/api/v1/jobs/{id}/retry/` | 관리자 | 실패 Job 동일 이미지 재시도 (새 Job 생성) |
-| 대시보드 | `D-01` | `F-005` | SCR-06 | `POST` | `/api/v1/marts/refresh/` | 관리자 | Lakehouse · Data Mart 갱신 실행 |
-| 대시보드 | `D-02` | `F-005` | SCR-06 | `GET` | `/api/v1/marts/latest/` | 관리자 | 최신 `MartSnapshot` 생성 시각·요약 조회 |
-| 대시보드 | `D-03` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/summary/` | 관리자 | 기간별 KPI 요약 카드 5종 조회 |
-| 대시보드 | `D-04` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/shifts/?from=&to=` | 관리자 | 교대별 검사 현황 (`mart_shift`) |
-| 대시보드 | `D-05` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/defect-types/?from=&to=` | 관리자 | 이물 유형별 검출 현황 (`mart_defect_type`) |
-| 대시보드 | `D-06` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/devices/?from=&to=` | 관리자 | 장치별 검사·판정보류 현황 (`mart_device`) |
-| 대시보드 | `D-07` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수·평균 응답시간 (`mart_model`) |
-| 대시보드 | `D-08` | `F-005` | SCR-06 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 로그 목록 조회 |
-| 내부 AI | `F-01` | `F-003` | — (내부: Django → FastAPI) | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
-| 내부 AI | `F-02` | `F-003` | — (내부) | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
+| `A-01` | `F-001` | SCR-01 | 인증 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
+| `A-02` | `F-002` | SCR-02 | 인증 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (JWT Access · Refresh 발급) |
+| `A-03` | `F-002` | 공통 (`api.js`) | 인증 | `POST` | `/api/v1/auth/token/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView`) |
+| `A-05` | `F-002` | 공통 (`api.js` 화면 접근 확인) | 인증 | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
+| `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | 인증 | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Refresh 블랙리스트 폐기 `205` + 브라우저 토큰 삭제) |
+| `L-01` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
+| `L-02` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
+| `L-03` | `F-003` | SCR-03, SCR-05 | 라인 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
+| `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
+| `I-02` | `F-004` | SCR-04 | 검사 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
+| `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
+| `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 10회차 화면 Polling |
+| `I-06` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
+| `H-01` | `F-004` | SCR-05 | 인수인계 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
+| `H-02` | `F-004` | SCR-05 | 인수인계 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
+| `H-03` | `F-005` | SCR-05 | 인수인계 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
+| `R-01` | `F-005` | SCR-08 | 판정검토 | `GET` | `/api/v1/review/?type=unknown\|failed` | 관리자 | 판정보류 Event / 작업실패 Job 대기 목록 조회 |
+| `R-02` | `F-005` | SCR-08 | 판정검토 | `POST` | `/api/v1/events/{id}/review/` | 관리자 | 판정보류 최종 확정(`OK`/`NG` + 정정 사유 필수) |
+| `R-03` | `F-005` | SCR-08 | 판정검토 | `POST` | `/api/v1/jobs/{id}/retry/` | 관리자 | 실패 Job 동일 이미지 재시도 (새 Job 생성) |
+| `D-01` | `F-005` | SCR-06 | 대시보드 | `POST` | `/api/v1/marts/refresh/` | 관리자 | Lakehouse · Data Mart 갱신 실행 |
+| `D-02` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/marts/latest/` | 관리자 | 최신 `MartSnapshot` 생성 시각·요약 조회 |
+| `D-03` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/summary/` | 관리자 | 기간별 KPI 요약 카드 5종 조회 |
+| `D-04` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/shifts/?from=&to=` | 관리자 | 교대별 검사 현황 (`mart_shift`) |
+| `D-05` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/defect-types/?from=&to=` | 관리자 | 이물 유형별 검출 현황 (`mart_defect_type`) |
+| `D-06` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/devices/?from=&to=` | 관리자 | 장치별 검사·판정보류 현황 (`mart_device`) |
+| `D-07` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수·평균 응답시간 (`mart_model`) |
+| `D-08` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 로그 목록 조회 |
+| `F-01` | `F-003` | — (내부: Django → FastAPI) | 내부 AI | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
+| `F-02` | `F-003` | — (내부) | 내부 AI | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
@@ -71,7 +71,7 @@
 ### 2-2. 교대 인수인계 (`H-01~03`)
 - **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `ng_rate_pct`, `failed_job`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`).
 - **`H-02` `POST /api/v1/handover/`**: 요청 `{ "date", "shift", "line", "note" }` → 같은 날짜·교대·라인 메모 저장/덮어쓰기 (`200`/`201`).
-- **`H-03` `POST /api/v1/handover/{id}/confirm/`**: 관리자 전용, `confirmed_by`·`confirmed_at` 기록 (`200 OK`, 일반 사용자 `403`).
+- **`H-03` `POST /api/v1/handover/{id}/confirm/`**: 관리자 전용, `confirmed_by`·`confirmed_at` 기록 (`200 OK`, 작업자 `403`).
 
 ### 2-3. 판정 검토 (`R-01~03` — 관리자 전용)
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
@@ -193,36 +193,36 @@
 
 ### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
 
-| API ID | 요구사항 ID | 기능 ID | 화면 ID (코드 호출) | 뷰 (파일 · 클래스/함수) | 호출하는 화면 코드 | 호출 결과 |
+| API ID | 기능 ID | 화면 ID (코드 호출) | 요구사항 ID | 뷰 (파일 · 클래스/함수) | 호출하는 화면 코드 | 호출 결과 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `A-01` | FR-01 | `F-001` | SCR-01 | drf/kimchi/api_views.py · SignupView | static/kimchi/js/auth.js | 201 Created · 2026-12-10 로컬 호출 |
-| `A-02` | FR-02 | `F-002` | SCR-02 | drf/kimchi/api_views.py · LoginView | static/kimchi/js/auth.js | 200 OK · 2026-12-10 로컬 호출 |
-| `A-05` | FR-02 | `F-002` | 없음 | drf/kimchi/api_views.py · MeView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
-| `A-06` | FR-03 | `F-002` | 공통 헤더 (로그인 후 모든 화면) | drf/kimchi/api_views.py · LogoutView | static/kimchi/js/api.js | 205 Reset Content · 2026-12-11 로컬 실서버 |
-| `L-01` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
-| `L-02` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
-| `L-03` | FR-04, FR-07 | `F-003` | SCR-03, SCR-05 | drf/kimchi/api_views.py · LineListView | static/kimchi/js/inspection.js, handover.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-01` | FR-04, FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job()<br>drf/kimchi/tasks.py · run_inspection_job() (Celery Worker) → services.execute_inspection() | static/kimchi/js/inspection.js | 202 Accepted · 2026-12-10 로컬 호출 (비동기 접수, `job_id` 반환) |
-| `I-02` | FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventDetailView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-03` | FR-05, FR-06 | `F-004` | SCR-03, SCR-04 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-05` | FR-04 | `F-003` | SCR-03 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
-| `I-06` | FR-05 | `F-003` | SCR-03 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
-| `H-01` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
-| `H-02` | FR-07 | `F-004` | SCR-05 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
-| `H-03` | FR-07 | `F-005` | SCR-05 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
-| `R-01` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · ReviewListView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태) |
-| `R-02` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · EventReviewView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 |
-| `R-03` | FR-12 | `F-005` | SCR-08 | drf/kimchi/api_views.py · JobRetryView → tasks.enqueue_inspection_job() | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 접수 시 새 Job `PENDING` → Worker 실행 후 FAILED) |
-| `D-01` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartRefreshView | templates/kimchi/dashboard.html | 201 Created · 2026-12-10 로컬 호출 |
-| `D-02` | FR-13 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · MartLatestView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-03` | FR-14 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · SummaryView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-04` | FR-14 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · ShiftsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-05` | FR-15 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · DefectTypesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-06` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · DevicesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-07` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · ModelsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-08` | FR-16 | `F-005` | SCR-06 | drf/kimchi/api_dashboard.py · FailuresView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `F-01` | FR-04 | `F-003` | 없음 (서버 내부, I-01 경유) | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
-| `F-02` | FR-04 | `F-003` | 없음 (서버 내부) | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
+| `A-01` | `F-001` | SCR-01 | FR-01 | drf/kimchi/api_views.py · SignupView | static/kimchi/js/auth.js | 201 Created · 2026-12-10 로컬 호출 |
+| `A-02` | `F-002` | SCR-02 | FR-02 | drf/kimchi/api_views.py · LoginView | static/kimchi/js/auth.js | 200 OK · 2026-12-10 로컬 호출 |
+| `A-05` | `F-002` | 없음 | FR-02 | drf/kimchi/api_views.py · MeView | 없음 | 200 OK · 2026-12-10 로컬 호출 |
+| `A-06` | `F-002` | 공통 헤더 (로그인 후 모든 화면) | FR-03 | drf/kimchi/api_views.py · LogoutView | static/kimchi/js/api.js | 205 Reset Content · 2026-12-11 로컬 실서버 |
+| `L-01` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `L-02` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `L-03` | `F-003` | SCR-03, SCR-05 | FR-04, FR-07 | drf/kimchi/api_views.py · LineListView | static/kimchi/js/inspection.js, handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-01` | `F-003` | SCR-03 | FR-04, FR-05 | drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job()<br>drf/kimchi/tasks.py · run_inspection_job() (Celery Worker) → services.execute_inspection() | static/kimchi/js/inspection.js | 202 Accepted · 2026-12-10 로컬 호출 (비동기 접수, `job_id` 반환) |
+| `I-02` | `F-004` | SCR-03, SCR-04 | FR-06 | drf/kimchi/api_views.py · EventDetailView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-03` | `F-004` | SCR-03, SCR-04 | FR-05, FR-06 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
+| `I-05` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
+| `I-06` | `F-003` | SCR-03 | FR-05 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
+| `H-01` | `F-004` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `H-02` | `F-004` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
+| `H-03` | `F-005` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
+| `R-01` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · ReviewListView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태) |
+| `R-02` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · EventReviewView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 |
+| `R-03` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · JobRetryView → tasks.enqueue_inspection_job() | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 접수 시 새 Job `PENDING` → Worker 실행 후 FAILED) |
+| `D-01` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartRefreshView | templates/kimchi/dashboard.html | 201 Created · 2026-12-10 로컬 호출 |
+| `D-02` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartLatestView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-03` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · SummaryView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-04` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · ShiftsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-05` | `F-005` | SCR-06 | FR-15 | drf/kimchi/api_dashboard.py · DefectTypesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-06` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · DevicesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-07` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · ModelsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-08` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · FailuresView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `F-01` | `F-003` | 없음 (서버 내부, I-01 경유) | FR-04 | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
+| `F-02` | `F-003` | 없음 (서버 내부) | FR-04 | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
 
 ### 7-2. 요청 · 응답 JSON
 
