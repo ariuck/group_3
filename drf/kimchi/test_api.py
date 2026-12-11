@@ -594,8 +594,10 @@ class HandoverAPITest(APITestCase):
         # H-01: 2026-12-03 DAY LINE1 운영 DB 직접 집계
         r_get = self.client.get("/api/v1/handover/?date=2026-12-03&shift=DAY&line=LINE1")
         self.assertEqual(r_get.status_code, status.HTTP_200_OK)
+        # 판정보류 1건은 위에서 R-02 로 검토했으므로 unknown_open 0, 실패 1건은 재시도 전이라 failed_open 1
         self.assertEqual(r_get.data["cards"], {
-            "total": 3, "ok": 1, "ng": 1, "unknown": 1, "ng_rate_pct": 50.0, "failed_job": 1
+            "total": 3, "ok": 1, "ng": 1, "unknown": 1, "unknown_open": 0, "ng_rate_pct": 50.0,
+            "failed_job": 1, "failed_open": 1,
         })
         self.assertEqual(len(r_get.data["top_defects"]), 2)
         self.assertEqual(len(r_get.data["issues"]), 2)

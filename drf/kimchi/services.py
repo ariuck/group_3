@@ -12,7 +12,7 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Prefetch
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
@@ -294,13 +294,17 @@ def build_handover_report(target_date, shift, line_name):
     # 그 교대의 KST 8시간 범위만 DB 에서 읽는다 (라인 전체 이력을 읽지 않음)
     shift_events = list(
         filter_by_shift(
-            InferenceEvent.objects.select_related("job__device").filter(job__device__line_name=line_name),
+            InferenceEvent.objects.select_related("job__device", "reviewed_by").filter(
+                job__device__line_name=line_name
+            ),
             "captured_at", target_date, shift,
         )
     )
     shift_jobs = list(
         filter_by_shift(
-            InspectionJob.objects.select_related("device").filter(device__line_name=line_name),
+            InspectionJob.objects.select_related("device")
+            .prefetch_related(Prefetch("retries", queryset=InspectionJob.objects.select_related("user")))
+            .filter(device__line_name=line_name),
             "created_at", target_date, shift,
         )
     )
@@ -331,29 +335,40 @@ def build_handover_report(target_date, shift, line_name):
         for (cid, label), cnt in defect_counter.most_common(3)
     ]
 
+    # 특이사항은 교대 기록이라 AI 판정 · 실패 그대로 남기고, 관리자가 이미 처리했는지(status)를 같이 보여 준다.
+    # OPEN = 아직 처리 안 함 · REVIEWED = 판정 검토로 최종 확정(result = OK/NG) · RETRIED = 재시도함(result = 새 Job 상태)
     issues = []
     for ev in shift_events:
         if ev.decision == InferenceEvent.Decision.UNKNOWN:
             msg = "; ".join(ev.reasons) if ev.reasons else "판정보류"
+            reviewed = ev.final_decision is not None
             issues.append(
                 {
                     "time": timezone.localtime(ev.captured_at).strftime("%H:%M"),
                     "type": "UNKNOWN",
                     "device_id": ev.job.device.device_id,
                     "message": msg,
+                    "status": "REVIEWED" if reviewed else "OPEN",
+                    "result": ev.final_decision,
+                    "handled_by": ev.reviewed_by.username if reviewed and ev.reviewed_by else None,
                 }
             )
     for j in shift_jobs:
         if j.status == InspectionJob.Status.FAILED:
+            retry = next(iter(j.retries.all()), None)   # 재시도는 Job 당 1번 (R-03 409 ALREADY_RETRIED)
             issues.append(
                 {
                     "time": timezone.localtime(j.created_at).strftime("%H:%M"),
                     "type": "FAILED",
                     "device_id": j.device.device_id,
                     "message": j.error_message or "FAILED",
+                    "status": "RETRIED" if retry else "OPEN",
+                    "result": retry.status if retry else None,
+                    "handled_by": retry.user.username if retry and retry.user else None,
                 }
             )
     issues.sort(key=lambda x: (x["time"], x["type"]))
+    open_cnt = {kind: sum(1 for i in issues if i["type"] == kind and i["status"] == "OPEN") for kind in ("UNKNOWN", "FAILED")}
 
     note_obj = (
         HandoverNote.objects.select_related("written_by", "confirmed_by")
@@ -381,8 +396,10 @@ def build_handover_report(target_date, shift, line_name):
             "ok": ok_cnt,
             "ng": ng_cnt,
             "unknown": unk_cnt,
+            "unknown_open": open_cnt["UNKNOWN"],     # 판정보류 중 아직 검토 안 한 건수
             "ng_rate_pct": ng_rate_pct,
             "failed_job": failed_cnt,
+            "failed_open": open_cnt["FAILED"],       # 실패 중 아직 재시도 안 한 건수
         },
         "top_defects": top_defects,
         "issues": issues,

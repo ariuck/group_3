@@ -1,7 +1,7 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.7 (검사 사진 조회 `I-07` 추가 — `SCR-03` 캔버스에 사진 + BBox) — v1.6 (처음 설계대로 재발급 `A-03` `/auth/token/refresh/` · 로그아웃 시 Refresh 블랙리스트 `205`) — v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
+> **문서 버전:** v1.8 (`H-01` 특이사항 처리 상태 `status` · `result` · `handled_by`, 카드 `unknown_open` · `failed_open` 추가 / `R-02` · `H-03` 다시 보내면 `409`) — v1.7 (검사 사진 조회 `I-07` 추가 — `SCR-03` 캔버스에 사진 + BBox) — v1.6 (처음 설계대로 재발급 `A-03` `/auth/token/refresh/` · 로그아웃 시 Refresh 블랙리스트 `205`) — v1.5 (인증 세션 → JWT: `A-02` 토큰 발급, 재발급 추가, `401`/`403` 구분) — v1.4 (10회차 비동기 — `I-01` `202` 접수 · `503 QUEUE_UNAVAILABLE`, `I-05` 화면 Polling 연결, `R-03` 큐 실행) — v1.3 (현재 코드 기준 갱신 — API별 요구사항 ID · 뷰 함수, 28개 API 실제 호출 요청 · 응답 JSON 추가, `I-05` 상태 · `I-06` 조치 값 수정)  
 > **최종 수정일:** 2026-12-11
 
 ---
@@ -73,7 +73,7 @@
   - `<img src>` 는 JWT 헤더를 붙이지 못하므로 화면은 `apiFetch(url, { asBlob: true })` 로 받아 캔버스에 그린다.
 
 ### 2-2. 교대 인수인계 (`H-01~03`)
-- **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `ng_rate_pct`, `failed_job`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`).
+- **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `unknown_open`, `ng_rate_pct`, `failed_job`, `failed_open`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`). 특이사항은 교대 기록이라 관리자가 처리한 뒤에도 빠지지 않고, `status` 로 처리 여부를 알려 준다 — `OPEN`(미처리) · `REVIEWED`(판정 검토로 확정, `result` = `OK`/`NG`) · `RETRIED`(재시도함, `result` = 새 작업 상태), `handled_by` = 처리한 관리자. `*_open` 은 아직 처리 안 한 건수.
 - **`H-02` `POST /api/v1/handover/`**: 요청 `{ "date", "shift", "line", "note" }` → 같은 날짜·교대·라인 메모 저장/덮어쓰기 (`200`/`201`).
 - **`H-03` `POST /api/v1/handover/{id}/confirm/`**: 관리자 전용, `confirmed_by`·`confirmed_at` 기록 (`200 OK`, 작업자 `403`). 이미 확인한 메모는 `409` (`ALREADY_CONFIRMED`) — 확인 기록은 한 번만 남기고 정정은 Admin 에서 *(2026-12-11, 06 R-7)*.
 
@@ -688,8 +688,10 @@
     "ok": 0,
     "ng": 4,
     "unknown": 0,
+    "unknown_open": 0,
     "ng_rate_pct": 100.0,
-    "failed_job": 0
+    "failed_job": 0,
+    "failed_open": 0
   },
   "top_defects": [
     {
@@ -707,6 +709,20 @@
     "confirmed_by": "<관리자 계정>",
     "confirmed_at": "2026-12-10T03:32:37.038027+00:00"
   }
+}
+```
+
+특이사항이 있을 때 `issues` 한 줄 (2026-12-11 로컬 확인, 판정보류를 관리자가 NG 로 확정한 경우):
+
+```json
+{
+  "time": "17:32",
+  "type": "UNKNOWN",
+  "device_id": "LINE1-CAM01",
+  "message": "IMAGE_TOO_DARK: 조명 어두움 (mean_brightness=10.0)",
+  "status": "REVIEWED",
+  "result": "NG",
+  "handled_by": "<관리자 계정>"
 }
 ```
 

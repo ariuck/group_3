@@ -4,7 +4,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib import admin
+from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -14,7 +16,8 @@ from . import api_views
 from .lakehouse import read_mart, refresh_marts
 from .models import DecisionRule, Device, HandoverNote, InferenceEvent, InspectionJob, User
 from .sample_data import load_step07_sample
-from .services import execute_inspection
+from .services import build_handover_report, execute_inspection
+from .shifts import shift_of
 from .testing import login_jwt
 
 
@@ -137,3 +140,61 @@ class DecisionRuleAuthorTest(TestCase):
         self._post(self.admin2, reverse("admin:kimchi_decisionrule_change", args=[rule.pk]), "v-test-2")
         rule.refresh_from_db()
         self.assertEqual((rule.version, rule.created_by), ("v-test-2", self.admin1))
+
+
+class HandoverIssueStatusTest(TestCase):
+    """인수인계 특이사항: 판정보류 · 실패는 교대 기록으로 남기고, 이미 처리했는지(status)와 미처리 건수를 같이 준다."""
+
+    def setUp(self):
+        load_step07_sample()
+        self.admin = User.objects.create_superuser(username="admin1", password="Password123!")
+        self.e004 = InferenceEvent.objects.get(event_id="E004")                  # LINE2 야간 UNKNOWN
+        self.j004 = InspectionJob.objects.get(input_ref="samples/J004.jpg")     # LINE1 주간 FAILED
+
+    def _report(self, when, line):
+        d, s = shift_of(when)
+        return build_handover_report(d, s, line)
+
+    def _issue(self, report, kind):
+        return next(i for i in report["issues"] if i["type"] == kind)
+
+    def test_open_items_are_marked_open(self):
+        r = self._report(self.e004.captured_at, "LINE2")
+        self.assertEqual(self._issue(r, "UNKNOWN")["status"], "OPEN")
+        self.assertEqual(r["cards"]["unknown_open"], r["cards"]["unknown"])   # 샘플: 판정보류 모두 검토 전
+
+        r = self._report(self.j004.created_at, "LINE1")
+        self.assertEqual(self._issue(r, "FAILED")["status"], "OPEN")
+        self.assertEqual((r["cards"]["failed_job"], r["cards"]["failed_open"]), (1, 1))
+
+    def test_reviewed_unknown_stays_listed_but_marked_reviewed(self):
+        InferenceEvent.objects.filter(pk=self.e004.pk).update(
+            final_decision="NG", review_reason="육안 확인", reviewed_by=self.admin, reviewed_at=timezone.now())
+        r = self._report(self.e004.captured_at, "LINE2")
+        issue = next(i for i in r["issues"] if i["type"] == "UNKNOWN" and i["status"] != "OPEN")
+        self.assertEqual((issue["status"], issue["result"], issue["handled_by"]), ("REVIEWED", "NG", "admin1"))
+        # 교대 기록(AI 판정 건수)은 그대로, 미처리만 1 줄어든다
+        self.assertEqual(r["cards"]["unknown_open"], r["cards"]["unknown"] - 1)
+
+    def test_retried_failure_shows_retry_result(self):
+        InspectionJob.objects.create(device=self.j004.device, user=self.admin, input_ref=self.j004.input_ref,
+                                     status=InspectionJob.Status.SUCCESS, retry_of=self.j004)
+        r = self._report(self.j004.created_at, "LINE1")
+        issue = self._issue(r, "FAILED")
+        self.assertEqual((issue["status"], issue["result"], issue["handled_by"]), ("RETRIED", "SUCCESS", "admin1"))
+        self.assertEqual(r["cards"]["failed_open"], 0)
+
+    def test_status_lookup_does_not_add_query_per_issue(self):
+        """처리 상태를 붙여도 특이사항 수만큼 쿼리가 늘지 않는다 (N+1 없음)."""
+        d, s = shift_of(self.j004.created_at)
+        with CaptureQueriesContext(connection) as before:
+            build_handover_report(d, s, "LINE1")
+        for i in range(3):
+            failed = InspectionJob.objects.create(device=self.j004.device, input_ref=f"samples/x{i}.jpg",
+                                                  status=InspectionJob.Status.FAILED, created_at=self.j004.created_at)
+            InspectionJob.objects.create(device=self.j004.device, user=self.admin, input_ref=failed.input_ref,
+                                         status=InspectionJob.Status.PENDING, retry_of=failed)
+        with CaptureQueriesContext(connection) as after:
+            r = build_handover_report(d, s, "LINE1")
+        self.assertEqual(r["cards"]["failed_job"], 4)
+        self.assertEqual(len(after), len(before))
