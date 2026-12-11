@@ -103,7 +103,7 @@ bash scripts/setup_postgres.sh                     # PostgreSQL 계정 · DB 만
 
 ### REST API (`/api/v1/`, 기준선 v1.1 · 26개)
 
-- **인증 방식**: API(`/api/v1/`)는 **JWT** — 로그인(`A-02`)이 Access(30분) · Refresh(12시간)를 발급하고 `api.js` 가 `Authorization: Bearer` 로 보낸다. 화면 템플릿 · `/admin/` 은 세션 로그인 유지 (`mysite/settings.py` `REST_FRAMEWORK` · `SIMPLE_JWT`, 2026-12-11 팀 결정으로 세션 → JWT)
+- **인증 방식**: API(`/api/v1/`)는 **JWT** — 로그인(`A-02`)이 Access(30분) · Refresh(12시간)를 발급하고 `api.js` 가 `Authorization: Bearer` 로 보낸다. 화면 접근도 같은 토큰으로 `A-05` 를 불러 확인한다. Django 관리자 사이트(`/admin/`)만 세션 (`mysite/settings.py` `REST_FRAMEWORK` · `SIMPLE_JWT`, 2026-12-11 팀 결정으로 처음 설계인 JWT 로 되돌림)
 - **권한**: `공개` / `작업자` (`UserLine` 담당 라인만) / `관리자` (`is_staff = TRUE`, 전체 라인 + 검토·재시도·대시보드)
 - **오류 응답**: `{"code": "...", "message": "..."}`
 

@@ -171,8 +171,7 @@ class MartBuildTests(TestCase):
     # ── API ──
     def admin_client(self):
         admin = get_user_model().objects.create_user("admin", password="pw-12345678", is_staff=True)
-        self.client.force_login(admin)          # 화면(/dashboard/)은 세션
-        return login_jwt(self.client, admin)    # API 는 JWT
+        return login_jwt(self.client, admin)
 
     def test_api_requires_staff(self):
         worker = get_user_model().objects.create_user("worker", password="pw-12345678")
@@ -181,7 +180,7 @@ class MartBuildTests(TestCase):
         self.assertEqual(self.client.post(reverse("api-mart-refresh")).status_code, 403)
         logout_jwt(self.client)
         self.assertEqual(self.client.get(reverse("api-dashboard-summary")).status_code, 401)   # 토큰 없음 = 인증 실패
-        self.assertEqual(self.client.get("/dashboard/").status_code, 302)  # 로그인 화면으로
+        self.assertContains(self.client.get("/dashboard/"), 'data-auth="staff"')  # 화면 틀만 — api.js 가 /me 로 확인
 
     def test_api_no_snapshot(self):
         c = self.admin_client()

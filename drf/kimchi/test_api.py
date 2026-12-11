@@ -82,11 +82,11 @@ class AuthAPITest(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(set(res.data), {"access", "refresh", "user"})   # JWT 2개 + 사용자 정보
-        self.assertIn("sessionid", self.client.cookies)                    # 화면 접근용 세션도 함께
+        self.assertNotIn("sessionid", self.client.cookies)                 # 세션은 만들지 않는다
         self.assertEqual([d["device_id"] for d in res.data["user"]["assigned_lines"]], ["LINE1-CAM01"])
         access, refresh = res.data["access"], res.data["refresh"]
 
-        # 7. 세션 쿠키만으로는 API 를 못 쓴다 → 401 (API 는 JWT 만 받는다)
+        # 7. 토큰 없이 부르면 401
         res = self.client.get("/api/v1/auth/me/")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
@@ -101,10 +101,9 @@ class AuthAPITest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn("access", res.data)
 
-        # 10. 로그아웃 (A-06) -> 204, 화면 세션 종료. 브라우저가 토큰을 지운 뒤 /auth/me/ -> 401
+        # 10. 로그아웃 (A-06) -> 204. 브라우저가 토큰을 지운 뒤(clearTokens) /auth/me/ -> 401
         res = self.client.post("/api/v1/auth/logout/")
         self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(self.client.session.get("_auth_user_id"), None)
         self.client.credentials()
         res = self.client.get("/api/v1/auth/me/")
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -178,6 +177,11 @@ class JWTAuthTest(APITestCase):
             "/api/v1/auth/login/", {"username": "jwt_worker", "password": "Password123!"}, format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_session_login_alone_cannot_use_api(self):
+        # Django 세션으로 로그인해도(/admin/ 등) API 는 JWT 만 받는다
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.get("/api/v1/lines/").status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_password_and_token_never_logged(self):
         with self.assertLogs("kimchi", level="DEBUG") as logs:

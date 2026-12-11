@@ -197,11 +197,11 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-# 인증 (11회차 이후 팀 결정: JWT)
-# - /api/v1/ : JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
+# 인증: JWT (5회차 설계 기준, 2026-12-11 팀 결정으로 세션에서 되돌림)
+# - /api/v1/ 은 JWT 만 받는다. 화면 JS(api.js)가 Authorization: Bearer <access> 헤더를 붙인다.
 #   헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다.
-# - 화면(/inspection/ 등 템플릿)과 /admin/ : 지금처럼 세션 로그인 + CSRF 를 유지한다.
-#   로그인 API 가 세션도 함께 만들어 두 쪽이 같은 사용자로 맞춰진다.
+# - 화면(템플릿) 접근도 api.js 가 같은 토큰으로 /api/v1/auth/me/ 를 불러 확인한다 (kimchi/views.py).
+# - /admin/ (Django 관리자 사이트)만 Django 기본 세션 로그인 + CSRF 를 쓴다.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
@@ -222,5 +222,3 @@ SIMPLE_JWT = {
     'SIGNING_KEY': os.environ.get('JWT_SIGNING_KEY') or SECRET_KEY,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
-# 화면 세션도 Refresh 와 같은 12시간 뒤 끝나게 맞춘다 (토큰만 만료되고 화면은 열리는 시간을 줄임)
-SESSION_COOKIE_AGE = 12 * 60 * 60

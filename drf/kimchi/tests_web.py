@@ -1,4 +1,8 @@
-"""6회차 화면(SCR-01 ~ SCR-08) 접속·권한 차단·필수 HTML ID 검증 테스트."""
+"""6회차 화면(SCR-01 ~ SCR-08) 필수 HTML ID · JWT 화면 접근 확인 구조 테스트.
+
+화면은 데이터 없는 틀만 내려주고 api.js 가 토큰으로 /api/v1/auth/me/ 를 불러 접근을 확인한다.
+실제 데이터 차단(401 · 403)은 API 테스트(test_api · JWTAuthTest)가 확인한다.
+"""
 from django.test import TestCase
 
 from pathlib import Path
@@ -32,39 +36,46 @@ class WebPagesTest(TestCase):
         self.assertEqual(r_signup.status_code, 200)
         self.assertContains(r_signup, 'id="signup-submit-btn"')
 
-    def test_unauthenticated_redirects_to_login(self):
-        for url in ["/", "/inspection/", "/history/", "/handover/", "/review/", "/dashboard/"]:
+    def test_root_goes_to_inspection(self):
+        r = self.client.get("/")
+        self.assertEqual((r.status_code, r["Location"]), (302, "/inspection/"))
+
+    def test_protected_pages_are_guarded_by_jwt_check(self):
+        # 화면은 누구에게나 틀만 내려가고, body data-auth 로 api.js 가 로그인 · 관리자 여부를 확인한다
+        expected = {"/inspection/": "user", "/history/": "user", "/handover/": "user",
+                    "/review/": "staff", "/dashboard/": "staff"}
+        for url, level in expected.items():
             r = self.client.get(url)
-            self.assertEqual(r.status_code, 302, f"{url} should redirect")
-            self.assertIn("/login/", r["Location"])
+            self.assertEqual(r.status_code, 200, url)
+            self.assertContains(r, f'data-auth="{level}"')
+            self.assertContains(r, "kimchi/js/api.js")             # guardPage() 가 있는 공통 스크립트
+            self.assertContains(r, 'id="nav-user-info"')         # 이름은 /me 결과로 채운다 (서버가 그리지 않음)
+            self.assertNotContains(r, "web_worker")
+            self.assertNotContains(r, "web_admin")
+        for url in ["/login/", "/signup/"]:
+            self.assertContains(self.client.get(url), 'data-auth="public"')
 
-    def test_worker_can_access_worker_pages_and_blocked_from_admin_pages(self):
-        self.client.force_login(self.worker)
+    def test_pages_ignore_session_login(self):
+        # 세션 로그인을 해도 서버가 화면을 다르게 그리지 않는다 (JWT 만으로 판단)
+        self.client.force_login(self.admin)
+        r = self.client.get("/inspection/")
+        self.assertNotContains(r, "web_admin")
+        self.assertContains(r, 'id="nav-review" href="/review/" class="admin-link staff-only')
 
+    def test_admin_only_elements_start_hidden(self):
         r_insp = self.client.get("/inspection/")
-        self.assertEqual(r_insp.status_code, 200)
         self.assertContains(r_insp, 'id="line-start-btn"')
-        self.assertNotContains(r_insp, 'id="nav-review"')
+        for nav_id in ("nav-review", "nav-dashboard", "nav-admin"):
+            self.assertRegex(r_insp.content.decode(), rf'id="{nav_id}"[^>]*class="[^"]*staff-only[^"]*"[^>]*hidden')
 
         r_hist = self.client.get("/history/")
-        self.assertEqual(r_hist.status_code, 200)
         self.assertContains(r_hist, 'id="history-search-btn"')
 
         r_hand = self.client.get("/handover/")
-        self.assertEqual(r_hand.status_code, 200)
         self.assertContains(r_hand, 'id="handover-save-btn"')
-        self.assertNotContains(r_hand, 'id="handover-confirm-btn"')
+        self.assertRegex(r_hand.content.decode(), r'id="handover-confirm-btn"[^>]*staff-only[^>]*hidden')
 
-        r_rev = self.client.get("/review/")
-        self.assertEqual(r_rev.status_code, 302)
-        self.assertEqual(r_rev["Location"], "/inspection/")
-
-        r_dash = self.client.get("/dashboard/")
-        self.assertEqual(r_dash.status_code, 302)
-
-    def test_admin_can_access_all_pages(self):
-        self.client.force_login(self.admin)
-
+    def test_admin_pages_have_required_ids(self):
         r_rev = self.client.get("/review/")
         self.assertEqual(r_rev.status_code, 200)
         self.assertContains(r_rev, 'id="confirm-ok-btn"')

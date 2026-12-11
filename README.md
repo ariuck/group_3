@@ -26,7 +26,7 @@
 | --- | --- |
 | AI 모델 (교과 7·8) | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
 | AI 서빙 (7회차) | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
-| 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 · Simple JWT 5.5 (API: JWT Bearer / 화면 · Admin: 세션) |
+| 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 · Simple JWT 5.5 (화면 · API: JWT Bearer / Django Admin 만 세션) |
 | 비동기 처리 (10회차) | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
 | 운영 DB (9회차) | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |

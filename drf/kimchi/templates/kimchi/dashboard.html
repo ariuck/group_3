@@ -72,8 +72,13 @@
   .failures { margin-top: 16px; }
   .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
 </style>
+  <style>
+    /* JWT 화면 접근 확인(api.js) 전에는 가린다. 확인되면 body 에 auth-ok 가 붙는다 */
+    body[data-auth="user"]:not(.auth-ok), body[data-auth="staff"]:not(.auth-ok) { visibility: hidden; }
+    [hidden] { display: none !important; }
+  </style>
 </head>
-<body>
+<body data-auth="{{ auth_level }}">
 <header class="top">
   <h1>배추 이물검출 · 품질 분석</h1>
   <nav>
@@ -85,7 +90,7 @@
     <a href="/admin/">관리</a>
   </nav>
   <div class="spacer"></div>
-  <span class="muted">{{ request.user.username }}</span>
+  <span class="muted" id="nav-user-info"></span>   <!-- api.js: /me 의 username -->
 </header>
 
 <main>

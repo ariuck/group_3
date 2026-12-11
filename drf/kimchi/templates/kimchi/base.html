@@ -7,27 +7,29 @@
   <title>{% block title %}배추 이물 검사 · 김치워리어{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'kimchi/css/common.css' %}">
   {% block extra_css %}{% endblock %}
+  <style>
+    /* JWT 화면 접근 확인(api.js) 전에는 가린다. 확인되면 body 에 auth-ok 가 붙는다 */
+    body[data-auth="user"]:not(.auth-ok), body[data-auth="staff"]:not(.auth-ok) { visibility: hidden; }
+    [hidden] { display: none !important; }
+  </style>
 </head>
-<body>
-  {% if request.user.is_authenticated %}
+<body data-auth="{{ auth_level|default:'public' }}">
+  {% if auth_level %}
   <header class="top">
     <a id="nav-inspection" class="brand" href="/inspection/">배추 이물 검사</a>
     <nav>
       <a href="/inspection/" class="{% if active_nav == 'inspection' %}on{% endif %}">검사</a>
       <a id="nav-history" href="/history/" class="{% if active_nav == 'history' %}on{% endif %}">검사 이력</a>
       <a id="nav-handover" href="/handover/" class="{% if active_nav == 'handover' %}on{% endif %}">인수인계</a>
-      {% if request.user.is_staff %}
-      <a id="nav-review" href="/review/" class="admin-link {% if active_nav == 'review' %}on{% endif %}">판정 검토</a>
-      <a id="nav-dashboard" href="/dashboard/" class="admin-link {% if active_nav == 'dashboard' %}on{% endif %}">대시보드</a>
-      <a id="nav-admin" href="/admin/" class="admin-link">관리</a>
-      {% endif %}
+      <!-- 관리자 메뉴: api.js 가 /api/v1/auth/me/ 의 is_staff 로 보여 준다 (숨겨도 API 가 403 으로 막는다) -->
+      <a id="nav-review" href="/review/" class="admin-link staff-only {% if active_nav == 'review' %}on{% endif %}" hidden>판정 검토</a>
+      <a id="nav-dashboard" href="/dashboard/" class="admin-link staff-only {% if active_nav == 'dashboard' %}on{% endif %}" hidden>대시보드</a>
+      <a id="nav-admin" href="/admin/" class="admin-link staff-only" hidden>관리</a>
     </nav>
     <div class="spacer"></div>
     <div class="user-box">
-      <span id="nav-user-info">{{ request.user.username }}</span>
-      <span class="role-pill {% if request.user.is_staff %}admin{% endif %}">
-        {% if request.user.is_staff %}관리자{% else %}작업자{% endif %}
-      </span>
+      <span id="nav-user-info"></span>          <!-- api.js: /me 의 username -->
+      <span id="nav-role" class="role-pill"></span>  <!-- api.js: 관리자 / 작업자 -->
       <button id="logout-btn" type="button">로그아웃</button>
     </div>
   </header>

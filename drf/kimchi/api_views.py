@@ -6,7 +6,6 @@ import uuid
 from datetime import date
 
 from django.conf import settings
-from django.contrib.auth import login, logout
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -84,7 +83,7 @@ class LoginView(APIView):
 
     Simple JWT 의 TokenObtainPairView 는 비밀번호와 is_active 만 보므로, 승인 대기(PENDING) ·
     반려(REJECTED) 를 구분해 알려 주는 기존 검사를 유지하려고 RefreshToken.for_user() 로 직접 발급한다.
-    화면(템플릿) 접근용 세션도 함께 만든다.
+    세션은 만들지 않는다 — 화면도 이 토큰으로 접근을 확인한다 (api.js).
     """
 
     authentication_classes = []
@@ -122,7 +121,6 @@ class LoginView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
 
-        login(request, user)   # 화면(/inspection/ 등) 접근용 세션
         refresh = RefreshToken.for_user(user)
         return Response(
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserMeSerializer(user).data},
@@ -138,15 +136,16 @@ class MeView(APIView):
 
 
 class LogoutView(APIView):
-    """A-06 로그아웃 — 화면 세션을 끝낸다. 토큰은 브라우저(api.js)가 localStorage 에서 지운다.
+    """A-06 로그아웃 — JWT 는 서버에 저장하지 않으므로 서버가 지울 것이 없다 (204 만 돌려준다).
 
-    이미 발급된 Access 는 만료(30분)까지 서버가 되돌릴 수 없다 — 그래서 Access 수명을 짧게 둔다.
+    실제 로그아웃은 브라우저(api.js clearTokens())가 localStorage 의 토큰을 지우는 것 (5회차 STEP 10).
+    이미 발급된 Access 는 만료(30분)까지 되돌릴 수 없다 — 그래서 Access 수명을 짧게 둔다.
+    로그아웃 시 Refresh 를 폐기하려면 Simple JWT 블랙리스트를 추가해야 한다 (미적용).
     """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
