@@ -116,6 +116,7 @@ cp drf/.env.example drf/.env
 # (postgres 슈퍼유저는 이 스크립트 안에서 계정을 만들 때만 쓰고, 앱은 kimchi_user 로 접속한다)
 bash drf/scripts/setup_postgres.sh
 ```
+- **apt 설치 · sudo 없이 Docker 로**: `docker run -d --name kimchi-postgres -p 127.0.0.1:5435:5432 -v kimchi-pgdata:/var/lib/postgresql/data -e POSTGRES_PASSWORD=<관리자 비밀번호> postgres:17-alpine` → `docker exec -i kimchi-postgres psql -U postgres` 로 `CREATE ROLE kimchi_user LOGIN CREATEDB PASSWORD '...'` · `CREATE DATABASE kimchi_db OWNER kimchi_user ENCODING 'UTF8' TEMPLATE template0` (`setup_postgres.sh` 와 같은 내용), `.env` 는 `POSTGRES_PORT=5435`. 다른 프로젝트 PostgreSQL 이 5432 · 5434 를 쓰는 PC 에서 겹치지 않게 5435 를 썼다 (docs/06 1-6 ⑨).
 - `drf/.env` 변수: `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_HOST`(기본 `127.0.0.1`) · `POSTGRES_PORT`(기본 `5432`). `POSTGRES_DB` 가 없으면 Django 는 테스트용 SQLite3 로 동작한다.
 - `CREATEDB` 는 `manage.py test` 가 테스트 DB(`test_kimchi_db`)를 만들 때 필요하다.
 - 연결 확인: `cd drf && python manage.py shell -c "from django.db import connection as c; print(c.vendor, c.settings_dict['NAME'])"` → `postgresql kimchi_db`
