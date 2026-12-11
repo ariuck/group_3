@@ -41,7 +41,6 @@ INSTALLED_APPS = [
     'rest_framework',                     # DRF
     'rest_framework_simplejwt.token_blacklist',   # JWT 로그아웃 시 Refresh 폐기 (라이브러리 테이블 2개, 우리 ERD 밖)
     'kimchi.apps.KimchiConfig',           # 김치 앱: 운영 DB 11개 테이블 · REST API · Data Mart · 대시보드 (v1.1)
-    'ai_gateway.apps.AiGatewayConfig',    # AI 게이트웨이 앱
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

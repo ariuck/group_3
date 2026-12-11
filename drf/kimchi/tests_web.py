@@ -97,3 +97,11 @@ class WebPagesTest(TestCase):
             self.assertIn(f'submitNgAction("{action_val}"', js_src)
         self.assertNotIn('submitNgAction("REMOVE"', js_src)
         self.assertNotIn('submitNgAction("REINPUT"', js_src)
+
+
+class RemovedPlaceholderRoutesTest(TestCase):
+    """R-9: 초기 뼈대 주소(/kimchi/ · /ai-gateway/)는 없다 — 로그인 없이 열리는 주소를 남기지 않는다."""
+
+    def test_placeholder_routes_are_gone(self):
+        for path in ("/kimchi/", "/ai-gateway/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)

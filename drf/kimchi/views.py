@@ -9,15 +9,6 @@ static/kimchi/js/api.js 가 localStorage 의 토큰으로 GET /api/v1/auth/me/ �
 /admin/ 은 Django 기본 관리자 사이트라 세션 로그인을 따로 쓴다.
 """
 from django.shortcuts import redirect, render
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-
-
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def index(request):
-    return Response({"app": "kimchi", "message": "Hello, world. You're at the kimchi index."})
 
 
 def root_redirect(request):
