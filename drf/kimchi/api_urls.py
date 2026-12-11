@@ -9,7 +9,7 @@ urlpatterns = [
     path("auth/me/", api_views.MeView.as_view(), name="api-auth-me"),
     path("auth/logout/", api_views.LogoutView.as_view(), name="api-auth-logout"),
 
-    # 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05 · I-06)
+    # 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05~07)
     path("lines/", api_views.LineListView.as_view(), name="api-line-list"),
     path("lines/<int:pk>/start/", api_views.LineStartView.as_view(), name="api-line-start"),
     path("lines/<int:pk>/stop/", api_views.LineStopView.as_view(), name="api-line-stop"),
@@ -18,6 +18,7 @@ urlpatterns = [
     path("events/<int:pk>/action/", api_views.EventActionView.as_view(), name="api-event-action"),
     path("events/<int:pk>/review/", api_views.EventReviewView.as_view(), name="api-event-review"),
     path("events/<str:event_id>/", api_views.EventDetailView.as_view(), name="api-event-detail"),
+    path("events/<str:event_id>/image/", api_views.EventImageView.as_view(), name="api-event-image"),   # I-07 검사 사진
     path("jobs/<uuid:job_id>/", api_views.JobDetailView.as_view(), name="api-job-detail"),
 
     # 04-2. 판정 검토 · 재시도 (R-01 ~ R-03)

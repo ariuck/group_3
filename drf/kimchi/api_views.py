@@ -1,14 +1,16 @@
-"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 토큰 재발급, JWT 인증)."""
+"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증)."""
 
 import logging
 import time
 import uuid
 from datetime import date
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -44,7 +46,7 @@ from .serializers import (
     UserMeSerializer,
 )
 from .pipeline_log import log_event, ms_since
-from .services import build_handover_report, execute_inspection, save_inspection_image
+from .services import build_handover_report, execute_inspection, read_inspection_image, save_inspection_image
 from .shifts import filter_by_shift, shift_of
 from .tasks import enqueue_inspection_job
 
@@ -53,6 +55,15 @@ logger = logging.getLogger("kimchi.views")
 MAX_INSPECTION_IMAGE_BYTES = 20 * 1024 * 1024
 # 검출 결과를 요청 본문으로 직접 넣는 필드 (테스트·시뮬레이터 전용 — 운영에서는 거부)
 MANUAL_INPUT_FIELDS = ("detections", "details", "ai_http_ms", "simulate_error")
+# I-07 이 사진으로 내려주는 형식. 저장 파일의 확장자는 사용자 파일명에서 오므로, 여기 없는 확장자(.html · .svg 등)는
+# 브라우저가 문서로 실행하지 않게 일반 파일(application/octet-stream)로 보낸다.
+IMAGE_CONTENT_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+}
 
 
 def _parse_iso_date(value):
@@ -419,6 +430,37 @@ class EventDetailView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
         return Response(InferenceEventSerializer(ev).data)
+
+
+class EventImageView(APIView):
+    """I-07 검사 사진 — 저장해 둔 원본(media/inspect/)을 담당 라인 사용자에게만 내려준다.
+
+    /media/ 를 그대로 열면 주소만 알아도 누구나 볼 수 있으므로, 권한을 확인하는 API 로만 제공한다.
+    <img src> 는 JWT 헤더를 못 붙이므로 화면은 apiFetch(asBlob) 로 받아 캔버스에 그린다.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, event_id):
+        ev = get_object_or_404(InferenceEvent.objects.select_related("job"), event_id=event_id)
+        if not has_device_access(request.user, ev.job.device_id):
+            return error_response(
+                "NOT_ASSIGNED_LINE",
+                "담당 라인이 아닙니다.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        image_bytes = read_inspection_image(ev.job.input_ref)
+        if image_bytes is None:
+            return error_response(
+                "IMAGE_NOT_FOUND",
+                "저장된 검사 사진이 없습니다.",
+                status.HTTP_404_NOT_FOUND,
+            )
+        content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
+        response = HttpResponse(image_bytes, content_type=content_type)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"   # 공용 PC 에서 로그아웃 뒤에 남지 않게
+        return response
 
 
 class JobDetailView(APIView):
