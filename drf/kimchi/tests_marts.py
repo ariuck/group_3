@@ -20,7 +20,11 @@ from .testing import login_jwt, logout_jwt
 from .models import (
     AIModel, DecisionRule, DetectionClass, DetectionResult, Device, InferenceEvent, InspectionJob, MartSnapshot,
 )
-from .lakehouse import read_mart, refresh_marts
+from unittest.mock import patch
+
+import pandas as pd
+
+from .lakehouse import clear_mart_cache, read_mart, refresh_marts
 from .services import evaluate_detections
 from .shifts import KST, kst_date_shift
 
@@ -235,3 +239,28 @@ class MartBuildTests(TestCase):
         r = c.get("/dashboard/")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "chart.js@4.4.1")
+
+    def test_read_mart_caches_per_snapshot_and_clears_on_refresh(self):
+        clear_mart_cache()
+        c = self.admin_client()
+        c.post(reverse("api-mart-refresh"))
+
+        real_read = pd.read_parquet
+        with patch("kimchi.lakehouse.pd.read_parquet", wraps=real_read) as mock_read:
+            r1 = c.get(reverse("api-dashboard-summary"))
+            r2 = c.get(reverse("api-dashboard-summary"))
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r1.json(), r2.json())
+            # 첫 요청에서만 4개 파일(mart_shift · mart_defect_type · mart_model · silver_events) 읽고,
+            # 두 번째 요청은 캐시 히트로 디스크를 다시 읽지 않는다.
+            self.assertEqual(mock_read.call_count, 4)
+
+            # 새 스냅샷을 만들면 캐시가 비워지고 새 스냅샷 파일을 다시 읽는다.
+            c.post(reverse("api-mart-refresh"))
+            mock_read.reset_mock()
+            r3 = c.get(reverse("api-dashboard-summary"))
+            r4 = c.get(reverse("api-dashboard-summary"))
+            self.assertEqual(r3.status_code, 200)
+            self.assertEqual(r4.status_code, 200)
+            self.assertEqual(mock_read.call_count, 4)
