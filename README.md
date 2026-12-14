@@ -150,7 +150,7 @@ python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v
 python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test kimchi      # 전체 테스트 실행 (100 tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
+python manage.py test kimchi      # 전체 테스트 실행 (136+ tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
@@ -186,6 +186,17 @@ docker compose exec django python manage.py createsuperuser  # 최초 1회: 관�
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 
+### ⑤ 모니터링 실행 (12-3 · 12-5 Prometheus · Grafana)
+`compose.override.yaml` 이 자동 병합되어 총 7개 컨테이너(`postgres` · `redis` · `ai-server` · `django` · `worker` · `prometheus` · `grafana`)로 실행됩니다.
+
+```bash
+docker compose up --build -d                                # 7개 컨테이너 일괄 기동
+python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
+```
+- **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
+- **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
+- **12-5 지연 실험(실험 C) · 12-6 알림 검증**: `ai-server` 환경변수에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+
 ---
 
 ## 8. 설계 문서 링크 (`docs/`)
@@ -193,3 +204,5 @@ docker compose exec django python manage.py createsuperuser  # 최초 1회: 관�
 - [docs/README.md](docs/README.md) — 문서 전체 안내
 - [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
+- [08_요구사항추적표.md](docs/08_요구사항추적표.md) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
+- [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
