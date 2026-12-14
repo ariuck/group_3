@@ -63,7 +63,7 @@
   - **Request**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 사진 1장, 20MB 이하).
   - **이미지 보관**: Django가 `MEDIA_ROOT/inspect/<device_id>_<YYYYmmdd-HHMMSS>_<난수>.<확장자>` 로 저장하고, 그 경로(`inspect/...`)를 `InspectionJob.input_ref` 에 기록한다 (사용자 파일명을 서버 경로로 쓰지 않음). 이미지 파일은 Git 에 올리지 않는다.
   - **이미지 없음 → `400 IMAGE_REQUIRED`** (Job 미생성). 20MB 초과 → `400 IMAGE_TOO_LARGE`. 이미지 없이 OK 로 저장하는 Mock 경로는 없다.
-  - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`.
+  - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`. `detections` 의 각 항목은 `class_id`·`confidence`·`bbox`(`[x1, y1, x2, y2]`, 0~1 비율)가 모두 필수이며, `bbox` 가 없으면 `400` (Job 미생성) — 서버가 좌표를 채워 넣지 않는다.
   - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패) · `AI_TIMEOUT`(10초 초과) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인).
 - **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
 - **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`).
