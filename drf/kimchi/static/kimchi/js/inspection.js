@@ -387,7 +387,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (job.status === "FAILED") {
           setMsg(msg, `작업 실패: ${job.error_message || "AI 추론 오류"}`);
         } else if (job.event_id) {
-          const ev = await apiFetch(`/api/v1/events/${job.event_id}/`);
+          const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(job.event_id)}/`);
           renderEventDetail(ev);
           setMsg(msg, `검사 완료: ${ev.decision}`, true);
         }
@@ -413,6 +413,8 @@ document.addEventListener("DOMContentLoaded", () => {
       renderEventDetail(updated);
       const actionLabel = actionType === "REMOVED" ? "제거" : "재투입";
       setMsg(msg, `NG 조치(${actionLabel})가 기록되었습니다.`, true);
+      const evRes = await apiFetch("/api/v1/events/");
+      renderRecent(evRes.results || []);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
