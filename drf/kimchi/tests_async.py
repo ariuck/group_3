@@ -26,6 +26,7 @@ NG_RESULT = (
     [{"class_id": 3, "class_name": "insect", "confidence": 0.91, "bbox": [0.1, 0.2, 0.3, 0.4]}],
     {"inference_ms": 40.0, "mean_brightness": 130.0, "blur_score": 300.0},
     55.0,
+    {"model_key": "yolo11s_cabbage", "model_version": "exp050"},
 )
 
 
