@@ -204,4 +204,5 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
 - [docs/README.md](docs/README.md) — 문서 전체 안내
 - [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
-- [08_요구사항추적표.md](docs/08_요구사항추적표.md) · [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
+- [08_요구사항추적표.md](docs/08_요구사항추적표.md) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
+- [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
