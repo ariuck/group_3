@@ -19,6 +19,9 @@ from .ai_client import AIServerError
 from .testing import login_jwt
 from .models import DetectionResult, Device, InferenceEvent, InspectionJob, User
 
+# FastAPI /predict 가 알려 주는 실제 추론 모델 (call_fastapi_predict 의 4번째 반환값)
+MODEL_REF = {"model_key": "yolo11s_cabbage", "model_version": "exp050"}
+
 TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="kimchi_test_media_")
 
 
@@ -60,6 +63,7 @@ class AIServingIntegrationTest(APITestCase):
             [{"class_id": 3, "class_name": "insect", "confidence": 0.91, "bbox": [0.1, 0.2, 0.3, 0.4]}],
             {"image_width": 640, "image_height": 640, "inference_ms": 42.5, "mean_brightness": 130.0, "blur_score": 120.0},
             55.2,
+            MODEL_REF,
         )
         job, event = self._inspect("bug.jpg", b"\xff\xd8\xff\xe0fakejpeg", content_type="image/jpeg", input_ref="media/inspect/bug.jpg")
         self.assertEqual(job["status"], "SUCCESS")
@@ -80,6 +84,7 @@ class AIServingIntegrationTest(APITestCase):
             detections,
             {"image_width": 4848, "image_height": 2704, "inference_ms": 120.0, "mean_brightness": 140.0, "blur_score": 150.0},
             130.0,
+            MODEL_REF,
         )
         job, event = self._inspect("three.jpg", b"\xff\xd8\xff\xe0fakejpeg", content_type="image/jpeg", input_ref="three.jpg")
         self.assertEqual(job["status"], "SUCCESS")
@@ -101,6 +106,7 @@ class AIServingIntegrationTest(APITestCase):
             [],
             {"image_width": 640, "image_height": 640, "inference_ms": 38.0, "mean_brightness": 135.0, "blur_score": 140.0},
             44.0,
+            MODEL_REF,
         )
         job, event = self._inspect("clean.jpg", b"\xff\xd8\xff\xe0fakejpeg", content_type="image/jpeg", input_ref="media/inspect/clean.jpg")
         self.assertEqual(job["status"], "SUCCESS")
@@ -169,6 +175,7 @@ class AIServingIntegrationTest(APITestCase):
             [{"class_id": 1, "class_name": "plastic_stone_metal", "confidence": 0.88, "bbox": [0.1, 0.1, 0.2, 0.2]}],
             {"inference_ms": 37.0, "mean_brightness": 130.0, "blur_score": 300.0},
             80.0,
+            MODEL_REF,
         )
         r_retry = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
         self.assertEqual(r_retry.status_code, status.HTTP_202_ACCEPTED)
@@ -200,7 +207,7 @@ class AIServingIntegrationTest(APITestCase):
             device=self.device, user=self.admin, status=InspectionJob.Status.FAILED,
             input_ref="inspect/retry_twice.jpg", error_message="AI_TIMEOUT",
         )
-        mock_predict.return_value = ([], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0)
+        mock_predict.return_value = ([], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0, MODEL_REF)
         r1 = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
         r2 = self.client.post(f"/api/v1/jobs/{failed.id}/retry/")
         self.assertEqual(r1.status_code, status.HTTP_202_ACCEPTED)
@@ -220,7 +227,7 @@ class AIServingIntegrationTest(APITestCase):
         def fake_predict(**kwargs):
             seen["depth"] = len(connection.savepoint_ids)
             seen["status"] = InspectionJob.objects.get(id=kwargs["job_id"]).status
-            return [], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0
+            return [], {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0}, 50.0, MODEL_REF
 
         mock_predict.side_effect = fake_predict
         job, _ = self._inspect("t.jpg", b"\xff\xd8img")
@@ -246,11 +253,15 @@ class AIServingIntegrationTest(APITestCase):
             return self._inspect("a.jpg", b"\xff\xd8img")
 
     def test_bad_fastapi_response_marks_job_failed(self):
-        bad_bodies = [
-            {"detections": [{"class_id": 9, "confidence": 0.9, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 없는 Class
-            {"detections": [{"class_id": 1, "confidence": 1.7, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 확신도 범위 밖
-            {"detections": [{"class_id": 1, "confidence": 0.9, "bbox": [100, 150, 200, 250]}]},   # 픽셀 좌표
-            {"result": []},                                                                       # detections 없음
+        ok_det = [{"class_id": 1, "confidence": 0.9, "bbox": [0.1, 0.1, 0.2, 0.2]}]
+        bad_bodies = [   # 모델 정보는 정상으로 넣어, 각 줄이 자기 이유로 거부되는지 본다
+            {**MODEL_REF, "detections": [{"class_id": 9, "confidence": 0.9, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 없는 Class
+            {**MODEL_REF, "detections": [{"class_id": 1, "confidence": 1.7, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 확신도 범위 밖
+            {**MODEL_REF, "detections": [{"class_id": 1, "confidence": 0.9, "bbox": [100, 150, 200, 250]}]},   # 픽셀 좌표
+            {**MODEL_REF, "result": []},                                                                       # detections 없음
+            {"detections": ok_det},                                                     # 모델 정보 없음
+            {"model_key": "yolo11s_cabbage", "model_version": "", "detections": ok_det},   # 모델 버전 빈 값
+            {"model_key": 7, "model_version": "exp050", "detections": ok_det},             # 모델 키가 문자열 아님
         ]
         for body in bad_bodies:
             job, event = self._post_with_fastapi_body(json.dumps(body).encode())
@@ -275,6 +286,35 @@ class AIServingIntegrationTest(APITestCase):
         det = DetectionResult.objects.get()
         self.assertEqual(det.detection_class_id, 6)
         self.assertAlmostEqual(det.bbox_x1, 0.2908)
+        self.assertEqual(event["ai_model"], "yolo11s_cabbage:exp050")
+
+    def _fastapi_body(self, model_key, model_version):
+        return json.dumps({
+            "model_key": model_key, "model_version": model_version,
+            "detections": [{"class_id": 1, "class_name": "plastic_stone_metal", "confidence": 0.9,
+                            "bbox": [0.1, 0.1, 0.2, 0.2]}],
+            "details": {"inference_ms": 30.0, "mean_brightness": 130.0, "blur_score": 300.0},
+        }).encode()
+
+    def test_event_records_model_that_fastapi_actually_ran(self):
+        """DB 활성 모델(exp050)과 FastAPI 가 띄운 모델(exp051)이 다르면, 실제 추론한 exp051 로 기록한다."""
+        from .models import AIModel
+        other = AIModel.objects.create(model_key="yolo11s_cabbage", version="exp051", name="v2", is_active=False)
+        with self.assertLogs("kimchi.services", level="WARNING") as logs:
+            job, event = self._post_with_fastapi_body(self._fastapi_body("yolo11s_cabbage", "exp051"))
+        self.assertEqual(job["status"], "SUCCESS")
+        self.assertEqual(event["ai_model"], "yolo11s_cabbage:exp051")
+        self.assertEqual(InferenceEvent.objects.get().ai_model, other)
+        self.assertTrue(any("ai_model.not_active" in line for line in logs.output))
+
+    def test_unregistered_fastapi_model_is_saved_as_null_not_active_model(self):
+        """AIModel 에 없는 모델이면 활성 모델 이름을 빌려 쓰지 않고 NULL 로 둔다 (검사 자체는 성공)."""
+        with self.assertLogs("kimchi.services", level="WARNING") as logs:
+            job, event = self._post_with_fastapi_body(self._fastapi_body("yolo11s_cabbage", "exp999"))
+        self.assertEqual(job["status"], "SUCCESS")
+        self.assertIsNone(event["ai_model"])
+        self.assertIsNone(InferenceEvent.objects.get().ai_model_id)
+        self.assertTrue(any("ai_model.unregistered" in line and "exp999" in line for line in logs.output))
 
     def test_input_ref_outside_media_root_is_not_read(self):
         from .services import read_inspection_image

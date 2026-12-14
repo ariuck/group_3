@@ -20,6 +20,7 @@
 """
 import json
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -318,6 +319,7 @@ def refresh_marts() -> MartSnapshot:
     summary["layers"] = {"bronze": bronze, "silver": silver}
     summary["files"] = sorted(p.name for p in out.iterdir())
     summary["elapsed_ms"] = round((timezone.now() - started).total_seconds() * 1000, 1)
+    clear_mart_cache()
     return MartSnapshot.objects.create(
         source_count=silver["events"],
         output_dir=str(out.relative_to(settings.BASE_DIR)) if out.is_relative_to(settings.BASE_DIR) else str(out),
@@ -330,14 +332,31 @@ def snapshot_dir(snapshot: MartSnapshot) -> Path:
     return p if p.is_absolute() else settings.BASE_DIR / p
 
 
-def read_mart(snapshot: MartSnapshot, name: str) -> pd.DataFrame:
-    """Gold Mart 4개 또는 silver_events 를 읽는다 (date 는 datetime.date 로)."""
-    if name not in MART_NAMES + ["silver_events"]:
-        raise ValueError(name)
-    df = pd.read_parquet(snapshot_dir(snapshot) / f"{name}.parquet")
+@lru_cache(maxsize=32)
+def _read_parquet_cached(path_str: str, columns: tuple[str, ...] | None) -> pd.DataFrame:
+    df = pd.read_parquet(path_str, columns=list(columns) if columns else None)
     if "date" in df.columns and len(df):
         df["date"] = pd.to_datetime(df["date"]).dt.date
     return df
+
+
+def clear_mart_cache() -> None:
+    """스냅샷 Parquet 읽기 캐시를 비운다 (새 스냅샷 생성 시 이전 스냅샷 메모리 정리)."""
+    _read_parquet_cached.cache_clear()
+
+
+def read_mart(snapshot: MartSnapshot, name: str, columns=None) -> pd.DataFrame:
+    """Gold Mart 4개 또는 silver_events 를 읽는다 (date 는 datetime.date 로).
+
+    스냅샷 폴더(output_dir)는 refresh_marts() 가 매번 새로 만들므로 불변이다.
+    같은 스냅샷 · 파일 · 열 조합은 메모리 캐시에서 바로 꺼내 디스크 재읽기를 줄인다.
+    columns: 필요한 열만 읽는다 (Parquet 은 열 단위 저장이라 안 읽은 열은 디스크에서 꺼내지 않는다).
+    """
+    if name not in MART_NAMES + ["silver_events"]:
+        raise ValueError(name)
+    path_str = str((snapshot_dir(snapshot) / f"{name}.parquet").resolve())
+    cols_key = tuple(columns) if columns else None
+    return _read_parquet_cached(path_str, cols_key).copy(deep=False)
 
 
 def parse_date(s):

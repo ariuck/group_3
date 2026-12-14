@@ -176,7 +176,6 @@ class RawDetectionInputSerializer(serializers.Serializer):
         child=serializers.FloatField(min_value=0.0, max_value=1.0),
         min_length=4,
         max_length=4,
-        required=False,
     )
 
 
