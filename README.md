@@ -186,6 +186,17 @@ docker compose exec django python manage.py createsuperuser  # 최초 1회: 관�
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 
+### ⑤ 모니터링 실행 (12-3 · 12-5 Prometheus · Grafana)
+`compose.override.yaml` 이 자동 병합되어 총 7개 컨테이너(`postgres` · `redis` · `ai-server` · `django` · `worker` · `prometheus` · `grafana`)로 실행됩니다.
+
+```bash
+docker compose up --build -d                                # 7개 컨테이너 일괄 기동
+python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
+```
+- **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
+- **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
+- **12-5 지연 실험(실험 C) · 12-6 알림 검증**: `ai-server` 환경변수에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+
 ---
 
 ## 8. 설계 문서 링크 (`docs/`)

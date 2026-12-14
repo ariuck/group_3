@@ -33,12 +33,8 @@ class HttpMetricsMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if (
-            request.path_info == "/api/v1/inspections/"
-            and request.method == "POST"
-            and response.status_code == 202
-        ):
-            HTTP_COUNT.labels("/api/v1/inspections/", "POST", "202").inc()
+        if request.path_info == "/api/v1/inspections/" and request.method == "POST":
+            HTTP_COUNT.labels("/api/v1/inspections/", "POST", str(response.status_code)).inc()
         return response
 
 
