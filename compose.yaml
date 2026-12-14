@@ -1,0 +1,134 @@
+# 11회차 Docker Compose — 김치워리어 AI 이물검출 서비스 (5개 컨테이너)
+# 실행 전: cp .env.example .env 후 비밀번호·키 수정 → docker compose up --build
+# 마이그레이션: docker compose exec django python manage.py migrate
+
+services:
+  # ==================================================
+  # 1. PostgreSQL 데이터베이스 (공식 이미지 · 영속 볼륨)
+  # ==================================================
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres-change-me}
+      # init 스크립트가 생성할 업무용 비-슈퍼유저 계정 (Django · Worker 전용)
+      APP_DB_USER: ${POSTGRES_USER:-kimchi_user}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./drf/scripts/docker_init_postgres.sh:/docker-entrypoint-initdb.d/01_create_app_user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-postgres} -d ${POSTGRES_DB:-kimchi_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ==================================================
+  # 2. Redis Broker (Celery 작업 큐 · 공식 이미지)
+  # ==================================================
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ==================================================
+  # 3. FastAPI 추론 서버 (YOLO11 · CPU 기본)
+  # ==================================================
+  ai-server:
+    build:
+      context: ./ai-server
+      dockerfile: Dockerfile
+    image: kimchi-ai:1.0
+    command: uvicorn main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      AI_WEIGHT_PATH: /app/models/best.pt
+      AI_MODEL_KEY: ${AI_MODEL_KEY:-yolo11s_cabbage}
+      AI_MODEL_VERSION: ${AI_MODEL_VERSION:-exp050}
+      AI_CONF: ${AI_CONF:-0.25}
+      AI_IMGSZ: ${AI_IMGSZ:-2240}
+    volumes:
+      # 교과 8 최종 모델 가중치를 읽기 전용으로 마운트 (이미지 비대화 방지)
+      - ${AI_HOST_WEIGHT_PATH:-./ai/subject8/models/final/final_best.pt}:/app/models/best.pt:ro
+    restart: unless-stopped
+
+  # ==================================================
+  # 4. Django 웹 서버 (API · JWT · 화면)
+  # ==================================================
+  django:
+    build:
+      context: ./drf
+      dockerfile: Dockerfile
+    image: kimchi-backend:1.0
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kimchi_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      AI_SERVER_URL: http://ai-server:8001
+      AI_SERVER_TIMEOUT: ${AI_SERVER_TIMEOUT:-30.0}
+      INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,django}
+      LOGIN_RATE: ${LOGIN_RATE:-10/min}
+    volumes:
+      # Django 가 저장한 검사 이미지를 Worker 가 읽을 수 있도록 공용 볼륨 사용
+      - media_data:/app/media
+      - lakehouse_data:/app/lakehouse
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ==================================================
+  # 5. Celery Worker (Django 와 동일 이미지 · 비동기 추론)
+  # ==================================================
+  worker:
+    image: kimchi-backend:1.0
+    command: celery -A mysite worker -l info -c ${CELERY_CONCURRENCY:-4}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kimchi_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      AI_SERVER_URL: http://ai-server:8001
+      AI_SERVER_TIMEOUT: ${AI_SERVER_TIMEOUT:-30.0}
+      INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,django}
+    volumes:
+      - media_data:/app/media
+      - lakehouse_data:/app/lakehouse
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-server:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media_data:
+  lakehouse_data:
