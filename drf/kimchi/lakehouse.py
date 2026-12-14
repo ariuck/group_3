@@ -330,11 +330,14 @@ def snapshot_dir(snapshot: MartSnapshot) -> Path:
     return p if p.is_absolute() else settings.BASE_DIR / p
 
 
-def read_mart(snapshot: MartSnapshot, name: str) -> pd.DataFrame:
-    """Gold Mart 4개 또는 silver_events 를 읽는다 (date 는 datetime.date 로)."""
+def read_mart(snapshot: MartSnapshot, name: str, columns=None) -> pd.DataFrame:
+    """Gold Mart 4개 또는 silver_events 를 읽는다 (date 는 datetime.date 로).
+
+    columns: 필요한 열만 읽는다 (Parquet 은 열 단위 저장이라 안 읽은 열은 디스크에서 꺼내지 않는다).
+    """
     if name not in MART_NAMES + ["silver_events"]:
         raise ValueError(name)
-    df = pd.read_parquet(snapshot_dir(snapshot) / f"{name}.parquet")
+    df = pd.read_parquet(snapshot_dir(snapshot) / f"{name}.parquet", columns=columns)
     if "date" in df.columns and len(df):
         df["date"] = pd.to_datetime(df["date"]).dt.date
     return df

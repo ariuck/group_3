@@ -31,12 +31,19 @@ def validate_predict_response(data):
     """FastAPI /predict 응답이 04_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
 
     잘못된 값이 판정·DB 저장까지 내려가 500 오류나 RUNNING 상태로 멈추는 것을 막는다.
+    반환: (detections, details, model_ref) — model_ref 는 {"model_key", "model_version"}: 실제로 추론한 모델.
     """
     def bad(reason):
         raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답 형식 오류: {reason}")
 
     if not isinstance(data, dict):
         bad("JSON 객체가 아님")
+    model_ref = {}
+    for key in ("model_key", "model_version"):
+        value = data.get(key)
+        if not isinstance(value, str) or not value.strip():
+            bad(f"{key}={value!r} (모델 정보 없음)")
+        model_ref[key] = value.strip()
     detections = data.get("detections")
     details = data.get("details", {})
     if not isinstance(detections, list):
@@ -60,7 +67,7 @@ def validate_predict_response(data):
             or bbox[1] > bbox[3]
         ):
             bad(f"detections[{i}].bbox={bbox!r} (0~1 비율 [x1, y1, x2, y2] 아님)")
-    return detections, details
+    return detections, details, model_ref
 
 
 def _encode_multipart(filename: str, content_type: str, file_bytes: bytes):
@@ -80,7 +87,7 @@ def call_fastapi_predict(
     content_type: str = "image/jpeg",
     job_id: str = "",
 ):
-    """FastAPI POST /predict 를 동기 호출하여 (detections, details, ai_http_ms)를 반환한다."""
+    """FastAPI POST /predict 를 동기 호출하여 (detections, details, ai_http_ms, model_ref)를 반환한다."""
     base_url = getattr(settings, "AI_SERVER_URL", "http://127.0.0.1:8001").rstrip("/")
     timeout = float(getattr(settings, "AI_SERVER_TIMEOUT", 10.0))
     url = f"{base_url}/predict"
@@ -132,9 +139,10 @@ def call_fastapi_predict(
         raise AIServerError("AI_SERVER_ERROR", f"FastAPI 호출 오류: {exc}")
 
     ai_http_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    detections, details = validate_predict_response(data)
+    detections, details, model_ref = validate_predict_response(data)
     log_event(
         logger, "fastapi.response", job_id=job_id, http_status=200, detections=len(detections),
         ai_http_ms=ai_http_ms, inference_ms=details.get("inference_ms"),
+        model=f"{model_ref['model_key']}:{model_ref['model_version']}",
     )
-    return detections, details, ai_http_ms
+    return detections, details, ai_http_ms, model_ref
