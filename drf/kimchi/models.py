@@ -17,6 +17,11 @@
   사용자 · 장치는 지우지 않고 is_active=False 로 끈다.
 
 기본값은 default(파이썬)와 db_default(DB DEFAULT)를 함께 둔다 — SQL 로 직접 넣어도 명세서 기본값이 들어간다.
+
+인덱스: Django 는 FK 마다 인덱스를 자동으로 만든다. 이름 붙인 인덱스(idx_*)나 UNIQUE(uq_*)의
+  첫 컬럼과 같은 FK 는 db_index=False 로 자동 인덱스를 끈다 — 같은 내용의 인덱스를 두 번 갱신하지 않게.
+  (UserLine.user, InspectionJob.device, InferenceEvent.ai_model, DetectionResult.inference_event · detection_class)
+  복합 인덱스의 첫 컬럼만으로도 조회 · FK 삭제 확인에 쓰인다.
 """
 
 import uuid
@@ -89,7 +94,9 @@ class Device(models.Model):
 
 # ── 3. 작업자 담당 라인 (User — Device N:M 연결) ──────────
 class UserLine(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="assigned_lines")
+    user = models.ForeignKey(   # 인덱스는 uq_userline_user_device(user, device) 가 대신함
+        User, on_delete=models.DB_CASCADE, related_name="assigned_lines", db_index=False
+    )
     device = models.ForeignKey(Device, on_delete=models.DB_CASCADE, related_name="assigned_users")
 
     class Meta:
@@ -188,7 +195,9 @@ class InspectionJob(models.Model):
     user = models.ForeignKey(   # L1: 라인을 시작한 사람
         User, on_delete=models.DB_SET_NULL, null=True, blank=True, related_name="jobs"
     )
-    device = models.ForeignKey(Device, on_delete=models.DO_NOTHING, related_name="jobs")  # L2
+    device = models.ForeignKey(   # L2 · 인덱스는 idx_job_device_created(device, created_at) 가 대신함
+        Device, on_delete=models.DO_NOTHING, related_name="jobs", db_index=False
+    )
     task = models.CharField(max_length=32, default="cabbage_inspection", db_default="cabbage_inspection")
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING, db_default=Status.PENDING
@@ -239,7 +248,8 @@ class InferenceEvent(models.Model):
         InspectionJob, on_delete=models.DO_NOTHING, related_name="event"
     )
     ai_model = models.ForeignKey(   # L5: 모델 정보 없는 결과는 Mart 에서 "unknown"
-        AIModel, on_delete=models.DB_SET_NULL, null=True, blank=True, related_name="events"
+        AIModel, on_delete=models.DB_SET_NULL, null=True, blank=True, related_name="events",
+        db_index=False,   # 인덱스는 idx_event_model_captured(ai_model, captured_at) 가 대신함
     )
     task = models.CharField(max_length=32, default="cabbage_inspection", db_default="cabbage_inspection")
     source_mode = models.CharField(
@@ -319,10 +329,12 @@ class InferenceEvent(models.Model):
 # ── 9. 검출 이물 (사진 1장에 여러 개) ───────────────────────
 class DetectionResult(models.Model):
     inference_event = models.ForeignKey(   # L6: 결과를 지우면 검출도 같이 삭제
-        InferenceEvent, on_delete=models.DB_CASCADE, related_name="detections"
+        InferenceEvent, on_delete=models.DB_CASCADE, related_name="detections",
+        db_index=False,   # 인덱스는 idx_det_event 하나만 (자동 인덱스와 내용이 같았음)
     )
     detection_class = models.ForeignKey(   # L7: 클래스는 지우지 않음 (미사용은 is_enabled)
-        DetectionClass, on_delete=models.DO_NOTHING, db_column="class_id", related_name="detections"
+        DetectionClass, on_delete=models.DO_NOTHING, db_column="class_id", related_name="detections",
+        db_index=False,   # 인덱스는 idx_det_class_conf(class_id, confidence) 가 대신함
     )
     confidence = models.FloatField()
     bbox_x1 = models.FloatField()
