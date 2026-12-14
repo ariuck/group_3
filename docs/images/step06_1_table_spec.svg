@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="3300" height="1510" viewBox="0 0 3300 1510" font-family="Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
 <rect x="0" y="0" width="3300" height="1510" fill="#FFFFFF"/>
 <text x="32" y="36" font-size="22" fill="#111111" font-weight="700">STEP 06-1 테이블 명세서 (PostgreSQL · v1.1 · 11개 테이블)</text>
-<text x="32" y="62" font-size="13" fill="#555555">Django ORM · PostgreSQL 15 기준 · 시각은 TIMESTAMPTZ(UTC) 저장, 교대 분류만 KST (DAY 08~16 · NIGHT 16~24 · OFF_SHIFT 00~08)</text>
+<text x="32" y="62" font-size="13" fill="#555555">Django ORM · PostgreSQL 18.7 기준 · 시각은 TIMESTAMPTZ(UTC) 저장, 교대 분류만 KST (DAY 08~16 · NIGHT 16~24 · OFF_SHIFT 00~08)</text>
 <rect x="32" y="86" width="1044" height="257" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
 <rect x="32" y="86" width="1044" height="34" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
 <text x="44" y="108" font-size="14" fill="#111111" font-weight="700">accounts_user</text>
@@ -334,7 +334,7 @@
 <text x="1456" y="353" font-size="11" fill="#777777">-</text>
 <text x="1632" y="353" font-size="11" fill="#222222">불가</text>
 <text x="1698" y="353" font-size="11" fill="#333333">'{}'</text>
-<text x="1830" y="353" font-size="11" fill="#444444">{ai_http, total}</text>
+<text x="1830" y="353" font-size="11" fill="#444444">{queue_wait, ai_http, db_save, total}</text>
 <line x1="1112" y1="362" x2="2156" y2="362" stroke="#EEEEEE" stroke-width="1"/>
 <text x="1124" y="380" font-size="12" fill="#111111">error_message</text>
 <text x="1290" y="380" font-size="11" fill="#444444">TEXT</text>
@@ -683,9 +683,9 @@
 <line x1="2192" y1="1123" x2="3236" y2="1123" stroke="#EEEEEE" stroke-width="1"/>
 <text x="2204" y="1141" font-size="12" fill="#111111">written_by</text>
 <text x="2370" y="1141" font-size="11" fill="#444444">BIGINT</text>
-<text x="2536" y="1141" font-size="11" fill="#1565C0" font-weight="700">FK → user · SET NULL</text>
-<text x="2712" y="1141" font-size="11" fill="#888888">허용</text>
-<text x="2778" y="1141" font-size="11" fill="#333333">NULL</text>
+<text x="2536" y="1141" font-size="11" fill="#1565C0" font-weight="700">FK → user · PROTECT</text>
+<text x="2712" y="1141" font-size="11" fill="#888888">불가</text>
+<text x="2778" y="1141" font-size="11" fill="#333333">-</text>
 <text x="2910" y="1141" font-size="11" fill="#444444">작성자 (작업자 · 관리자)</text>
 <line x1="2192" y1="1150" x2="3236" y2="1150" stroke="#EEEEEE" stroke-width="1"/>
 <text x="2204" y="1168" font-size="12" fill="#111111">written_at</text>
@@ -812,5 +812,5 @@
 <text x="46" y="1359" font-size="13" fill="#111111" font-weight="700">범례 · 삭제 동작 (ON DELETE)</text>
 <text x="46" y="1387" font-size="12" fill="#333333">PK 기본키   |   FK 외래키   |   UNIQUE 중복 불가   |   CHECK 값 범위 제약 (06-2)   |   IX 집계 인덱스</text>
 <text x="46" y="1415" font-size="12" fill="#333333">· PROTECT : 장치 · 클래스 · 판정 규칙 · Event의 Job (이력 있으면 삭제 불가)</text>
-<text x="46" y="1441" font-size="12" fill="#333333">· SET NULL : 사용자 · 모델 · 재시도 원본   |   CASCADE : 결과 → 검출 객체, 사용자/장치 → 담당 라인</text>
+<text x="46" y="1441" font-size="12" fill="#333333">· SET NULL : 사용자(written_by 제외) · 모델 · 재시도 원본   |   CASCADE : 결과 → 검출 객체, 사용자/장치 → 담당 라인</text>
 </svg>
