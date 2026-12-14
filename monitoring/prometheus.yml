@@ -1,0 +1,32 @@
+# 12-3 Prometheus 수집 대상 설정 (김치워리어 compose.yaml 서비스명 기준)
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: django
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["django:8000"]
+
+  - job_name: ai-server
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ai-server:8001"]
+
+  - job_name: worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["worker:9101"]
+
+  - job_name: pipeline
+    metrics_path: /pipeline-metrics
+    scrape_interval: 10s
+    scrape_timeout: 8s
+    static_configs:
+      - targets: ["django:8000"]
