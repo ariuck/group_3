@@ -98,6 +98,18 @@ class WriteOnceReviewAndConfirmTest(APITestCase):
         self.e004.refresh_from_db()
         self.assertEqual((self.e004.final_decision, self.e004.reviewed_by.username), ("NG", "admin2"))
 
+    def test_review_only_accepts_unknown_events(self):
+        """R-02 는 판정보류(UNKNOWN) 확정 전용. AI 가 OK · NG 로 판정한 결과는 API 로 바꾸지 않는다 (정정은 Admin)."""
+        login_jwt(self.client, self.admin1)
+        for event_id, new_decision in (("E001", "NG"), ("E002", "OK")):   # E001 = OK, E002 = NG
+            ev = InferenceEvent.objects.get(event_id=event_id)
+            r = self.client.post(f"/api/v1/events/{ev.id}/review/",
+                                 {"final_decision": new_decision, "review_reason": "API 로 정정 시도"}, format="json")
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, event_id)
+            self.assertEqual(r.data["code"], "NOT_UNKNOWN_EVENT")
+            ev.refresh_from_db()
+            self.assertEqual((ev.final_decision, ev.review_reason, ev.reviewed_by_id), (None, None, None))
+
     def test_second_confirm_is_rejected_and_first_is_kept(self):
         note = HandoverNote.objects.filter(confirmed_at__isnull=True).first()
         login_jwt(self.client, self.admin1)
