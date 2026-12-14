@@ -57,6 +57,12 @@ services:
     volumes:
       # 교과 8 최종 모델 가중치를 읽기 전용으로 마운트 (이미지 비대화 방지)
       - ${AI_HOST_WEIGHT_PATH:-./ai/subject8/models/final/final_best.pt}:/app/models/best.pt:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     restart: unless-stopped
 
   # ==================================================
@@ -94,6 +100,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     restart: unless-stopped
 
   # ==================================================
@@ -125,7 +137,7 @@ services:
       redis:
         condition: service_healthy
       ai-server:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
