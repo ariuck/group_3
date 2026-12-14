@@ -41,6 +41,13 @@ def run_tests():
         assert r_bad.status_code == 400, f"expected 400, got {r_bad.status_code}"
         print(f"[PASS] POST /predict (invalid) -> HTTP {r_bad.status_code} ({r_bad.json()['detail']})")
 
+        # 4. 12-5: /metrics (M05 ai_pipeline) 노출 확인
+        r_met = client.get("/metrics")
+        assert r_met.status_code == 200, f"metrics failed: {r_met.text}"
+        assert "lab_stage_duration_seconds_count" in r_met.text
+        assert 'stage="ai_pipeline"' in r_met.text
+        print("[PASS] GET /metrics -> lab_stage_duration_seconds(ai_pipeline) exposed")
+
 
 if __name__ == "__main__":
     run_tests()

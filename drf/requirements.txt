@@ -11,3 +11,4 @@ celery[redis]==5.7.0      # 비동기 검사 Worker
 redis==8.2.0              # Celery 브로커(Redis) 클라이언트
 djangorestframework-simplejwt==5.5.1   # API JWT 인증 (Access · Refresh 발급 · 검증)
 pyjwt==2.15.1             # Simple JWT 가 쓰는 JWT 서명 라이브러리
+prometheus-client==0.22.1
