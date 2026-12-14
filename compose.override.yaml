@@ -1,8 +1,19 @@
-# 12-3 모니터링 스택 — Prometheus(:9090) · Grafana(:3000)
+# 12-3 · 12-5 모니터링 스택 — Prometheus(:9090) · Grafana(:3000) + Worker 다중 프로세스 계측(:9101)
 # compose.yaml 과 자동 병합되어 총 7개 컨테이너로 실행된다.
-# 실행: docker compose up -d prometheus grafana
+# 실행: docker compose up -d --build
 
 services:
+  worker:
+    environment:
+      PROMETHEUS_MULTIPROC_DIR: /tmp/worker-prometheus
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/worker-prometheus &&
+        rm -f /tmp/worker-prometheus/*.db &&
+        exec celery -A mysite worker -l info -c ${CELERY_CONCURRENCY:-4} --hostname=worker@%h
+
   prometheus:
     image: prom/prometheus:v3.5.0
     command:

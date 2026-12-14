@@ -14,7 +14,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from metrics import STAGE
 from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
@@ -105,6 +107,11 @@ app = FastAPI(
 )
 
 
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.get("/health")
 def health():
     if not state.ready or state.model is None:
@@ -167,7 +174,9 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
         logger.exception("YOLO 추론 오류")
         raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
 
-    inference_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    inference_s = time.perf_counter() - t0
+    STAGE.labels("ai_pipeline").observe(inference_s)
+    inference_ms = round(inference_s * 1000.0, 2)
 
     detections = []
     if results:
