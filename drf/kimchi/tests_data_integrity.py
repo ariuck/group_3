@@ -111,6 +111,46 @@ class WriteOnceReviewAndConfirmTest(APITestCase):
         note.refresh_from_db()
         self.assertEqual((note.confirmed_by.username, note.confirmed_at), ("admin1", first_at))
 
+    def _save_note(self, note, text):
+        return self.client.post("/api/v1/handover/", {
+            "date": note.date.isoformat(), "shift": note.shift, "line": note.device.line_name, "note": text,
+        }, format="json")
+
+    def test_note_confirmed_in_between_is_not_overwritten(self):
+        """메모 저장(H-02)이 메모를 읽은 직후 관리자가 확인한 경우 — 확인된 내용을 덮어쓰지 않는다."""
+        note = HandoverNote.objects.filter(confirmed_at__isnull=True).first()
+        before = (note.note, note.written_by_id, note.written_at)
+        login_jwt(self.client, self.admin1)
+        confirmed = []
+
+        def confirm_after_first_read(execute, sql, params, many, context):
+            result = execute(sql, params, many, context)
+            if not confirmed and sql.startswith("SELECT") and "inspections_handovernote" in sql:
+                confirmed.append(True)
+                HandoverNote.objects.filter(pk=note.pk).update(confirmed_by=self.admin2, confirmed_at=timezone.now())
+            return result
+
+        with connection.execute_wrapper(confirm_after_first_read):
+            r = self._save_note(note, "늦게 저장")
+        self.assertTrue(confirmed)
+        self.assertEqual(r.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(r.data["code"], "HANDOVER_LOCKED")
+        note.refresh_from_db()
+        self.assertEqual((note.note, note.written_by_id, note.written_at), before)
+        self.assertEqual(note.confirmed_by, self.admin2)
+
+    def test_unconfirmed_note_can_be_created_and_rewritten(self):
+        """확인 전 메모는 새로 쓰고 고칠 수 있고, 같은 날짜 · 교대 · 장치에 한 줄만 남는다."""
+        base = HandoverNote.objects.filter(confirmed_at__isnull=True).first()
+        new = HandoverNote(date=base.date.replace(year=2025), shift=base.shift, device=base.device)
+        for user, text in ((self.admin1, "처음"), (self.admin2, "고침")):
+            login_jwt(self.client, user)
+            r = self._save_note(new, text)
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+            self.assertEqual((r.data["note"], r.data["written_by"]), (text, user.username))
+        saved = HandoverNote.objects.get(date=new.date, shift=new.shift, device=new.device)
+        self.assertEqual((saved.note, saved.written_by), ("고침", self.admin2))
+
     def test_admin_site_can_still_correct(self):
         """정정 경로: Admin 에서 검토 결과 · 확인 기록을 고칠 수 있다 (읽기 전용 칸이 아님)."""
         request = RequestFactory().get("/admin/")

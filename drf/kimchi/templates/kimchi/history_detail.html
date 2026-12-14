@@ -39,16 +39,23 @@
         <thead>
           <tr>
             <th>촬영시각</th>
+            <th>교대</th>
             <th>라인/장치</th>
             <th>판정</th>
+            <th>이물수</th>
             <th>확신도</th>
             <th>상세</th>
           </tr>
         </thead>
         <tbody id="history-table-body">
-          <tr><td colspan="5" class="muted">불러오는 중...</td></tr>
+          <tr><td colspan="7" class="muted">불러오는 중...</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="row" style="justify-content:flex-end; margin-top:8px;">
+      <button id="history-prev-btn" type="button" disabled>이전</button>
+      <span id="history-page-info" class="muted"></span>
+      <button id="history-next-btn" type="button" disabled>다음</button>
     </div>
   </div>
 
