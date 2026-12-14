@@ -187,6 +187,7 @@ def execute_inspection(
         return _fail_job(job, simulate_error, {**timings, "run": ms_since(t_run)})
 
     # 실제 AI 추론 경로 — 이미지 → FastAPI(/predict) → 기존 판정 규칙
+    model_ref = None   # FastAPI 가 알려 준 실제 추론 모델 (수동 입력이면 None)
     if raw_detections is None:
         if image_bytes is None:
             image_bytes = read_inspection_image(input_ref)
@@ -195,7 +196,7 @@ def execute_inspection(
         filename = image_filename or Path(input_ref).name or "image.jpg"
         content_type = image_content_type or mimetypes.guess_type(filename)[0] or "image/jpeg"
         try:
-            raw_detections, details, ai_http_ms = call_fastapi_predict(
+            raw_detections, details, ai_http_ms, model_ref = call_fastapi_predict(
                 file_bytes=image_bytes,
                 filename=filename,
                 content_type=content_type,
@@ -206,7 +207,7 @@ def execute_inspection(
 
     t_db = time.perf_counter()
     try:
-        job, event = _save_inspection_result(device, job, raw_detections, details, ai_http_ms)
+        job, event = _save_inspection_result(device, job, raw_detections, details, ai_http_ms, model_ref)
     except Exception as exc:
         # 결과 저장 트랜잭션은 롤백됐다 — Job 이 RUNNING 으로 멈춰 있지 않도록 FAILED 로 남긴다.
         _fail_job(job, f"SAVE_ERROR: {exc}", {**timings, "run": ms_since(t_run)})
@@ -224,11 +225,32 @@ def execute_inspection(
     return job, event
 
 
+def _resolve_ai_model(model_ref, job_id):
+    """결과에 기록할 AIModel 을 고른다.
+
+    FastAPI 응답이 있으면 그 응답의 (model_key, model_version) 행을 쓴다 — DB 의 활성 모델과 FastAPI 가
+    실제로 띄운 모델이 다르면, 활성 모델로 기록할 경우 결과와 모델별 집계(D-07)가 틀린 모델 이름으로 남기 때문.
+    DB 에 없는 모델이면 지어내지 않고 NULL(Mart 에서 "unknown")로 두고 경고 로그를 남긴다. 검사는 실패시키지 않는다.
+    model_ref 가 없으면(테스트 · 시뮬레이터 수동 입력) 예전처럼 활성 모델을 쓴다.
+    """
+    if model_ref is None:
+        return AIModel.objects.filter(is_active=True).first()
+    key, version = model_ref["model_key"], model_ref["model_version"]
+    ai_model = AIModel.objects.filter(model_key=key, version=version).first()
+    if ai_model is None:
+        log_event(logger, "ai_model.unregistered", logging.WARNING, job_id=job_id, model=f"{key}:{version}",
+                  reason="FastAPI 모델이 AIModel 에 없음 → ai_model NULL 로 저장")
+    elif not ai_model.is_active:
+        log_event(logger, "ai_model.not_active", logging.WARNING, job_id=job_id, model=f"{key}:{version}",
+                  reason="FastAPI 모델이 DB 활성 모델과 다름 → 실제 추론 모델로 저장")
+    return ai_model
+
+
 @transaction.atomic
-def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
+def _save_inspection_result(device, job, raw_detections, details, ai_http_ms, model_ref=None):
     """판정 후 InferenceEvent · DetectionResult 저장 및 Job SUCCESS 처리 (하나의 트랜잭션)."""
     rule = DecisionRule.objects.get(is_active=True)
-    ai_model = AIModel.objects.filter(is_active=True).first()
+    ai_model = _resolve_ai_model(model_ref, job.id)
     classes_by_id = {c.class_id: c for c in DetectionClass.objects.all()}
 
     raw_detections = raw_detections or []
