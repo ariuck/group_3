@@ -10,6 +10,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
+from django.db.models import Exists, OuterRef, Prefetch
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -27,6 +28,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .models import (
+    DetectionResult,
     Device,
     HandoverNote,
     InferenceEvent,
@@ -532,9 +534,12 @@ class ReviewListView(APIView):
         review_type = request.query_params.get("type", "unknown")
         paginator = StandardPagination()
         if review_type == "failed":
+            # 재시도 안 한 실패 = NOT EXISTS (재시도 Job). retries__isnull 의 LEFT JOIN 은 Job 표 전체를 훑어
+            # 데이터에 비례해 느려지고, NOT EXISTS 는 실패 Job 마다 retry_of 인덱스만 본다 (D-08 failures 와 같은 방식)
             qs = (
                 InspectionJob.objects.select_related("device", "user", "event")   # event: 직렬화의 event_id (행마다 쿼리 방지)
-                .filter(status=InspectionJob.Status.FAILED, retries__isnull=True)
+                .filter(status=InspectionJob.Status.FAILED)
+                .filter(~Exists(InspectionJob.objects.filter(retry_of=OuterRef("pk"))))
                 .order_by("created_at", "id")
             )
             page = paginator.paginate_queryset(qs, request, view=self)
@@ -556,10 +561,7 @@ class EventReviewView(APIView):
     permission_classes = [IsAdminStaff]
 
     def post(self, request, pk):
-        ev = get_object_or_404(
-            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule"),
-            pk=pk,
-        )
+        ev = get_object_or_404(InferenceEvent.objects.only("id"), pk=pk)   # 있는지만 확인 (응답은 저장 뒤 다시 읽음)
         serializer = EventReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # 이미 검토한 결과는 API 로 덮어쓰지 않는다 (누가 · 왜 바꿨는지 기록이 사라지므로). 정정은 Admin 에서 하고,
@@ -577,7 +579,13 @@ class EventReviewView(APIView):
                 "이미 검토한 판정입니다. 정정은 관리 화면(Admin)에서 합니다.",
                 status.HTTP_409_CONFLICT,
             )
-        ev.refresh_from_db()
+        # refresh_from_db() 는 select_related 로 읽어 둔 연관 객체를 지워, 응답을 만들며 Job · 장치 · 모델 ·
+        # 검토자 · 검출 · 클래스를 하나씩 다시 읽었다(쿼리 11개). 저장한 값과 연관 데이터를 한 번에 다시 읽는다.
+        ev = (
+            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule", "reviewed_by", "action_by")
+            .prefetch_related(Prefetch("detections", queryset=DetectionResult.objects.select_related("detection_class")))
+            .get(pk=ev.pk)
+        )
         return Response(InferenceEventSerializer(ev).data, status=status.HTTP_200_OK)
 
 
@@ -695,7 +703,7 @@ class HandoverConfirmView(APIView):
     permission_classes = [IsAdminStaff]
 
     def post(self, request, pk):
-        note_obj = get_object_or_404(HandoverNote.objects.select_related("device"), pk=pk)
+        note_obj = get_object_or_404(HandoverNote.objects.only("id"), pk=pk)   # 있는지만 확인 (응답은 저장 뒤 다시 읽음)
         # 확인 기록(누가 · 언제)은 한 번만 남긴다 — 검토(R-02)와 같은 방식, 정정은 Admin 에서
         saved = HandoverNote.objects.filter(pk=note_obj.pk, confirmed_at__isnull=True).update(
             confirmed_by=request.user, confirmed_at=timezone.now(),
@@ -706,7 +714,8 @@ class HandoverConfirmView(APIView):
                 "이미 확인한 인수인계입니다. 정정은 관리 화면(Admin)에서 합니다.",
                 status.HTTP_409_CONFLICT,
             )
-        note_obj.refresh_from_db()
+        # refresh_from_db() 대신 장치 · 작성자 · 확인자를 한 번에 다시 읽는다 (쿼리 6 → 3)
+        note_obj = HandoverNote.objects.select_related("device", "written_by", "confirmed_by").get(pk=note_obj.pk)
         return Response(HandoverNoteSerializer(note_obj).data, status=status.HTTP_200_OK)
 
 

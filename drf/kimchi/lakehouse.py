@@ -350,6 +350,7 @@ def read_mart(snapshot: MartSnapshot, name: str, columns=None) -> pd.DataFrame:
 
     스냅샷 폴더(output_dir)는 refresh_marts() 가 매번 새로 만들므로 불변이다.
     같은 스냅샷 · 파일 · 열 조합은 메모리 캐시에서 바로 꺼내 디스크 재읽기를 줄인다.
+    columns: 필요한 열만 읽는다 (Parquet 은 열 단위 저장이라 안 읽은 열은 디스크에서 꺼내지 않는다).
     """
     if name not in MART_NAMES + ["silver_events"]:
         raise ValueError(name)
