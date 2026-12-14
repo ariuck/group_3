@@ -1,7 +1,7 @@
 # 02. ERD (데이터 구조 및 관계 설계)
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.2 (현재 코드 기준 갱신 — `drf/kimchi/models.py` 테이블 11개 · 관계 · 삭제 규칙과 일치)  
+> **문서 버전:** v1.2  
 > **최종 수정일:** 2026-12-10
 
 ---
@@ -20,7 +20,7 @@
 | 기준 정보 | `DetectionClass` | `inspections_detectionclass` | 검출 클래스(`0~6`) 1개당 1줄 | 3NF 클래스 마스터 (`is_defect`, `is_enabled`) |
 | 검사 기록 | `InspectionJob` | `inspections_inspectionjob` | 검사 작업 1회당 1줄 | 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`), 입력 이미지(`input_ref`), 재시도 원본(`retry_of`), 처리시간 |
 | 검사 기록 | `InferenceEvent` | `inspections_inferenceevent` | 성공한 Job 1건당 결과 1줄 | AI 판정(`OK`/`NG`/`UNKNOWN`), 사유, 품질 지표, 판정 검토·NG 조치 기록 |
-| 검사 기록 | `DetectionResult` | `inspections_detectionresult` | 저장 기준(`>=0.25`) 검출 객체 1개당 1줄 | 검출 클래스, 신뢰도, 정규화 BBox 좌표 |
+| 검사 기록 | `DetectionResult` | `inspections_detectionresult` | 저장 기준(`>=0.25`) 검출 객체 1개당 1줄 | 검출 클래스, 확신도, 정규화 BBox 좌표 |
 | 운영 | `HandoverNote` | `inspections_handovernote` | 날짜 + 교대 + 라인 1건당 1줄 | 교대 인수인계 메모, 작성자·관리자 확인 |
 | 운영 | `MartSnapshot` | `inspections_martsnapshot` | Data Mart 집계 실행 1회당 1줄 | 집계 시각, 원본 건수, 출력 폴더, 요약 JSON (FK 없음) |
 | 분석 Mart | `mart_shift`, `mart_defect_type`, `mart_device`, `mart_model` | Parquet 파일 | 날짜(KST) + 교대/유형/장치/모델별 1줄 | 대시보드 집계 (`drf/kimchi/lakehouse.py`) |
@@ -219,7 +219,7 @@ erDiagram
 
 ---
 
-## 5. Lakehouse 데이터 구조 (3-1회차 설계)
+## 5. Lakehouse 데이터 구조
 
 ```mermaid
 flowchart TD

@@ -17,7 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-LINK = re.compile(r'\[([^\]\n]*?):(\d+)\]\((\.\./[^)#\s]+)#L(\d+) "([^"]+)"\)')
+# 제목(따옴표 안)에 \" 처럼 이스케이프한 따옴표가 있어도 링크 하나로 읽는다 (예: "path(\"signup/\"")
+LINK = re.compile(r'\[([^\]\n]*?):(\d+)\]\((\.\./[^)#\s]+)#L(\d+) "((?:[^"\\]|\\.)+)"\)')
 
 
 def find_line(path: Path, query: str):
@@ -48,7 +49,7 @@ def main(check: bool) -> int:
             if not target.is_file():
                 problems.append(f"파일 없음 — {where}")
                 return m.group(0)
-            line = find_line(target, query)
+            line = find_line(target, query.replace('\\"', '"'))
             if line is None:
                 problems.append(f"코드 못 찾음 — {where}")
                 return m.group(0)

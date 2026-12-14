@@ -1,4 +1,4 @@
-"""7회차 FastAPI AI 추론 서버 내부 HTTP 호출 클라이언트 (표준 라이브러리 urllib 사용)."""
+"""FastAPI AI 추론 서버 내부 HTTP 호출 클라이언트 (표준 라이브러리 urllib 사용)."""
 import json
 import logging
 import time
@@ -20,7 +20,7 @@ class AIServerError(Exception):
         self.message = message
 
 
-VALID_CLASS_IDS = range(0, 7)   # 교과 8 클래스 0~6 (DetectionClass 와 동일)
+VALID_CLASS_IDS = range(0, 7)   # 학습 클래스 0~6 (DetectionClass 와 동일)
 
 
 def _is_number(value):
@@ -90,7 +90,7 @@ def call_fastapi_predict(
         url,
         data=body,
         method="POST",
-        # 10회차: FastAPI 로그에도 같은 job_id 가 찍히도록 헤더로 넘긴다 (추론 결과에는 영향 없음)
+        # FastAPI 로그에도 같은 job_id 가 찍히도록 헤더로 넘긴다 (추론 결과에는 영향 없음)
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-Job-ID": str(job_id)},
     )
 

@@ -1,11 +1,11 @@
-"""10회차 비동기 AI 검사 파이프라인 테스트 (Redis · Worker 없이 확인 가능한 규칙).
+"""비동기 AI 검사 파이프라인 테스트 (Redis · Worker 없이 확인 가능한 규칙).
 
 - 접수: Job 을 PENDING 으로 커밋한 뒤 큐에 등록하고 202 + job_id 를 돌려준다 (FastAPI 는 View 에서 부르지 않음)
 - 큐 등록 실패(Redis 중지): 202 가 아니라 503, Job 은 FAILED(QUEUE_ERROR), 결과 없음
 - Worker 중지: Job 은 PENDING 으로 남고, Worker 가 다시 실행하면 처리된다
 - 같은 Task 가 두 번 실행돼도 결과 · 검출 상세는 한 번만 저장된다
 - 로그: 같은 job_id 로 View → Task → FastAPI 호출 → 저장까지 이어진다
-실제 Redis · Worker · FastAPI 를 켠 검증은 docs/06 10회차 기록에 남긴다.
+실제 Redis · Worker · FastAPI 를 켠 검증은 docs/06 1-5 에 남긴다.
 """
 import shutil
 import tempfile
@@ -134,7 +134,7 @@ class AsyncInspectionTest(APITestCase):
     @override_settings(INSPECTION_ASYNC=False)
     @patch("kimchi.services.call_fastapi_predict")
     def test_sync_mode_still_returns_result_directly(self, mock_predict):
-        """INSPECTION_ASYNC=0 (9회차 방식): 비교 측정용으로 요청 안에서 추론 · 저장하고 201 로 결과를 준다."""
+        """INSPECTION_ASYNC=0 (동기 방식): 비교 측정용으로 요청 안에서 추론 · 저장하고 201 로 결과를 준다."""
         mock_predict.return_value = NG_RESULT
         with patch("kimchi.tasks.run_inspection_job.apply_async") as mock_enqueue:
             r = self._post()

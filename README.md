@@ -1,7 +1,7 @@
 # 조각김치(배추) 이물검출 AI 서빙 및 품질 분석 시스템
 
 > **AI Campus · 3조 김치워리어**  
-> 팀 피그마: [3조 김치워리어 (v1.1)](https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF) · 교과 7·8 보존 태그: [`subject7-8-final`](https://github.com/ariuck/group_3/tree/subject7-8-final)
+> 팀 피그마: [3조 김치워리어 (v1.1)](https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF) · 모델 학습 결과 보존 태그: [`subject7-8-final`](https://github.com/ariuck/group_3/tree/subject7-8-final)
 
 ---
 
@@ -24,11 +24,11 @@
 
 | 영역 | 기술 스택 |
 | --- | --- |
-| AI 모델 (교과 7·8) | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
-| AI 서빙 (7회차) | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
+| AI 모델 | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
+| AI 서빙 | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
 | 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 · Simple JWT 5.5 (화면 · API: JWT Bearer / Django Admin 만 세션) |
-| 비동기 처리 (10회차) | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
-| 운영 DB (9회차) | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
+| 비동기 처리 | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
+| 운영 DB | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
 
@@ -55,7 +55,7 @@ flowchart LR
 ```text
 group_3/
 ├── README.md
-├── docs/                                # 6회차 최종 산출물 (7개 핵심 문서 + images)
+├── docs/                                # 설계 · 명세 문서
 │   ├── 01_기능정의서.md
 │   ├── 02_ERD.md
 │   ├── 03_테이블명세서.md
@@ -69,18 +69,17 @@ group_3/
 │   ├── manage.py
 │   ├── requirements.txt
 │   ├── mysite/                          # settings.py, urls.py
-│   ├── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
-│   │   ├── models.py, serializers.py, services.py, lakehouse.py
-│   │   ├── api_views.py, api_dashboard.py, api_urls.py, views.py
-│   │   ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
-│   │   └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
-│   └── ai_gateway/                      # AI 서빙 연동 게이트웨이 앱
-├── ai-server/                           # 7회차 FastAPI AI 추론 서버 (:8001)
+│   └── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
+│       ├── models.py, serializers.py, services.py, lakehouse.py
+│       ├── api_views.py, api_dashboard.py, api_urls.py, views.py
+│       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
+│       └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
+├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25 + OpenCV)
 │   ├── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 │   ├── requirements.txt
 │   └── test_server.py
-└── ai/                                  # 교과 7·8 라벨링 · YOLO 학습/평가 · 발표자료
+└── ai/                                  # 라벨링 · YOLO 학습/평가
     ├── subject7/
     └── subject8/
 ```
@@ -106,7 +105,7 @@ group_3/
 
 ## 7. 프로젝트 실행 방법 (Redis + 터미널 3개: FastAPI `:8001` · Django `:8000` · Celery Worker)
 
-### ⓪ PostgreSQL 준비 (9회차 — 처음 한 번)
+### ⓪ PostgreSQL 준비 (처음 한 번)
 ```bash
 # PostgreSQL 설치·실행 확인 (검증 버전 18.7, Ubuntu/WSL)
 pg_lsclusters                      # 18 main 5432 online 이면 준비됨
@@ -121,7 +120,7 @@ bash drf/scripts/setup_postgres.sh
 - `CREATEDB` 는 `manage.py test` 가 테스트 DB(`test_kimchi_db`)를 만들 때 필요하다.
 - 연결 확인: `cd drf && python manage.py shell -c "from django.db import connection as c; print(c.vendor, c.settings_dict['NAME'])"` → `postgresql kimchi_db`
 
-### ⓪-2 Redis 실행 (10회차 — 비동기 작업 큐)
+### ⓪-2 Redis 실행 (비동기 작업 큐)
 ```bash
 # Docker 로 실행 (처음 한 번 생성, 이후 docker start kimchi-redis). 다른 Redis 가 6379 를 쓰면 포트를 바꾸고 .env REDIS_URL 도 같이 바꾼다
 docker run -d --name kimchi-redis -p 127.0.0.1:6379:6379 redis:7-alpine
@@ -155,7 +154,7 @@ python manage.py test kimchi      # 전체 테스트 실행 (100 tests — Celer
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
-### ③ Celery Worker 실행 (`drf/` — 10회차, 새 터미널)
+### ③ Celery Worker 실행 (`drf/`, 새 터미널)
 ```bash
 cd drf
 # 가상환경 활성화 후 (requirements.txt 에 celery · redis 포함)
@@ -164,10 +163,10 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 ```
 - **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
 - 같은 검사는 `job_id` 로 Django · Worker · FastAPI 세 터미널 로그를 이어 볼 수 있다 (`event=job.created` → `task.start` → `fastapi.request` → `predict.done` → `db.save.done` → `task.done`).
-- `INSPECTION_ASYNC=0` 으로 Django 를 띄우면 9회차 동기 처리(요청 안에서 추론 후 `201`)로 동작한다 — 시간 비교용.
+- `INSPECTION_ASYNC=0` 으로 Django 를 띄우면 동기 처리(요청 안에서 추론 후 `201`)로 동작한다 — 시간 비교용.
 
 - 운영 DB 는 PostgreSQL 입니다 (⓪). `drf/.env` 가 없으면 SQLite3 로 동작하니, 실행 전 위 연결 확인 명령으로 `postgresql` 인지 확인합니다.
-- **데이터 초기화 / 이전 기준 (9회차 A 선택)**: 9회차에는 옮길 SQLite 기록이 없어 빈 PostgreSQL 에서 `migrate` 로 시작했습니다. `migrate` 는 테이블과 시드만 만들고 기존 데이터를 옮기지 않습니다. 실제 기록을 옮겨야 할 때는 테이블별 건수 · PK · FK · 권한을 전후 비교합니다.
+- **데이터 초기화 / 이전 기준**: 옮길 SQLite 기록이 없어 빈 PostgreSQL 에서 `migrate` 로 시작했습니다. `migrate` 는 테이블과 시드만 만들고 기존 데이터를 옮기지 않습니다. 실제 기록을 옮겨야 할 때는 테이블별 건수 · PK · FK · 권한을 전후 비교합니다.
 - **백업**: DB 를 비우거나 옮기기 전에 `pg_dump -Fc -h 127.0.0.1 -U kimchi_user -d kimchi_db -f drf/backups/<이름>.dump` 로 백업합니다. `drf/backups/` 와 `*.dump` 는 Git 에 올리지 않고 각자 PC 에 보관합니다. 복원은 `pg_restore -h 127.0.0.1 -U kimchi_user -d kimchi_db --clean <파일>`.
 - FastAPI 를 `ai/subject8/.venv` 로 띄울 때는 `python-multipart` 가 필요합니다 (`pip install -r ai-server/requirements.txt`).
 - 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 작업을 접수(`202`)합니다. Celery Worker 가 FastAPI 로 보내 판정 · 저장하고, 화면은 작업 상태를 1초마다 조회해 결과를 표시합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.

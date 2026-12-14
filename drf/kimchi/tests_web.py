@@ -1,4 +1,4 @@
-"""6회차 화면(SCR-01 ~ SCR-08) 필수 HTML ID · JWT 화면 접근 확인 구조 테스트.
+"""화면(SCR-01 ~ SCR-08) 필수 HTML ID · JWT 화면 접근 확인 구조 테스트.
 
 화면은 데이터 없는 틀만 내려주고 api.js 가 토큰으로 /api/v1/auth/me/ 를 불러 접근을 확인한다.
 실제 데이터 차단(401 · 403)은 API 테스트(test_api · JWTAuthTest)가 확인한다.
@@ -97,3 +97,11 @@ class WebPagesTest(TestCase):
             self.assertIn(f'submitNgAction("{action_val}"', js_src)
         self.assertNotIn('submitNgAction("REMOVE"', js_src)
         self.assertNotIn('submitNgAction("REINPUT"', js_src)
+
+
+class RemovedPlaceholderRoutesTest(TestCase):
+    """R-9: 초기 뼈대 주소(/kimchi/ · /ai-gateway/)는 없다 — 로그인 없이 열리는 주소를 남기지 않는다."""
+
+    def test_placeholder_routes_are_gone(self):
+        for path in ("/kimchi/", "/ai-gateway/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)

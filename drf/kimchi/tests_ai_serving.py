@@ -1,6 +1,6 @@
-"""7회차 Django ↔ FastAPI AI 서빙 연동 및 오류 처리 검증 테스트.
+"""Django ↔ FastAPI AI 서빙 연동 및 오류 처리 검증 테스트.
 
-10회차부터 검사 요청은 202 접수 → Celery Task 실행 흐름이다. 테스트에서는 CELERY_TASK_ALWAYS_EAGER 로
+검사 요청은 202 접수 → Celery Task 실행 흐름이다. 테스트에서는 CELERY_TASK_ALWAYS_EAGER 로
 Task 가 바로 실행되므로, 접수 응답 뒤 작업 상태 API(I-05)와 결과 API(I-04)로 최종 결과를 확인한다.
 """
 import io
@@ -125,7 +125,7 @@ class AIServingIntegrationTest(APITestCase):
         self.assertIsNone(event)
         self.assertIn("AI_INVALID_IMAGE", job["error_message"])
 
-    # ── 7회차 보완: Mock 경로 차단 · 이미지 보관 · 재시도 · 응답 검증 ──────────
+    # ── Mock 경로 차단 · 이미지 보관 · 재시도 · 응답 검증 ──────────
     @patch("kimchi.services.call_fastapi_predict")
     def test_no_image_is_rejected_and_never_saved_as_ok(self, mock_predict):
         r = self.client.post(
@@ -248,7 +248,7 @@ class AIServingIntegrationTest(APITestCase):
     def test_bad_fastapi_response_marks_job_failed(self):
         bad_bodies = [
             {"detections": [{"class_id": 9, "confidence": 0.9, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 없는 Class
-            {"detections": [{"class_id": 1, "confidence": 1.7, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 신뢰도 범위 밖
+            {"detections": [{"class_id": 1, "confidence": 1.7, "bbox": [0.1, 0.1, 0.2, 0.2]}]},   # 확신도 범위 밖
             {"detections": [{"class_id": 1, "confidence": 0.9, "bbox": [100, 150, 200, 250]}]},   # 픽셀 좌표
             {"result": []},                                                                       # detections 없음
         ]

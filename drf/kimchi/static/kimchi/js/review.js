@@ -116,6 +116,8 @@ document.addEventListener("DOMContentLoaded", () => {
       await loadQueue("unknown", true);
     } catch (err) {
       setMsg(msg, err.message);
+      // 다른 관리자가 먼저 검토한 건(409) — 목록을 새로 불러와 이미 끝난 항목을 치운다 (메시지는 유지)
+      if (err.code === "ALREADY_REVIEWED") await loadQueue("unknown", true);
     } finally {
       btn.disabled = false;
     }
