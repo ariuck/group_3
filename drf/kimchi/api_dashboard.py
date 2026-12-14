@@ -133,13 +133,15 @@ class SummaryView(MartViewMixin):
         s = {c: int(df[c].sum()) if len(df) else 0 for c in
              ["ok_count", "ng_count", "unknown_count", "total_count", "finished_job_count", "failed_job_count"]}
 
-        def part(name, by_shift=True):
-            d = self.filter_dates(read_mart(self.snapshot, name), self.d_from, self.d_to)
+        def part(name, columns, by_shift=True):
+            # 기간 · 교대 필터에 쓰는 date · shift 와 계산에 쓰는 열만 읽는다 (silver_events 는 19열 중 5열)
+            cols = ["date", "shift", *columns] if by_shift else ["date", *columns]
+            d = self.filter_dates(read_mart(self.snapshot, name, columns=cols), self.d_from, self.d_to)
             return d[d["shift"] == shift] if (shift and by_shift and len(d)) else d
 
-        defects = part("mart_defect_type")
-        models = part("mart_model", by_shift=False)        # mart_model 은 교대 없음 → 기간만
-        ev = part("silver_events")
+        defects = part("mart_defect_type", ["detection_count"])
+        models = part("mart_model", ["ai_http_count", "sum_ai_http_ms"], by_shift=False)   # mart_model 은 교대 없음 → 기간만
+        ev = part("silver_events", ["decision", "final_decision", "action_type"])
         http_n = int(models["ai_http_count"].sum()) if len(models) else 0
         reviewed = ev[ev["final_decision"].notna()] if len(ev) else ev
         ng_ev = ev[ev["decision"] == "NG"] if len(ev) else ev
