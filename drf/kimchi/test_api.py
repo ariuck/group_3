@@ -321,6 +321,26 @@ class LineAndInspectionAPITest(APITestCase):
         UserLine.objects.create(user=self.worker, device=self.cam1)
         self.client.force_authenticate(user=self.worker)
 
+
+    def test_manual_detection_without_bbox_is_rejected(self):
+        """bbox 가 없으면 좌표를 지어내지 않고 400 으로 거절하며, Job 도 만들지 않는다."""
+        before = InspectionJob.objects.count()
+        res = self.client.post(
+            "/api/v1/inspections/",
+            {
+                "device_id": "LINE1-CAM01",
+                "input_ref": "frames/no-bbox.jpg",
+                "detections": [{"class_id": 3, "confidence": 0.91}],
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("bbox", str(res.data))
+        self.assertEqual(InspectionJob.objects.count(), before)
+
+
+
+
     def test_line_list_start_stop_and_access(self):
         # L-03: 담당 라인만 조회
         res = self.client.get("/api/v1/lines/")
@@ -389,7 +409,7 @@ class LineAndInspectionAPITest(APITestCase):
                 "input_ref": "frames/002.jpg",
                 "detections": [
                     {"class_id": 3, "confidence": 0.91, "bbox": [0.4, 0.2, 0.5, 0.3]},
-                    {"class_id": 2, "confidence": 0.20},
+                    {"class_id": 2, "confidence": 0.20, "bbox": [0.1, 0.1, 0.2, 0.2]},
                 ],
                 "ai_http_ms": 115,
             },
@@ -415,7 +435,7 @@ class LineAndInspectionAPITest(APITestCase):
             {
                 "device_id": "LINE1-CAM01",
                 "input_ref": "frames/003.jpg",
-                "detections": [{"class_id": 3, "confidence": 0.41}],
+                "detections": [{"class_id": 3, "confidence": 0.41, "bbox": [0.1, 0.1, 0.2, 0.2]}],
             },
             format="json",
         )
@@ -426,7 +446,7 @@ class LineAndInspectionAPITest(APITestCase):
             {
                 "device_id": "LINE1-CAM01",
                 "input_ref": "frames/004.jpg",
-                "detections": [{"class_id": 4, "confidence": 0.80}],
+                "detections": [{"class_id": 4, "confidence": 0.80, "bbox": [0.1, 0.1, 0.2, 0.2]}],
             },
             format="json",
         )

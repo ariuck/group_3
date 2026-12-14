@@ -259,7 +259,7 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms):
 
     det_objs = []
     for d in storable:
-        bbox = d.get("bbox") or [0.1, 0.1, 0.3, 0.3]
+        bbox = d["bbox"]
         det_objs.append(
             DetectionResult(
                 inference_event=event,
