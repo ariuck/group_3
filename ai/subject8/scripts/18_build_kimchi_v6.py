@@ -1,4 +1,8 @@
-"""Build kimchi_v6 as a separate dataset without modifying kimchi_v5."""
+"""kimchi_v6 데이터셋을 만든다. kimchi_v5 원본(data/yolo · data/bridge_holdout · manifests)은 바꾸지 않는다.
+
+Train 659 / Val 104 / Test 81 / Bridge 56 — 기준: docs/project/kimchi_v6_split.md
+결과: data/yolo_v6 (Git 제외) · manifests/*_v6.csv · configs/dataset_v6.yaml
+"""
 from pathlib import Path
 import os
 import shutil
@@ -23,19 +27,20 @@ assert old_bridge.capture_group.isin(["G10", "G11"]).sum() == 75
 assert set(old_bridge.capture_group.dropna().unique()) == {"G00", "G10", "G11", "G12"}
 
 def assign(row):
+    """v5 역할 → v6 역할. 촬영 묶음은 통째로 배정한다 (G00 만 v5 와 같은 블록 예외)."""
     source, group = row["split"], row["capture_group"]
     if source in ("train", "val"):
-        return source
+        return source                       # Train 558 · Val 104 유지
     if source == "test":
-        return "test" if group == "G00" else "train"
+        return "test" if group == "G00" else "train"         # G07 · G14 → Train, G00 6장 → Test
     if source == "bridge_holdout":
-        return "test" if group in ("G00", "G12") else "bridge_holdout"
+        return {"G11": "train", "G12": "test"}.get(group, "bridge_holdout")   # G10 · G00 6장 → Bridge
     raise ValueError((source, group))
 
 df["source_split_v5"] = df["split"]
 df["split"] = df.apply(assign, axis=1)
 df["dataset_version"] = "kimchi_v6"
-expected = {"train": 634, "val": 104, "test": 87, "bridge_holdout": 75}
+expected = {"train": 659, "val": 104, "test": 81, "bridge_holdout": 56}
 actual = df.split.value_counts().to_dict()
 assert actual == expected, actual
 
@@ -69,7 +74,7 @@ config = {"path":"data/yolo_v6", "train":"images/train", "val":"images/val",
 with (ROOT / "configs" / "dataset_v6.yaml").open("w", encoding="utf-8") as f:
     yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
 
-for split, count in (("train", 634), ("val", 104), ("test", 87)):
+for split, count in (("train", 659), ("val", 104), ("test", 81)):
     images = list((OUT / "images" / split).glob("*.jpg"))
     labels = list((OUT / "labels" / split).glob("*.txt"))
     assert len(images) == count and len(labels) == count, (split, len(images), len(labels))

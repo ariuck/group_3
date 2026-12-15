@@ -103,6 +103,9 @@ if os.environ.get('POSTGRES_DB'):
         'PASSWORD': os.environ['POSTGRES_PASSWORD'],
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        # 요청마다 PostgreSQL TCP/인증 연결을 새로 맺는 비용(~5ms)을 줄이기 위해 60초간 연결 재사용
+        'CONN_MAX_AGE': int(os.environ.get('POSTGRES_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
     }
 
 # STEP 08: 사용자 모델 (DB 설계 v1.1 accounts_user 테이블). 첫 migrate 전에 지정해야 한다.

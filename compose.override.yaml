@@ -3,6 +3,11 @@
 # 실행: docker compose up -d --build
 
 services:
+  # 12-6 알림 재현용 실험 지연 (기본 0 = 지연 없음, 최대 30초)
+  ai-server:
+    environment:
+      AI_SIMULATE_DELAY_SECONDS: ${AI_SIMULATE_DELAY_SECONDS:-0}
+
   worker:
     environment:
       PROMETHEUS_MULTIPROC_DIR: /tmp/worker-prometheus
@@ -33,6 +38,8 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      # 12-6 Discord 알림 — 미설정 시 전송만 실패하는 자리표시 주소 (Grafana 기동은 유지)
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-http://127.0.0.1:9/discord-webhook-not-set}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
