@@ -195,7 +195,8 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
 ```
 - **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
 - **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
-- **12-5 지연 실험(실험 C) · 12-6 알림 검증**: `ai-server` 환경변수에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+- **12-5 지연 실험(실험 C) · 12-6 알림 검증**: `.env` 에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+- **12-6 Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
 
 ---
 
