@@ -196,6 +196,8 @@
 
 ## 7. API별 구현 위치 및 실제 호출 검증
 
+> **재검증 (2026-12-15, Docker Compose 실서버):** 업무 API 28개를 Insomnia · Postman 컬렉션([`api_collection/`](api_collection/README.md))으로 다시 호출해 모두 기대 코드를 확인했다. AI 추론 데이터 흐름(`F-02` → `F-01` → `A-02` → `I-01` → `I-05` → `I-02` → `I-07`)은 터미널 curl 실행 기록 [`api_collection/evidence/ai_inference_curl.md`](api_collection/evidence/ai_inference_curl.md) 에 요청 · 응답 원문을 남겼다 — AI 서버 직접 응답의 검출 7개와 Django 가 저장한 검출 7개가 `class_id` · `confidence` · `bbox` 까지 같다. 메서드가 틀리면 `405`, 토큰이 없으면 `401`, `/api/v1/` 밖 화면 주소에 POST 하면 CSRF `403` (컬렉션 README 8장).
+>
 > 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. `I-01` · `I-05` · `R-03`은 비동기 구성(Django + Redis + Celery Worker + FastAPI)에서 호출한 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
 
 ### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
@@ -466,6 +468,7 @@
 #### `I-01` `POST` `/api/v1/inspections/`
 
 - 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
+- 실행 증빙 (2026-12-15): [④ 검사 접수 `202`](api_collection/evidence/ai_inference_curl.md)
 
 비동기 응답 (`202`, 기본):
 
@@ -520,6 +523,7 @@
 #### `I-02` `GET` `/api/v1/events/{event_id}/`
 
 - 요구사항 FR-06 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · EventDetailView · 결과 200 OK · 2026-12-10 로컬 호출
+- 실행 증빙 (2026-12-15): [⑥ 판정 결과 · 검출 7개](api_collection/evidence/ai_inference_curl.md)
 
 요청:
 
@@ -584,6 +588,7 @@
 #### `I-05` `GET` `/api/v1/jobs/{job_id}/`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
+- 실행 증빙 (2026-12-15): [⑤ 작업 상태 `SUCCESS` · `durations_ms`](api_collection/evidence/ai_inference_curl.md)
 - 비고: `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
 - 응답 `durations_ms`: Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
 
@@ -652,6 +657,7 @@
 #### `I-07` `GET` `/api/v1/events/{event_id}/image/`
 
 - 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 6개 (2026-12-11)
+- 실행 증빙 (2026-12-15): [⑦ 사진 `200 image/jpeg`](api_collection/evidence/ai_inference_curl.md)
 
 요청:
 
@@ -1155,6 +1161,7 @@
 #### `F-01` `POST` `FastAPI :8001 /predict`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · predict() · 결과 200 OK · 2026-12-10 로컬 호출
+- 실행 증빙 (2026-12-15): [② AI 서버 직접 추론 JSON (Jetson 이 받을 요청과 같음)](api_collection/evidence/ai_inference_curl.md)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
@@ -1193,6 +1200,7 @@
 #### `F-02` `GET` `FastAPI :8001 /health`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · health() · 결과 200 OK · 2026-12-10 로컬 호출
+- 실행 증빙 (2026-12-15): [① 상태 `model_ready=true`](api_collection/evidence/ai_inference_curl.md)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
