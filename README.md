@@ -61,7 +61,6 @@ group_3/
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
 │   ├── 00_전체연결가이드.md ~ 12_서비스배포및운영보고서.md
 │   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
-│   ├── spec_sheet/                      # 구글 시트 "3조 명세서" 탭 사본
 │   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
 │   ├── manage.py, requirements.txt, Dockerfile
@@ -213,5 +212,5 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - [docs/README.md](docs/README.md) — 문서 전체 안내
 - [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
-- [08_요구사항추적표.md](docs/08_요구사항추적표.md) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
+- [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
 - [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
