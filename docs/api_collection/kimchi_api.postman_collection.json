@@ -129,7 +129,7 @@
                 ""
               ]
             },
-            "description": "file 칸에서 배추 사진 선택 → `202` + job_id.",
+            "description": "file 칸에서 배추 사진 선택 → 비동기 `202`(동기 비교 모드 `201`) + job_id.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -157,7 +157,7 @@
                   "key": "file",
                   "type": "file",
                   "src": [],
-                  "description": "배추 사진(jpg/png, 20MB 이하)을 직접 선택"
+                  "description": "배추 사진(JPEG/PNG/WEBP, 20MB 이하)을 직접 선택"
                 }
               ]
             }
@@ -169,7 +169,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"상태 코드 202\", function () { pm.expect(pm.response.code).to.eql(202); });",
+                  "pm.test(\"접수 상태 코드 201 또는 202\", function () { pm.expect(pm.response.code).to.be.oneOf([201, 202]); });",
                   "const res = pm.response.json();",
                   "if (res.job_id) { pm.collectionVariables.set(\"job_id\", res.job_id); }"
                 ]
@@ -832,7 +832,7 @@
                 ""
               ]
             },
-            "description": "`file` 칸에서 배추 사진을 직접 고른다. 비동기 `202` + job_id (job_id 자동 저장).",
+            "description": "`file` 칸에서 배추 사진을 직접 고른다. 비동기 `202`(동기 비교 모드 `201`) + job_id 자동 저장.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -860,7 +860,7 @@
                   "key": "file",
                   "type": "file",
                   "src": [],
-                  "description": "배추 사진(jpg/png, 20MB 이하)을 직접 선택"
+                  "description": "배추 사진(JPEG/PNG/WEBP, 20MB 이하)을 직접 선택"
                 }
               ]
             }
@@ -872,7 +872,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"상태 코드 202\", function () { pm.expect(pm.response.code).to.eql(202); });",
+                  "pm.test(\"접수 상태 코드 201 또는 202\", function () { pm.expect(pm.response.code).to.be.oneOf([201, 202]); });",
                   "const res = pm.response.json();",
                   "if (res.job_id) { pm.collectionVariables.set(\"job_id\", res.job_id); }"
                 ]

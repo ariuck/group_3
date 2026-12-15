@@ -19,7 +19,7 @@
 | `L-01` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | `L-02` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | `L-03` | `F-003` | SCR-03, SCR-05 | 라인 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
-| `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
+| `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 로그인(담당 라인) | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
 | `I-02` | `F-004` | SCR-04 | 검사 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
 | `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
 | `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 화면 상태 조회(Polling) |
@@ -44,7 +44,7 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **업무 API 수:** Django REST Framework 27개 + FastAPI 업무 API 2개 = 29개. 모니터링 전용 경로인 Django /metrics, /pipeline-metrics와 FastAPI /metrics는 업무 API 수에서 제외한다.
+> **API 수:** Django 업무 API 28개(27개 URL) + 내부 AI API 2개 = 총 30개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
 > **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
 >
@@ -103,7 +103,7 @@
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
 - **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(토큰 없이 호출)*
-- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING", "message": "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다." }`
+- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING" }`
 - **오류 (`400`)**: 아이디 중복, 비밀번호 규칙 위반, `password != password2`
 
 ### `A-02` 로그인 (`POST /api/v1/auth/login/`)

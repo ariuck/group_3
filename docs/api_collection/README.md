@@ -47,7 +47,7 @@ flowchart LR
 
 - 서버가 먼저 떠 있어야 합니다: 저장소 루트에서 `docker compose up -d` → `http://127.0.0.1:8000`.
 - 계정이 없으면 `docker compose exec django python manage.py createsuperuser` 로 관리자를 만듭니다 (`R` · `D` 폴더는 관리자 전용).
-- `I-01` 이미지 검사는 Body 의 `file` 칸에서 **배추 사진을 직접 선택**해야 합니다 (jpg/png, 20MB 이하).
+- `I-01` 이미지 검사는 Body 의 `file` 칸에서 **배추 사진을 직접 선택**해야 합니다 (JPEG/PNG/WEBP, 20MB 이하).
 - **계정 · 토큰 값이 들어간 상태로 내보내거나(Export) 커밋하지 않습니다.** 저장소의 JSON 은 값이 비어 있습니다.
 
 ## 3. 시연 흐름 (`00` 폴더) — 변수가 자동으로 이어지는 순서
