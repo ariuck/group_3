@@ -139,7 +139,7 @@ class MartLatestView(DashboardAPIView):
 
 
 class SummaryView(MartViewMixin):
-    """D-03 GET /api/v1/dashboard/summary/?from=&to=&shift= — 상단 KPI 카드 (mart_shift)."""
+    """D-03 GET /api/v1/dashboard/summary/?from=&to=&shift= — 품질 요약: 불량률 · 판정보류율 · 실패율 · AI 응답 · 검토 정정률 · NG 조치율."""
 
     mart_name = "mart_shift"
 
