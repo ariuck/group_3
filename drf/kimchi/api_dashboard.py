@@ -6,6 +6,8 @@
 - 시험용 장치(TEST-CAM*)는 Mart · D-08 에서 빠진다
 - D-08 은 운영 DB(InspectionJob)를 직접 조회한다
 - 기간 ?from=YYYY-MM-DD&to=YYYY-MM-DD 는 KST 날짜, 생략하면 전체
+- 교대 ?shift=OFF_SHIFT|DAY|NIGHT 는 D-03 ~ D-06 에 같은 뜻으로 적용된다
+  (mart_model 은 교대 열이 없어 기간만 적용 · 응답의 shift_applied 로 알린다)
 - 분모 0 비율은 null (화면에서 N/A)
 """
 import re
@@ -62,6 +64,13 @@ class DashboardAPIView(APIView):
         return d_from, d_to, None
 
     @staticmethod
+    def shift_param(request):
+        shift = request.query_params.get("shift") or None
+        if shift and shift not in SHIFT_ORDER:
+            return None, _error("INVALID_SHIFT", "shift 는 OFF_SHIFT · DAY · NIGHT 중 하나여야 합니다.")
+        return shift, None
+
+    @staticmethod
     def filter_dates(df, d_from, d_to):
         if len(df) == 0:
             return df
@@ -73,9 +82,10 @@ class DashboardAPIView(APIView):
 
 
 class MartViewMixin(DashboardAPIView):
-    """D-03 ~ D-07 공통: 스냅샷 확인 → 기간 필터 → self.build(df, request)."""
+    """D-03 ~ D-07 공통: 스냅샷 확인 → 기간 · 교대 필터 → self.build(df, request)."""
 
     mart_name = ""
+    has_shift = True   # Mart 에 shift 열이 있으면 ?shift= 로 거른다 (mart_model 만 없음)
 
     def get(self, request):
         snapshot = MartSnapshot.objects.order_by("-generated_at", "-id").first()
@@ -85,11 +95,18 @@ class MartViewMixin(DashboardAPIView):
         d_from, d_to, err = self.date_range(request)
         if err:
             return err
+        shift, err = self.shift_param(request)
+        if err:
+            return err
         df = self.filter_dates(read_mart(snapshot, self.mart_name), d_from, d_to)
-        self.snapshot, self.d_from, self.d_to = snapshot, d_from, d_to
+        shift_applied = bool(shift) and self.has_shift
+        if shift_applied and len(df):
+            df = df[df["shift"] == shift]
+        self.snapshot, self.d_from, self.d_to, self.shift = snapshot, d_from, d_to, shift
         body = self.build(df, request)
         body["snapshot"] = {"id": snapshot.id, "generated_at": snapshot.generated_at}
         body["from"], body["to"] = d_from, d_to
+        body["shift"], body["shift_applied"] = shift, shift_applied
         return Response(body)
 
     def build(self, df, request):  # pragma: no cover - 하위 클래스가 구현
@@ -127,9 +144,7 @@ class SummaryView(MartViewMixin):
     mart_name = "mart_shift"
 
     def build(self, df, request):
-        shift = request.query_params.get("shift")
-        if shift:
-            df = df[df["shift"] == shift] if len(df) else df
+        shift = self.shift   # df 는 MartViewMixin 이 이미 교대로 걸렀다. 아래 part() 의 다른 Mart 에도 같은 교대를 건다
         s = {c: int(df[c].sum()) if len(df) else 0 for c in
              ["ok_count", "ng_count", "unknown_count", "total_count", "finished_job_count", "failed_job_count"]}
 
@@ -146,7 +161,6 @@ class SummaryView(MartViewMixin):
         reviewed = ev[ev["final_decision"].notna()] if len(ev) else ev
         ng_ev = ev[ev["decision"] == "NG"] if len(ev) else ev
         return {
-            "shift": shift or None,
             "total": s["total_count"],                                        # KPI-01
             "ok": s["ok_count"],                                              # KPI-02
             "ng": s["ng_count"],                                              # KPI-03
@@ -168,7 +182,7 @@ class SummaryView(MartViewMixin):
 
 
 class ShiftsView(MartViewMixin):
-    """D-04 GET /api/v1/dashboard/shifts/?from=&to= — 날짜 × 교대별 OK / NG / UNKNOWN."""
+    """D-04 GET /api/v1/dashboard/shifts/?from=&to=&shift= — 날짜 × 교대별 OK / NG / UNKNOWN."""
 
     mart_name = "mart_shift"
 
@@ -190,7 +204,7 @@ class ShiftsView(MartViewMixin):
 
 
 class DefectTypesView(MartViewMixin):
-    """D-05 GET /api/v1/dashboard/defect-types/?from=&to= — 클래스별 확정 이물 수 (많은 순)."""
+    """D-05 GET /api/v1/dashboard/defect-types/?from=&to=&shift= — 클래스별 확정 이물 수 (많은 순)."""
 
     mart_name = "mart_defect_type"
 
@@ -205,7 +219,7 @@ class DefectTypesView(MartViewMixin):
 
 
 class DevicesView(MartViewMixin):
-    """D-06 GET /api/v1/dashboard/devices/?from=&to= — 장치별 검사 · 판정보류 수 (장치는 Job 기준)."""
+    """D-06 GET /api/v1/dashboard/devices/?from=&to=&shift= — 장치별 검사 · 판정보류 수 (장치는 Job 기준)."""
 
     mart_name = "mart_device"
 
@@ -220,9 +234,10 @@ class DevicesView(MartViewMixin):
 
 
 class ModelsView(MartViewMixin):
-    """D-07 GET /api/v1/dashboard/models/?from=&to= — 모델 버전별 추론 수 · 평균 ai_http (가중 평균)."""
+    """D-07 GET /api/v1/dashboard/models/?from=&to= (교대 없음 · shift_applied=false) — 모델 버전별 추론 수 · 평균 ai_http (가중 평균)."""
 
     mart_name = "mart_model"
+    has_shift = False
 
     def build(self, df, request):
         if len(df) == 0:
@@ -272,5 +287,7 @@ class FailuresView(DashboardAPIView):
                 "error_message": msg, "request_id": j.request_id,
                 "retried": j.retried,
             })
-        return Response({"count": page.paginator.count, "page": page.number,
-                         "page_size": page_size, "num_pages": page.paginator.num_pages, "items": items})
+        return Response({"count": page.paginator.count,
+                         "open_count": qs.filter(retried=False).count(),   # 아직 재시도하지 않은 실패 = 확인할 일
+                         "page": page.number, "page_size": page_size, "num_pages": page.paginator.num_pages,
+                         "items": items})
