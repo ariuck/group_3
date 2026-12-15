@@ -22,7 +22,7 @@
 | 12 | [서비스배포및운영보고서](12_서비스배포및운영보고서.md) | Docker Compose 7개 컨테이너 구성 · 볼륨/보안 설계 · E2E 실기동 검증 |
 
 - [spec_sheet/](spec_sheet/README.md) — 팀 명세서 시트의 기능명세서 · 화면정의서 · ORM · 전체 연결 탭
-- [api_collection/](api_collection/README.md) — Insomnia · Postman 공용 API 컬렉션 (업무 API 28개, 로그인 토큰 자동 연결, 실서버 검증)
+- [api_collection/](api_collection/README.md) — Insomnia · Postman 공용 API 컬렉션 (업무 API 28개 · 로그인 토큰 자동 연결 · AI 추론 증빙 캡처 · curl 기록)
 - 용어는 [07 12장](07_공통개발규약.md#12-용어--표-작성-규칙) 표준 용어를 따른다.
 - 문서 변경 이력은 Git 커밋으로 관리한다.
 
