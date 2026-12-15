@@ -1,7 +1,7 @@
 # 개선 실험 설계 (`exp001`)
 
 > 산출물 · 20.3. 입력: 3일차 Dataset Version(`kimchi_v4`) + 6일차 [`failure_hypothesis.md`](../kimchi_v1/03_failure_analysis/failure_hypothesis.md)
-> 숫자 근거: [`runs_summary.csv`](runs_summary.csv), [`exp001_training_condition.md`](exp001_training_condition.md) · 전체 기록: [`experiment_log.csv`](experiment_log.csv)
+> 숫자 근거: [`runs_summary.csv`](../../runs_summary.csv), [`exp001_v4_imgsz1280_training_condition.md`](exp001_v4_imgsz1280_training_condition.md) · 전체 기록: [`experiment_log.csv`](experiment_log.csv)
 
 > **작성 시점 메모**: 이 문서는 exp001 학습(2026-10-14) **이후에** 정리했다. 변경 변수와 이유는 학습 전 `failure_hypothesis.md` 5장(H4 → imgsz)에서 이미 정해져 있었고, 이 문서는 그것을 20.3 형식으로 옮겨 적은 것이다. 아래 "Validation 결과"는 학습 후에 채웠다.
 
