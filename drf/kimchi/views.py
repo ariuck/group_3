@@ -52,4 +52,4 @@ def review_page(request):
 
 def dashboard(request):
     """SCR-06 /dashboard/ — 관리자 대시보드 (관리자 전용 — 작업자는 api.js 가 검사 화면으로 보낸다)."""
-    return render(request, "kimchi/dashboard.html", {"auth_level": "staff"})
+    return render(request, "kimchi/dashboard.html", {"active_nav": "dashboard", "auth_level": "staff"})

@@ -15,6 +15,13 @@
   --ng-bg: #fee2e2;
   --unk-bg: #fef3c7;
   --fail-bg: #f1f5f9;
+  /* 차트 · 비율 막대 채우기 (판정 색은 위 글자 색과 같은 계열) */
+  --fill-ok: #0aac23;
+  --fill-ng: #dc3c3d;
+  --fill-unknown: #fbb315;
+  --fill-neutral: #257de0;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
 }
 
 * { box-sizing: border-box; }

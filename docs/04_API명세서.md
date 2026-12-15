@@ -33,12 +33,12 @@
 | `R-03` | `F-005` | SCR-08 | 판정검토 | `POST` | `/api/v1/jobs/{id}/retry/` | 관리자 | 실패 Job 동일 이미지 재시도 (새 Job 생성) |
 | `D-01` | `F-005` | SCR-06 | 대시보드 | `POST` | `/api/v1/marts/refresh/` | 관리자 | Lakehouse · Data Mart 갱신 실행 |
 | `D-02` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/marts/latest/` | 관리자 | 최신 `MartSnapshot` 생성 시각·요약 조회 |
-| `D-03` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/summary/` | 관리자 | 기간별 KPI 요약 카드 5종 조회 |
-| `D-04` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/shifts/?from=&to=` | 관리자 | 교대별 검사 현황 (`mart_shift`) |
-| `D-05` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/defect-types/?from=&to=` | 관리자 | 이물 유형별 검출 현황 (`mart_defect_type`) |
-| `D-06` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/devices/?from=&to=` | 관리자 | 장치별 검사·판정보류 현황 (`mart_device`) |
-| `D-07` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수·평균 응답시간 (`mart_model`) |
-| `D-08` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 로그 목록 조회 |
+| `D-03` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/summary/?from=&to=&shift=` | 관리자 | 기간 · 교대별 품질 요약 (불량률 · 판정보류율 · 작업 실패율 · AI 응답 · NG 조치율) |
+| `D-04` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/shifts/?from=&to=&shift=` | 관리자 | 날짜 · 교대별 OK · NG · 판정보류 (`mart_shift`) |
+| `D-05` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/defect-types/?from=&to=&shift=` | 관리자 | 이물 유형별 확정 이물 수 (`mart_defect_type`) |
+| `D-06` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/devices/?from=&to=&shift=` | 관리자 | 장치별 OK · NG · 판정보류 (`mart_device`) |
+| `D-07` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수 · 평균 응답시간 (`mart_model`, 교대 구분 없음) |
+| `D-08` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 목록 · 재시도 안 한 건수 (운영 DB 실시간) |
 | `F-01` | `F-003` | — (내부: Django → FastAPI) | 내부 AI | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
 | `F-02` | `F-003` | — (내부) | 내부 AI | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
 
@@ -46,7 +46,7 @@
 >
 > **API 수:** Django 업무 API 28개(27개 URL) + 내부 AI API 2개 = 총 30개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
-> **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
+> **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
 >
 > **빈 번호**: `A-04`, `A-07`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다. `A-03` 은 토큰 재발급 `/auth/token/refresh/` 이다.
 >
@@ -94,8 +94,13 @@
 - **`D-01` `POST /api/v1/marts/refresh/`**: 운영 DB → Bronze → Silver → Gold Mart 4종 생성 → 정합성 검증 통과 시 `MartSnapshot` 기록 (`200`/`201`).
 - **`D-02` `GET /api/v1/marts/latest/`**: 가장 최근 `MartSnapshot`의 `generated_at`, `source_count`, `summary` 반환.
 - **`D-03` ~ `D-08` `GET /api/v1/dashboard/.../?from=YYYY-MM-DD&to=YYYY-MM-DD`**:
-  - 공통 검증: `from > to` 또는 31일 초과 시 `400 Bad Request`.
-  - 분모가 0인 비율(`ng_rate_pct`, `job_fail_rate_pct`)은 `null` 반환(화면에서 `N/A` 표시).
+  - 기간은 KST 날짜이고, 생략하면 전체 기간이다. 기간 길이 제한은 없다.
+  - 공통 검증: `from > to` → `400 INVALID_RANGE`, 날짜 형식 오류 → `400 INVALID_DATE`.
+  - 분모가 0인 비율(`ng_rate_pct`, `job_fail_rate_pct` 등)은 `null` 반환(화면에서 `—` 표시).
+- **교대 `?shift=OFF_SHIFT|DAY|NIGHT`**: `D-03` ~ `D-06` 에 같은 뜻으로 적용된다. 잘못된 값 → `400 INVALID_SHIFT`.
+  - `D-07` 은 `mart_model` 에 교대 열이 없어 기간만 적용한다. 응답의 `shift_applied` 가 `false` 로 알려 준다.
+  - `D-08` 은 운영 DB 실시간 목록이라 교대로 거르지 않는다.
+- **`D-08` `open_count`**: 실패 작업 중 아직 재시도하지 않은 건수. 대시보드 "확인이 필요해요" 안내에 쓴다.
 
 ---
 
@@ -224,14 +229,14 @@
 | `R-01` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · ReviewListView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 (판정보류 0건 상태) |
 | `R-02` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · EventReviewView | static/kimchi/js/review.js | 200 OK · 2026-12-10 로컬 호출 |
 | `R-03` | `F-005` | SCR-08 | FR-12 | drf/kimchi/api_views.py · JobRetryView → tasks.enqueue_inspection_job() | static/kimchi/js/review.js | 202 Accepted · 2026-12-10 로컬 호출 (일부러 깨진 이미지로 만든 FAILED Job 재시도, 접수 시 새 Job `PENDING` → Worker 실행 후 FAILED) |
-| `D-01` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartRefreshView | templates/kimchi/dashboard.html | 201 Created · 2026-12-10 로컬 호출 |
-| `D-02` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartLatestView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-03` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · SummaryView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-04` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · ShiftsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-05` | `F-005` | SCR-06 | FR-15 | drf/kimchi/api_dashboard.py · DefectTypesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-06` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · DevicesView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-07` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · ModelsView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
-| `D-08` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · FailuresView | templates/kimchi/dashboard.html | 200 OK · 2026-12-10 로컬 호출 |
+| `D-01` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartRefreshView | static/kimchi/js/dashboard.js | 201 Created · 2026-12-10 로컬 호출 |
+| `D-02` | `F-005` | SCR-06 | FR-13 | drf/kimchi/api_dashboard.py · MartLatestView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-03` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · SummaryView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-04` | `F-005` | SCR-06 | FR-14 | drf/kimchi/api_dashboard.py · ShiftsView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-05` | `F-005` | SCR-06 | FR-15 | drf/kimchi/api_dashboard.py · DefectTypesView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-06` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · DevicesView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-07` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · ModelsView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `D-08` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · FailuresView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
 | `F-01` | `F-003` | 없음 (서버 내부, I-01 경유) | FR-04 | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
 | `F-02` | `F-003` | 없음 (서버 내부) | FR-04 | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
 
@@ -971,7 +976,8 @@
   "finished_job_count": 6,
   "failed_job_count": 2,
   "job_fail_rate_pct": 33.3,
-  "...": "키 8개 더"
+  "...": "키 8개 더",
+  "shift_applied": false
 }
 ```
 
@@ -1017,7 +1023,9 @@
     "generated_at": "2026-12-10T03:33:12.453705Z"
   },
   "from": null,
-  "to": null
+  "to": null,
+  "shift": null,
+  "shift_applied": false
 }
 ```
 
@@ -1049,7 +1057,9 @@
     "generated_at": "2026-12-10T03:33:12.453705Z"
   },
   "from": null,
-  "to": null
+  "to": null,
+  "shift": null,
+  "shift_applied": false
 }
 ```
 
@@ -1082,7 +1092,9 @@
     "generated_at": "2026-12-10T03:33:12.453705Z"
   },
   "from": null,
-  "to": null
+  "to": null,
+  "shift": null,
+  "shift_applied": false
 }
 ```
 
@@ -1114,7 +1126,9 @@
     "generated_at": "2026-12-10T03:33:12.453705Z"
   },
   "from": null,
-  "to": null
+  "to": null,
+  "shift": null,
+  "shift_applied": false
 }
 ```
 
@@ -1133,6 +1147,7 @@
 ```json
 {
   "count": 2,
+  "open_count": 1,
   "page": 1,
   "page_size": 10,
   "num_pages": 1,
