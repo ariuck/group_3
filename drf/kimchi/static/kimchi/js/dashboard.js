@@ -121,16 +121,22 @@
       `<span class="muted">${s.total ? `${((p.n / s.total) * 100).toFixed(1)}%` : ""}</span></li>`).join("");
 
     $("dashboard-unknown-rate").textContent = pct(s.unknown_rate_pct);
-    $("dashboard-unknown-sub").textContent = s.reviewed_count
-      ? `관리자 검토 ${num(s.reviewed_count)}건 · 그중 AI 판정을 바꾼 비율 ${pct(s.review_correction_rate_pct)}`
-      : "아직 관리자 검토 기록이 없어요";
+    // 비율과 건수만 오므로 정정 건수는 되돌려 계산한다 (검토 건수가 작아 반올림 오차 없음)
+    const corrected = Math.round(((s.review_correction_rate_pct || 0) * s.reviewed_count) / 100);
+    $("dashboard-unknown-sub").textContent = `판정보류 ${num(s.unknown)}건 · ` + (s.reviewed_count
+      ? `관리자 검토 ${num(s.reviewed_count)}건 중 판정 정정 ${num(corrected)}건`
+      : "관리자 검토 기록 없음");
     $("dashboard-fail-rate").textContent = pct(s.job_fail_rate_pct);
-    $("dashboard-fail-sub").textContent = `실패 ${num(s.failed_job_count)}건 / 끝난 작업 ${num(s.finished_job_count)}건`;
+    $("dashboard-fail-sub").textContent = `실패 ${num(s.failed_job_count)}건 · 끝난 작업 ${num(s.finished_job_count)}건`;
     $("dashboard-ai-ms").textContent = ms(s.avg_ai_http_ms);
     $("dashboard-action-rate").textContent = pct(s.ng_action_rate_pct);
+    $("dashboard-action-sub").textContent = s.ng
+      ? `NG ${num(s.ng)}건 중 제거 · 재투입을 기록한 비율`
+      : "NG 가 없어 조치할 것이 없어요";
   }
   function clearSummary() {
     for (const id of ["ng-rate", "unknown-rate", "fail-rate", "ai-ms", "action-rate"]) $(`dashboard-${id}`).textContent = "—";
+    for (const id of ["unknown-sub", "fail-sub", "ai-sub", "action-sub"]) $(`dashboard-${id}`).textContent = "";
     $("dashboard-total").textContent = "검사 —건";
     $("dashboard-mix").innerHTML = "";
     $("dashboard-mix-legend").innerHTML = "";
@@ -198,7 +204,7 @@
 
   function renderDefects(d) {
     $("dashboard-defect-sub").textContent = d.total
-      ? `확정 이물 ${num(d.total)}개 · 확신도가 NG 기준 이상인 것만 센다`
+      ? `확정 이물 ${num(d.total)}개 · 확신도가 NG 기준 이상인 것만 세요`
       : "확신도가 NG 기준 이상인 이물 수";
     fitHeight("defect", d.items.length, false);
     draw("defect", { type: "bar", options: baseOptions(), data: {
@@ -227,20 +233,27 @@
 
   function renderModels(d, shift) {
     $("dashboard-model-sub").textContent = shift
-      ? "모델 통계는 교대를 나누지 않고 기간 전체로 센다"
-      : "모델 버전별 추론 수와 평균 응답시간";
+      ? "모델 통계는 교대를 나누지 않고 기간 전체로 세요"
+      : "모델 버전별 추론 수와 평균 시간";
     if (!d.items.length) {
       $("dashboard-model-table").innerHTML = `<tbody><tr><td class="muted">이 기간에는 추론 기록이 없어요</td></tr></tbody>`;
     } else {
       table("dashboard-model-table",
-        [["모델"], ["버전"], ["추론 수", "num"], ["평균 응답 (왕복)", "num"], ["평균 추론 (모델만)", "num"]],
-        d.items.map((i) => [esc(i.model_key), esc(i.model_version), num(i.event_count), ms(i.avg_ai_http_ms), ms(i.avg_inference_ms)]));
+        [["모델 · 버전"], ["추론 수", "num"], ["평균 응답", "num"], ["모델 추론", "num"]],
+        d.items.map((i) => [`${esc(i.model_key)} <span class="muted">${esc(i.model_version)}</span>`,
+                            num(i.event_count), ms(i.avg_ai_http_ms), ms(i.avg_inference_ms)]));
     }
     $("dashboard-ai-sub").textContent = shift
-      ? "교대를 나누지 않은 기간 전체 값"
+      ? "교대를 나누지 않은 기간 전체 값이에요"
       : d.items.length === 1
         ? `${d.items[0].model_version} · 모델 추론만 ${ms(d.items[0].avg_inference_ms)}`
         : "Django → AI 서버 왕복";
+  }
+
+  // 2열 격자에서 보이는 패널이 홀수면 마지막 패널이 한 줄을 다 쓴다 (교대 하나만 고르면 교대 패널이 빠져 홀수가 된다)
+  function balanceGrid() {
+    const panels = [...$("dashboard-grid").children].filter((p) => p.id !== "dashboard-trend-panel" && !p.hidden);
+    panels.forEach((p, i) => p.classList.toggle("wide", panels.length % 2 === 1 && i === panels.length - 1));
   }
 
   // ── 4. 실패 작업 (D-08 · 실시간 · 교대 구분 없음) ──────────
@@ -249,12 +262,18 @@
     if (!d.items.length) {
       $("dashboard-fail-table").innerHTML = `<tbody><tr><td class="muted">이 기간에는 실패한 작업이 없어요</td></tr></tbody>`;
     } else {
+      // 내용 앞에 오류 코드가 한 번 더 붙어 오면("AI_INVALID_IMAGE: …") 오류 칸과 겹치므로 뗀다
+      const detail = (i) => {
+        const msg = String(i.error_message || "");
+        const dup = i.error_code ? `${i.error_code}:` : null;
+        return (dup && msg.startsWith(dup) ? msg.slice(dup.length).trim() : msg) || "-";
+      };
       table("dashboard-fail-table", [["발생 시각"], ["교대"], ["장치"], ["오류"], ["내용"], ["재시도"]],
         d.items.map((i) => [
           kst(i.created_at, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
           SHIFT_KO[i.shift], esc(i.device_id), `<code>${esc(i.error_code || "-")}</code>`,
-          `<span title="요청 ID ${esc(i.request_id)}">${esc(i.error_message)}</span>`,
-          i.retried ? "했음" : `<span class="muted">대기</span>`,
+          `<span title="요청 ID ${esc(i.request_id)}">${esc(detail(i))}</span>`,
+          i.retried ? `<span class="muted">완료</span>` : `<span class="retry-open">필요</span>`,
         ]));
       $("dashboard-fail-table").querySelectorAll("td:nth-child(5)").forEach((td) => td.classList.add("msgcell"));
     }
@@ -304,6 +323,7 @@
       renderDefects(dt);
       renderDevices(dv);
       renderModels(md, shift);
+      balanceGrid();
       renderAttention(s, fails, !shift && fails.count > s.failed_job_count, shift);
     } catch (e) {
       if (seq !== state.seq) return;

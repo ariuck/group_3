@@ -16,7 +16,7 @@
     <p class="muted" id="dashboard-last-gen">집계 기준: -</p>
   </div>
   <div class="spacer"></div>
-  <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 모아 숫자를 최신으로 만든다 (D-01)">데이터 갱신</button>
+  <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 모아 숫자를 최신으로 만들어요">데이터 갱신</button>
 </section>
 
 <section class="dash-filters" aria-label="조회 조건">
@@ -33,9 +33,9 @@
   </label>
   <select id="dashboard-shift" aria-label="교대">
     <option value="">모든 교대</option>
+    <option value="OFF_SHIFT">심야 (00~08시)</option>   <!-- 차트와 같은 하루 시간 순서 (shifts.SHIFT_ORDER) -->
     <option value="DAY">주간 (08~16시)</option>
     <option value="NIGHT">야간 (16~24시)</option>
-    <option value="OFF_SHIFT">심야 (00~08시)</option>
   </select>
 </section>
 
@@ -49,7 +49,7 @@
     <div class="muted" id="dashboard-total">검사 -건</div>
     <div class="mix" id="dashboard-mix" role="img" aria-label="판정 비율"></div>
     <ul class="mix-legend" id="dashboard-mix-legend"></ul>
-    <p class="hint">불량률 = NG ÷ (OK + NG). 판정보류는 분모에서 뺀다.</p>
+    <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 빼요</p>
   </article>
   <div class="tiles">
     <article class="tile">
@@ -70,7 +70,7 @@
     <article class="tile">
       <div class="tile-label">NG 조치율</div>
       <div class="tile-value" id="dashboard-action-rate">-</div>
-      <div class="tile-sub">NG 중 제거 · 재투입을 기록한 비율</div>
+      <div class="tile-sub" id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</div>
     </article>
   </div>
 </section>
@@ -78,21 +78,22 @@
 <!-- 2. 확인할 일: 판정보류 · 실패 작업이 있으면 판정 검토(SCR-08)로 보낸다 -->
 <section class="attention" id="dashboard-attention" aria-live="polite"></section>
 
-<!-- 3. 어디서 생겼나 (D-04 ~ D-06). 데이터가 없으면 패널 안에 안내만 -->
-<section class="dash-grid">
+<!-- 3. 어디서 생겼나 (D-04 ~ D-07). 데이터가 없으면 패널 안에 안내만.
+     날짜별 추이는 한 줄 전체, 나머지는 2열. 보이는 패널 수가 홀수면 마지막 패널이 한 줄을 다 쓴다(빈 칸 없음). -->
+<section class="dash-grid" id="dashboard-grid">
+  <article class="panel wide" id="dashboard-trend-panel" hidden>   <!-- 검사한 날이 이틀 이상일 때만 -->
+    <h2>날짜별 추이</h2>
+    <p class="sub">하루 단위 판정 건수</p>
+    <div class="chart"><canvas id="dashboard-trend-chart" aria-label="날짜별 OK NG 판정보류 누적 막대"></canvas></div>
+    <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-trend-table"></table></div></details>
+  </article>
+
   <article class="panel" id="dashboard-shift-panel">
     <h2>교대별 판정</h2>
     <p class="sub">어느 교대에서 NG · 판정보류가 많은지</p>
     <div class="chart"><canvas id="dashboard-shift-chart" aria-label="교대별 OK NG 판정보류 누적 가로 막대"></canvas></div>
     <p class="empty" id="dashboard-shift-empty">이 기간에는 검사 결과가 없어요.</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-shift-table"></table></div></details>
-  </article>
-
-  <article class="panel" id="dashboard-trend-panel" hidden>   <!-- 검사한 날이 이틀 이상일 때만 -->
-    <h2>날짜별 추이</h2>
-    <p class="sub">하루 단위 판정 건수</p>
-    <div class="chart"><canvas id="dashboard-trend-chart" aria-label="날짜별 OK NG 판정보류 누적 막대"></canvas></div>
-    <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-trend-table"></table></div></details>
   </article>
 
   <article class="panel" id="dashboard-defect-panel">
@@ -110,20 +111,21 @@
     <p class="empty" id="dashboard-device-empty">이 기간에는 검사한 장치가 없어요.</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-device-table"></table></div></details>
   </article>
-</section>
 
-<article class="panel">
-  <h2>AI 모델</h2>
-  <p class="sub" id="dashboard-model-sub">모델 버전별 추론 수와 평균 응답시간</p>
-  <div class="table-wrap"><table id="dashboard-model-table"></table></div>
-</article>
+  <article class="panel" id="dashboard-model-panel">
+    <h2>AI 모델</h2>
+    <p class="sub" id="dashboard-model-sub">모델 버전별 추론 수와 평균 시간</p>
+    <div class="table-wrap"><table id="dashboard-model-table"></table></div>
+    <p class="hint">응답 = Django ↔ AI 서버 왕복 · 모델 추론 = 모델 계산만</p>
+  </article>
+</section>
 
 <!-- 4. 실패 작업: 운영 DB 실시간 (D-08). 재시도는 판정 검토(R-03)에서 -->
 <article class="panel">
   <div class="panel-head">
     <div>
       <h2>최근 실패 작업 <span class="live">실시간</span></h2>
-      <p class="sub">AI 서버 오류 · 시간 초과로 끝난 검사 (교대와 상관없이 기간 안 전부). 재시도는 판정 검토에서 한다.</p>
+      <p class="sub">AI 서버 오류 · 시간 초과로 끝난 검사예요. 교대와 상관없이 기간 안의 실패를 모두 보여 주고, 재시도는 판정 검토에서 해요.</p>
     </div>
     <div class="spacer"></div>
     <a class="link-btn" href="/review/">판정 검토로 이동</a>
