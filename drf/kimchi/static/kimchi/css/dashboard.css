@@ -9,6 +9,7 @@
 
 /* ── 머리 · 조회 조건 ───────────────────────────── */
 .dash-head { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 16px; }
+#dashboard-refresh-btn { white-space: nowrap; flex-shrink: 0; }
 .dash-title { font-size: 24px; font-weight: 700; margin: 0 0 2px; letter-spacing: -0.01em; }
 
 .dash-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 4px; }
@@ -66,8 +67,10 @@
 .attention .item b { font-variant-numeric: tabular-nums; }
 
 /* ── 3. 차트 패널 ───────────────────────────────── */
-.dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); margin-bottom: 16px; }
+.dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
 .dash-grid .panel { margin-bottom: 0; min-width: 0; }
+.dash-grid .panel.wide { grid-column: 1 / -1; }   /* 날짜별 추이 · 홀수일 때 마지막 패널 (dashboard.js balanceGrid) */
+@media (max-width: 960px) { .dash-grid { grid-template-columns: 1fr; } }
 .panel h2 { margin-bottom: 2px; }
 .panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--text-secondary); }
 .panel-head { display: flex; align-items: flex-start; gap: 12px; }
@@ -80,6 +83,7 @@ details { margin-top: 8px; }
 summary { color: var(--text-secondary); cursor: pointer; font-size: 12px; }
 td.num, th.num { text-align: right; }
 td.msgcell { white-space: normal; max-width: 420px; }
+.retry-open { color: var(--text-primary); font-weight: 600; }
 
 .live {
   display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;

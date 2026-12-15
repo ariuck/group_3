@@ -278,6 +278,10 @@ class MartBuildTests(TestCase):
         for el in ("dashboard-from", "dashboard-to", "dashboard-shift", "dashboard-refresh-btn", "dashboard-ng-rate",
                    "dashboard-attention", "dashboard-fail-table"):
             self.assertContains(r, f'id="{el}"')
+        # AI 모델 표는 차트와 같은 2열 격자 안에 둔다 (따로 두면 장치 차트 옆이 비었다)
+        html = r.content.decode()
+        grid = html[html.index('id="dashboard-grid"'):html.index("</section>", html.index('id="dashboard-grid"'))]
+        self.assertIn('id="dashboard-model-panel"', grid)
 
     def test_read_mart_caches_per_snapshot_and_clears_on_refresh(self):
         clear_mart_cache()
