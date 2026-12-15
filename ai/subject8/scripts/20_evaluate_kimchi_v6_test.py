@@ -1,6 +1,7 @@
 """kimchi_v6 새 Test 평가 전용 스크립트.
 
-기존 v5 Test 평가와 분리하여 v6 Test(87장)만 평가한다.
+기존 v5 Test 평가와 분리하여 v6 Test(81장)만 평가한다.
+전체 81장과 함께, Train 과 촬영 묶음을 공유하지 않는 독립 Test 75장(G11 · G12, G00 예외 6장 제외)도 따로 기록한다.
 모델 선택/튜닝에는 Val만 사용하고, Test 결과를 본 뒤 모델을 다시 고르지 않는다.
 
 실행:
@@ -27,7 +28,7 @@ FIG_DIR = PROJECT_ROOT / "reports" / "figures" / "kimchi_v6_test"
 
 
 def main():
-    ap = argparse.ArgumentParser(description="kimchi_v6 Test 평가 (87장)")
+    ap = argparse.ArgumentParser(description="kimchi_v6 Test 평가 (81장 + 독립 75장)")
     ap.add_argument("--model", default="exp050_v5_s_imgsz2240_aug_seed2",
                     help="registry에 등록된 실행명 또는 .pt 경로")
     ap.add_argument("--confirm-v6-test", action="store_true",
@@ -64,18 +65,41 @@ def main():
         allow_test=True,
     )
 
+    # 독립 Test 75장: G00(파·고추 예외, Train 과 같은 묶음) 6장을 뺀 목록으로 한 번 더 채점
+    import pandas as pd
+    import yaml
+    man = pd.read_csv(PROJECT_ROOT / "manifests" / "test_v6.csv", encoding="utf-8-sig", dtype={"capture_group": str})
+    indep = man[~man.capture_group.eq("G00")]["이미지 파일명"]
+    eval_dir = PROJECT_ROOT / "runs" / "eval"
+    eval_dir.mkdir(parents=True, exist_ok=True)
+    list_txt = eval_dir / "kimchi_v6_test_independent.txt"
+    list_txt.write_text("\n".join(str((PROJECT_ROOT / "data" / "yolo_v6" / "images" / "test" / n).resolve()) for n in indep) + "\n",
+                        encoding="utf-8")
+    cfg = yaml.safe_load(DATA_YAML.read_text(encoding="utf-8"))
+    cfg.update(path=str((PROJECT_ROOT / cfg["path"]).resolve()), test=str(list_txt))
+    indep_yaml = eval_dir / "kimchi_v6_test_independent.yaml"
+    indep_yaml.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    result_ind = evaluate_detector(
+        weight, indep_yaml, split="test",
+        imgsz=train_args["imgsz"], batch=max(1, train_args["batch"]),
+        project=eval_dir, name=f"kimchi_v6_test_independent_{run}", allow_test=True,
+    )
+    result_ind["images"] = len(indep)
+
     with metrics_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["model_version", "weight", "weight_sha256", "dataset_version", "split",
                          "imgsz", "batch", "images", "instances", "precision", "recall", "map50", "map50_95"])
-        writer.writerow([run, rel(weight), sha256_short(weight), "kimchi_v6", "test",
-                         train_args["imgsz"], train_args["batch"], result["images"], result["instances"],
-                         result["precision"], result["recall"], result["map50"], result["map50_95"]])
+        for split_name, r in (("test", result), ("test_independent", result_ind)):
+            writer.writerow([run, rel(weight), sha256_short(weight), "kimchi_v6", split_name,
+                             train_args["imgsz"], train_args["batch"], r["images"], r["instances"],
+                             r["precision"], r["recall"], r["map50"], r["map50_95"]])
 
     with class_path.open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(result["per_class"][0]))
+        writer = csv.DictWriter(f, fieldnames=["split", *result["per_class"][0]])
         writer.writeheader()
-        writer.writerows(result["per_class"])
+        for split_name, r in (("test", result), ("test_independent", result_ind)):
+            writer.writerows({"split": split_name, **row} for row in r["per_class"])
 
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     for src, dst in (
@@ -95,6 +119,7 @@ def main():
     for row in result["per_class"]:
         print(f"  {row['class_id']} {row['class_name']:<22} "
               f"instances={row['instances']:>4} mAP50-95={row['map50_95']}")
+    print(f"독립 Test {result_ind['images']}장 (G00 제외): mAP50-95 {result_ind['map50_95']:.3f}")
     print(f"저장: {rel(OUT_DIR)} · {rel(FIG_DIR)}")
 
 
