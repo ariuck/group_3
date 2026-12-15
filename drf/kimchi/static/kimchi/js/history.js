@@ -50,32 +50,55 @@ async function loadEventDetail(eventId) {
   }
 }
 
-async function loadHistory() {
+const HISTORY_PAGE_SIZE = 20;
+// 지금 표에 보이는 목록의 조건 · 쪽. 이전/다음은 (조회를 안 누른) 화면 입력값이 아니라 이 조건으로 넘긴다
+let historyState = { filters: {}, page: 1, pages: 1, count: 0 };
+
+function readHistoryFilters() {
+  return {
+    date: document.getElementById("filter-date").value,
+    shift: document.getElementById("filter-shift").value,
+    line: document.getElementById("filter-line").value.trim(),
+    decision: document.getElementById("filter-decision").value,
+  };
+}
+
+function renderHistoryPager(loading) {
+  const { page, pages, count } = historyState;
+  document.getElementById("history-page-info").textContent = count ? `${page} / ${pages} 쪽 · ${count}건` : "";
+  document.getElementById("history-prev-btn").disabled = loading || page <= 1;
+  document.getElementById("history-next-btn").disabled = loading || page >= pages;
+}
+
+// 촬영시각 → 교대 (KST 기준, 서버 shifts.py 와 같은 경계: 주간 08~16 · 야간 16~24 · 교대 외 00~08)
+function shiftLabel(iso) {
+  const hour = Number(new Date(iso).toLocaleString("en-US", { timeZone: "Asia/Seoul", hour: "2-digit", hourCycle: "h23" }));
+  if (hour >= 8 && hour < 16) return "주간";
+  return hour >= 16 ? "야간" : "교대 외";
+}
+
+async function loadHistory(filters, page) {
   const btn = document.getElementById("history-search-btn");
   const tbody = document.getElementById("history-table-body");
   const msg = document.getElementById("history-message");
   btn.disabled = true;
+  renderHistoryPager(true);
   setMsg(msg, "");
   try {
     const params = new URLSearchParams();
-    const d = document.getElementById("filter-date").value;
-    const s = document.getElementById("filter-shift").value;
-    const l = document.getElementById("filter-line").value.trim();
-    const dec = document.getElementById("filter-decision").value;
-    if (d) params.set("date", d);
-    if (s) params.set("shift", s);
-    if (l) params.set("line", l);
-    if (dec) params.set("decision", dec);
+    Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value); });
+    params.set("page", page);
+    params.set("page_size", HISTORY_PAGE_SIZE);
 
-    const qs = params.toString() ? `?${params.toString()}` : "";
-    const res = await apiFetch(`/api/v1/events/${qs}`);
+    const res = await apiFetch(`/api/v1/events/?${params.toString()}`);
     const items = res.results || [];
+    historyState = { filters, page, count: res.count, pages: Math.max(Math.ceil(res.count / HISTORY_PAGE_SIZE), 1) };
     tbody.textContent = "";
 
     if (!items.length) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 5;
+      td.colSpan = 7;
       td.className = "muted";
       td.textContent = "조회된 검사 이력이 없습니다.";
       tr.appendChild(td);
@@ -88,6 +111,8 @@ async function loadHistory() {
       const effective = ev.effective_decision || ev.decision;
       const tdTime = document.createElement("td");
       tdTime.textContent = formatKst(ev.captured_at);
+      const tdShift = document.createElement("td");
+      tdShift.textContent = shiftLabel(ev.captured_at);
       const tdDev = document.createElement("td");
       tdDev.textContent = `${ev.line_name} / ${ev.device_id}`;
       const tdDec = document.createElement("td");
@@ -95,28 +120,35 @@ async function loadHistory() {
       sp.className = `badge ${effective}`;
       sp.textContent = effective;
       tdDec.appendChild(sp);
+      const tdCount = document.createElement("td");
+      tdCount.textContent = String((ev.detections || []).length);   // 상세 패널의 검출 목록과 같은 개수
       const tdConf = document.createElement("td");
       tdConf.textContent = ev.confidence != null ? ev.confidence.toFixed(2) : "-";
       const tdBtn = document.createElement("td");
       const viewBtn = document.createElement("button");
       viewBtn.type = "button";
       viewBtn.textContent = "보기";
+      viewBtn.style.whiteSpace = "nowrap";
       viewBtn.addEventListener("click", () => loadEventDetail(ev.event_id));
       tdBtn.appendChild(viewBtn);
 
-      tr.append(tdTime, tdDev, tdDec, tdConf, tdBtn);
+      tr.append(tdTime, tdShift, tdDev, tdDec, tdCount, tdConf, tdBtn);
       tbody.appendChild(tr);
     });
   } catch (err) {
     setMsg(msg, err.message);
   } finally {
     btn.disabled = false;
+    renderHistoryPager(false);
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("history-search-btn").addEventListener("click", loadHistory);
-  loadHistory();
+  const search = () => loadHistory(readHistoryFilters(), 1);
+  document.getElementById("history-search-btn").addEventListener("click", search);
+  document.getElementById("history-prev-btn").addEventListener("click", () => loadHistory(historyState.filters, historyState.page - 1));
+  document.getElementById("history-next-btn").addEventListener("click", () => loadHistory(historyState.filters, historyState.page + 1));
+  search();
   const initialId = document.getElementById("event-detail-panel").dataset.initialEventId;
   if (initialId) loadEventDetail(initialId);
 });

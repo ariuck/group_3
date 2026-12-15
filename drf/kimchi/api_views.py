@@ -678,24 +678,20 @@ class HandoverView(APIView):
             return error_response("NOT_ASSIGNED_LINE", "담당 라인이 아닙니다.", status.HTTP_403_FORBIDDEN)
 
         device = line_devices[0]
-        existing = HandoverNote.objects.filter(date=v["date"], shift=v["shift"], device=device).first()
-        if existing and existing.confirmed_at is not None:
-            return error_response(
-                "HANDOVER_LOCKED",
-                "관리자가 확인 완료한 인수인계 메모는 수정할 수 없습니다.",
-                status.HTTP_409_CONFLICT,
-            )
-
-        note_obj, _ = HandoverNote.objects.update_or_create(
-            date=v["date"],
-            shift=v["shift"],
-            device=device,
-            defaults={
-                "note": v["note"],
-                "written_by": request.user,
-                "written_at": timezone.now(),
-            },
+        values = {"note": v["note"], "written_by": request.user, "written_at": timezone.now()}
+        note_obj, created = HandoverNote.objects.get_or_create(
+            date=v["date"], shift=v["shift"], device=device, defaults=values,
         )
+        if not created:
+            # "확인 전인지 검사 + 저장"을 UPDATE 한 번으로 한다 — 저장 직전에 관리자가 확인(H-03)해도 덮어쓰지 않는다
+            saved = HandoverNote.objects.filter(pk=note_obj.pk, confirmed_at__isnull=True).update(**values)
+            if not saved:
+                return error_response(
+                    "HANDOVER_LOCKED",
+                    "관리자가 확인 완료한 인수인계 메모는 수정할 수 없습니다.",
+                    status.HTTP_409_CONFLICT,
+                )
+            note_obj = HandoverNote.objects.select_related("device", "written_by", "confirmed_by").get(pk=note_obj.pk)
         return Response(HandoverNoteSerializer(note_obj).data, status=status.HTTP_201_CREATED)
 
 

@@ -14,7 +14,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from metrics import STAGE
 from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
@@ -29,6 +31,8 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
+# 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
+SIMULATE_DELAY_SECONDS = max(0.0, min(30.0, float(os.environ.get("AI_SIMULATE_DELAY_SECONDS", "0"))))
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 실제 촬영본 4848×2704 약 3MB
 # 흐림 점수는 가로 1280 으로 줄인 흑백 이미지에서 계산한다.
 # 원본(4848×2704)에서는 선명한 사진도 24~29 로 낮게 나와 Django 판정 기준(50)에 모두 걸리기 때문.
@@ -105,6 +109,11 @@ app = FastAPI(
 )
 
 
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.get("/health")
 def health():
     if not state.ready or state.model is None:
@@ -154,6 +163,11 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     height, width = img.shape[:2]
     mean_brightness, blur_score = quality_metrics(img)
 
+    if SIMULATE_DELAY_SECONDS > 0:
+        d0 = time.perf_counter()
+        time.sleep(SIMULATE_DELAY_SECONDS)
+        STAGE.labels("ai_delay").observe(time.perf_counter() - d0)
+
     t0 = time.perf_counter()
     try:
         with state.lock:
@@ -167,7 +181,9 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
         logger.exception("YOLO 추론 오류")
         raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
 
-    inference_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    inference_s = time.perf_counter() - t0
+    STAGE.labels("ai_pipeline").observe(inference_s)
+    inference_ms = round(inference_s * 1000.0, 2)
 
     detections = []
     if results:

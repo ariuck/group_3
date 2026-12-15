@@ -14,6 +14,7 @@ import time
 from celery import shared_task
 from django.utils import timezone
 
+from .metrics import FINISHED, STAGE
 from .models import InspectionJob
 from .pipeline_log import log_event, ms_since
 from .services import execute_inspection
@@ -39,7 +40,9 @@ def run_inspection_job(job_id):
         return
 
     job = InspectionJob.objects.select_related("device", "user").get(id=job_id)
-    queue_wait_ms = round((timezone.now() - job.created_at).total_seconds() * 1000.0, 1)
+    queue_wait_s = max(0.0, (timezone.now() - job.created_at).total_seconds())
+    queue_wait_ms = round(queue_wait_s * 1000.0, 1)
+    STAGE.labels("queue_wait").observe(queue_wait_s)
     log_event(logger, "task.start", job_id=job_id, task_id=run_inspection_job.request.id,
               status=job.status, queue_wait_ms=queue_wait_ms)
 
@@ -56,10 +59,15 @@ def run_inspection_job(job_id):
         InspectionJob.objects.filter(id=job_id, status=InspectionJob.Status.RUNNING).update(
             status=InspectionJob.Status.FAILED, error_message=f"TASK_ERROR: {exc}"
         )
+        FINISHED.labels("failure").inc()
+        STAGE.labels("end_to_end").observe(max(0.0, (timezone.now() - job.created_at).total_seconds()))
         log_event(logger, "task.error", logging.ERROR, job_id=job_id, status="FAILED",
                   error=type(exc).__name__, task_ms=ms_since(t0))
         return
 
+    outcome = "success" if job.status == InspectionJob.Status.SUCCESS else "failure"
+    FINISHED.labels(outcome).inc()
+    STAGE.labels("end_to_end").observe(max(0.0, (timezone.now() - job.created_at).total_seconds()))
     log_event(logger, "task.done", job_id=job_id, status=job.status,
               event_id=event.event_id if event else None, error=(job.error_message or "").split(":", 1)[0] or None,
               task_ms=ms_since(t0), queue_wait_ms=queue_wait_ms)

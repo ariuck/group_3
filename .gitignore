@@ -31,3 +31,6 @@ CLAUDE.local.md
 
 # 모델 Weight 는 기본적으로 제외 (교과 8 은 models/ 에 보관한 것만 예외로 올린다)
 *.pt
+
+# Docker Compose 비밀 환경변수 (.env.example 만 Git 등록)
+.env

@@ -1,5 +1,13 @@
 /* SCR-05 교대 인수인계 보고서 (H-01, H-02, H-03) */
 let currentNoteId = null;
+let loadedKey = null;   // 마지막으로 조회에 성공한 날짜 · 교대 · 라인
+
+// 지금 화면에서 고른 조건을 한 줄로 만든다 (예: 2026-12-14|DAY|LINE1)
+function handoverKey() {
+  return ["handover-date", "handover-shift", "handover-line"]
+    .map((id) => document.getElementById(id).value)
+    .join("|");
+}
 
 async function loadLines() {
   const lines = await apiFetch("/api/v1/lines/");
@@ -68,6 +76,7 @@ async function loadHandover(preserveMsg = false) {
     document.getElementById("handover-date").value = data.date;
     document.getElementById("handover-shift").value = data.shift;
     if (data.line) document.getElementById("handover-line").value = data.line;
+    loadedKey = handoverKey();
 
     const c = data.cards || {};
     document.getElementById("ho-total").textContent = `${c.total ?? 0}건`;
@@ -162,6 +171,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("handover-save-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
+    // 조건만 바꾸고 조회하지 않은 채 저장하면, 보고 있던 메모가 다른 날짜 · 교대 · 라인의 메모를 덮어쓴다
+    if (handoverKey() !== loadedKey) {
+      setMsg(msg, "조회 조건이 바뀌었습니다. 원래 조건으로 되돌리거나 [조회] 후 다시 작성하세요.");
+      return;
+    }
     const note = document.getElementById("handover-note-input").value.trim();
     if (!note) {
       setMsg(msg, "인수인계 메모 내용을 입력하세요.");

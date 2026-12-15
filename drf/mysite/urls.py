@@ -3,8 +3,12 @@ from django.urls import include, path, re_path
 from django.views.generic import RedirectView
 
 from kimchi import views as kimchi_views
+from kimchi.metrics import metrics_view
+from kimchi.pipeline_metrics import pipeline_metrics
 
 urlpatterns = [
+    path("metrics", metrics_view, name="metrics"),
+    path("pipeline-metrics", pipeline_metrics, name="pipeline-metrics"),
     path("", kimchi_views.root_redirect, name="home"),
     path("login/", kimchi_views.login_page, name="login"),                         # SCR-02 로그인
     path("signup/", kimchi_views.signup_page, name="signup"),                      # SCR-01 회원가입
