@@ -239,7 +239,7 @@ flowchart TD
 
 | Mart 파일명 | 저장 단위 (Grain) | 주요 활용 화면 |
 | --- | --- | --- |
-| `mart_shift.parquet` | 날짜(KST) + 교대(`shift`) + 검사 종류(`task`) | 대시보드 KPI 카드(`D-03`) · 교대 차트(`D-04`) |
+| `mart_shift.parquet` | 날짜(KST) + 교대(`shift`) + 검사 종류(`task`) | 대시보드 품질 요약(`D-03`) · 교대 · 날짜 차트(`D-04`) |
 | `mart_defect_type.parquet` | 날짜(KST) + 교대(`shift`) + 이물 클래스(`class_id`) | 대시보드 이물 유형 차트(`D-05`) |
 | `mart_device.parquet` | 날짜(KST) + 교대(`shift`) + 장치(`device_id`) | 대시보드 장치별 검사·판정보류 차트 |
 | `mart_model.parquet` | 날짜(KST) + 모델(`model_key`) + 버전(`model_version`) | 대시보드 모델별 추론 수·평균 응답시간 차트 |

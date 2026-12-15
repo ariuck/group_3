@@ -1,0 +1,93 @@
+/* SCR-06 품질 대시보드 — 공통 토큰(common.css)만 쓴다.
+   판정 색은 앱 전체와 같다: OK = --fill-ok(초록) · NG = --fill-ng(빨강) · 판정보류 = --fill-unknown(노랑).
+   색만으로 구분하지 않도록 범례 · 글자 · 표를 항상 함께 둔다. */
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ── 머리 · 조회 조건 ───────────────────────────── */
+.dash-head { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 16px; }
+.dash-title { font-size: 24px; font-weight: 700; margin: 0 0 2px; letter-spacing: -0.01em; }
+
+.dash-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 4px; }
+.date-range { display: inline-flex; align-items: center; gap: 6px; }
+
+.segmented {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: var(--surface-0); border: 1px solid var(--border); border-radius: 8px;
+}
+.segmented button {
+  border: 0; background: transparent; border-radius: 6px; padding: 5px 12px; color: var(--text-secondary);
+}
+.segmented button:hover { color: var(--text-primary); }
+.segmented button[aria-pressed="true"] {
+  background: var(--surface-1); color: var(--text-primary); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(11, 11, 11, 0.12);
+}
+
+/* ── 1. 품질 요약 ───────────────────────────────── */
+.dash-summary {
+  display: grid; gap: 12px; margin-bottom: 12px;
+  grid-template-columns: minmax(280px, 5fr) 7fr;
+}
+@media (max-width: 860px) { .dash-summary { grid-template-columns: 1fr; } }
+
+.hero, .tile {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+}
+.hero { padding: 20px 22px; }
+.hero-label, .tile-label { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.hero-value { font-size: 44px; font-weight: 700; line-height: 1.1; margin: 4px 0 2px; letter-spacing: -0.02em; }
+
+.mix { display: flex; gap: 2px; height: 12px; margin: 16px 0 10px; border-radius: 4px; overflow: hidden; background: var(--surface-0); }
+.mix span { display: block; height: 100%; min-width: 3px; }
+.mix-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.mix-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.mix-legend b { font-variant-numeric: tabular-nums; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.hint { margin: 12px 0 0; font-size: 12px; color: var(--text-secondary); }
+
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; min-height: 104px; }
+.tile-value { font-size: 26px; font-weight: 700; margin: 2px 0; }
+.tile-sub { font-size: 12px; color: var(--text-secondary); }
+
+/* ── 2. 확인할 일 ───────────────────────────────── */
+.attention {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 12px 16px; margin-bottom: 16px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface-1); font-size: 14px;
+}
+.attention:empty { display: none; }
+.attention.todo { border-color: #f5c56b; background: #fffaeb; }
+.attention .icon { font-weight: 700; }
+.attention .item b { font-variant-numeric: tabular-nums; }
+
+/* ── 3. 차트 패널 ───────────────────────────────── */
+.dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); margin-bottom: 16px; }
+.dash-grid .panel { margin-bottom: 0; min-width: 0; }
+.panel h2 { margin-bottom: 2px; }
+.panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--text-secondary); }
+.panel-head { display: flex; align-items: flex-start; gap: 12px; }
+
+.chart { position: relative; }          /* 높이는 dashboard.js 가 막대 수에 맞춰 정한다 */
+.empty { display: none; margin: 8px 0 12px; padding: 20px 12px; text-align: center; color: var(--text-secondary);
+         background: var(--surface-0); border-radius: 8px; font-size: 13px; }
+
+details { margin-top: 8px; }
+summary { color: var(--text-secondary); cursor: pointer; font-size: 12px; }
+td.num, th.num { text-align: right; }
+td.msgcell { white-space: normal; max-width: 420px; }
+
+.live {
+  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;
+  font-size: 11px; font-weight: 700; color: var(--accent); background: #eff6ff;
+}
+.link-btn {
+  display: inline-block; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+  color: var(--text-primary); text-decoration: none; font-size: 13px; white-space: nowrap;
+}
+.link-btn:hover { background: var(--surface-0); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
