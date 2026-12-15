@@ -1,0 +1,73 @@
+# 12-6 이상 감지 알림 — Grafana Alerting → Discord Webhook (파일 프로비저닝)
+# Webhook URL 은 .env 의 DISCORD_WEBHOOK_URL 로만 주입한다 (Git 에 올리지 않음).
+# 재현: .env 에 AI_SIMULATE_DELAY_SECONDS=2 → docker compose up -d ai-server grafana
+#       → python3 scripts/load_test_monitoring.py ... --count 30 --interval 1
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: kimchi-discord
+    receivers:
+      - uid: kimchi-discord
+        type: discord
+        settings:
+          url: ${DISCORD_WEBHOOK_URL}
+          use_discord_username: false
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: kimchi-discord
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 1h
+
+groups:
+  - orgId: 1
+    name: kimchi-ai-latency
+    folder: Kimchi Alerts
+    interval: 10s
+    rules:
+      - uid: kimchi-ai-delay-high
+        title: "[김치워리어] AI 추론 지연 1초 초과"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # M05: 최근 1분 ai_delay 평균 소요시간(초)
+              expr: sum(rate(lab_stage_duration_seconds_sum{stage="ai_delay"}[1m])) / sum(rate(lab_stage_duration_seconds_count{stage="ai_delay"}[1m]))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: ai-server
+        annotations:
+          summary: AI 추론 구간(ai_delay) 최근 1분 평균이 1초를 넘었습니다.
+          description: "M05 lab_stage_duration_seconds{stage=\"ai_delay\"} 1분 평균 > 1s — ai-server 지연/과부하 점검 필요"
