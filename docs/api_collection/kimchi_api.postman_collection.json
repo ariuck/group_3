@@ -1,0 +1,2015 @@
+{
+  "info": {
+    "name": "김치워리어 API v1",
+    "description": "배추 이물검출 AI 서빙 — Django DRF REST API (docs/04_API명세서.md 기준 업무 API 28개: A · L · I · H · R · D).\n\nPostman · Insomnia 공용 (Postman Collection v2.1). 사용법은 docs/api_collection/README.md.\n\n1) 컬렉션 변수 username · password 입력 → 2) `A-02 로그인` 실행 → 토큰 자동 저장 → 나머지 요청 실행.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 시연 흐름 (로그인 → 검사 → 결과 → 대시보드)",
+      "description": "docs/12 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.",
+      "item": [
+        {
+          "name": "1. 로그인 (A-02)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login",
+                ""
+              ]
+            },
+            "description": "토큰 · 담당 라인 자동 저장.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.access) {",
+                  "  pm.collectionVariables.set(\"access_token\", res.access);",
+                  "  pm.collectionVariables.set(\"refresh_token\", res.refresh);",
+                  "  const lines = (res.user && res.user.assigned_lines) || [];",
+                  "  if (lines.length > 0) {",
+                  "    pm.collectionVariables.set(\"line_id\", String(lines[0].id));",
+                  "    pm.collectionVariables.set(\"device_id\", lines[0].device_id);",
+                  "    pm.collectionVariables.set(\"line_name\", lines[0].line_name);",
+                  "  }",
+                  "}",
+                  "// 오늘 날짜(KST) — 인수인계 · 대시보드 기간 기본값",
+                  "pm.collectionVariables.set(\"today\", new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. 내 정보 (A-05)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me",
+                ""
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. 이미지 검사 접수 (I-01)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inspections/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inspections",
+                ""
+              ]
+            },
+            "description": "file 칸에서 배추 사진 선택 → `202` + job_id.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "device_id",
+                  "value": "{{device_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "input_ref",
+                  "value": "api_client_upload.jpg",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "배추 사진(jpg/png, 20MB 이하)을 직접 선택"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 202\", function () { pm.expect(pm.response.code).to.eql(202); });",
+                  "const res = pm.response.json();",
+                  "if (res.job_id) { pm.collectionVariables.set(\"job_id\", res.job_id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. 작업 상태 조회 (I-05)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{job_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jobs",
+                "{{job_id}}",
+                ""
+              ]
+            },
+            "description": "SUCCESS 가 될 때까지 몇 초 간격으로 다시 Send.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "// PENDING · RUNNING 이면 몇 초 뒤 다시 Send. SUCCESS 가 되면 event_id 가 저장된다.",
+                  "if (res.event_id) { pm.collectionVariables.set(\"event_id\", res.event_id); }",
+                  "pm.test(\"작업 상태: \" + res.status, function () { pm.expect(res.status).to.be.oneOf([\"PENDING\", \"RUNNING\", \"SUCCESS\", \"FAILED\"]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. 검사 결과 상세 (I-02)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                ""
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.id) { pm.collectionVariables.set(\"event_pk\", String(res.id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. 검사 사진 (I-07)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/image/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "image",
+                ""
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Data Mart 갱신 (D-01)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/marts/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "marts",
+                "refresh",
+                ""
+              ]
+            },
+            "description": "관리자 계정일 때만 `201` (작업자는 403).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", function () { pm.expect(pm.response.code).to.eql(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. KPI 요약 (D-03)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/summary/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "summary",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A 인증 (JWT)",
+      "description": "A-01 · A-02 · A-03 은 공개, 나머지는 Bearer 토큰.",
+      "item": [
+        {
+          "name": "A-01 회원가입 신청",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/signup/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup",
+                ""
+              ]
+            },
+            "description": "공개. `PENDING` 으로 저장되고 관리자가 승인해야 로그인된다. 이미 있는 아이디면 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"api_worker_01\",\n  \"password\": \"change-me-1234\",\n  \"password2\": \"change-me-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", function () { pm.expect(pm.response.code).to.eql(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A-02 로그인 (토큰 자동 저장)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login",
+                ""
+              ]
+            },
+            "description": "공개. 응답의 access · refresh 를 변수에 저장하고, 담당 라인 첫 번째를 line_id · device_id 로 저장한다. **가장 먼저 실행.**",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.access) {",
+                  "  pm.collectionVariables.set(\"access_token\", res.access);",
+                  "  pm.collectionVariables.set(\"refresh_token\", res.refresh);",
+                  "  const lines = (res.user && res.user.assigned_lines) || [];",
+                  "  if (lines.length > 0) {",
+                  "    pm.collectionVariables.set(\"line_id\", String(lines[0].id));",
+                  "    pm.collectionVariables.set(\"device_id\", lines[0].device_id);",
+                  "    pm.collectionVariables.set(\"line_name\", lines[0].line_name);",
+                  "  }",
+                  "}",
+                  "// 오늘 날짜(KST) — 인수인계 · 대시보드 기간 기본값",
+                  "pm.collectionVariables.set(\"today\", new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A-03 Access 재발급",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/token/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "token",
+                "refresh",
+                ""
+              ]
+            },
+            "description": "공개(Refresh 필요). Access 가 만료(30분)되면 실행해 새 access 를 저장한다.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.access) { pm.collectionVariables.set(\"access_token\", res.access); }",
+                  "if (res.refresh) { pm.collectionVariables.set(\"refresh_token\", res.refresh); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A-05 내 정보",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me",
+                ""
+              ]
+            },
+            "description": "로그인 필요. 권한 · 담당 라인 확인.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A-06 로그아웃 (Refresh 폐기)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "description": "로그인 필요. `205`. 실행 후에는 A-02 로 다시 로그인해야 한다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 205\", function () { pm.expect(pm.response.code).to.eql(205); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "L 라인 제어",
+      "description": "",
+      "item": [
+        {
+          "name": "L-03 라인 목록",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lines/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lines",
+                ""
+              ]
+            },
+            "description": "담당(관리자는 전체) 라인 · 장치 상태.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "L-01 라인 시작",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lines/{{line_id}}/start/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lines",
+                "{{line_id}}",
+                "start",
+                ""
+              ]
+            },
+            "description": "담당 라인만. 이미 운전 중이면 `409 LINE_ALREADY_RUNNING`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "L-02 라인 정지",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lines/{{line_id}}/stop/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lines",
+                "{{line_id}}",
+                "stop",
+                ""
+              ]
+            },
+            "description": "담당 라인만.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "I 검사",
+      "description": "",
+      "item": [
+        {
+          "name": "I-01 이미지 검사 접수",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inspections/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inspections",
+                ""
+              ]
+            },
+            "description": "`file` 칸에서 배추 사진을 직접 고른다. 비동기 `202` + job_id (job_id 자동 저장).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "device_id",
+                  "value": "{{device_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "input_ref",
+                  "value": "api_client_upload.jpg",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "배추 사진(jpg/png, 20MB 이하)을 직접 선택"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 202\", function () { pm.expect(pm.response.code).to.eql(202); });",
+                  "const res = pm.response.json();",
+                  "if (res.job_id) { pm.collectionVariables.set(\"job_id\", res.job_id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I-05 작업 상태 조회",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{job_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jobs",
+                "{{job_id}}",
+                ""
+              ]
+            },
+            "description": "PENDING → RUNNING → SUCCESS. SUCCESS 면 event_id 자동 저장.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "// PENDING · RUNNING 이면 몇 초 뒤 다시 Send. SUCCESS 가 되면 event_id 가 저장된다.",
+                  "if (res.event_id) { pm.collectionVariables.set(\"event_id\", res.event_id); }",
+                  "pm.test(\"작업 상태: \" + res.status, function () { pm.expect(res.status).to.be.oneOf([\"PENDING\", \"RUNNING\", \"SUCCESS\", \"FAILED\"]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I-03 검사 이력 목록",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "decision",
+                  "value": "NG",
+                  "disabled": true
+                },
+                {
+                  "key": "line",
+                  "value": "{{line_name}}",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "{{today}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "필터는 Query 탭에서 켜서 사용 (decision=OK|NG|UNKNOWN, line, date). 첫 건을 event_id · event_pk 로 저장.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "// 목록 첫 건을 상세 · 사진 · 조치 · 검토 요청의 기본 대상으로 저장",
+                  "if (res.results && res.results.length > 0) {",
+                  "  pm.collectionVariables.set(\"event_id\", res.results[0].event_id);",
+                  "  pm.collectionVariables.set(\"event_pk\", String(res.results[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I-02 검사 결과 상세",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                ""
+              ]
+            },
+            "description": "BBox · 검출 객체 · 근거. 숫자 id 를 event_pk 로 저장.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.id) { pm.collectionVariables.set(\"event_pk\", String(res.id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I-07 검사 사진 원본",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_id}}/image/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_id}}",
+                "image",
+                ""
+              ]
+            },
+            "description": "JSON 이 아니라 이미지 바이트 — 응답 미리보기에 사진이 보인다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I-06 NG 조치 기록",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_pk}}/action/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_pk}}",
+                "action",
+                ""
+              ]
+            },
+            "description": "NG 건만. action_type = REMOVED | REINSERTED. URL 은 숫자 id(event_pk).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_type\": \"REMOVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "H 인수인계",
+      "description": "",
+      "item": [
+        {
+          "name": "H-01 인수인계 보고서 조회",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/handover/?date={{today}}&line={{line_name}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "handover",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "shift",
+                  "value": "DAY",
+                  "disabled": true
+                },
+                {
+                  "key": "line",
+                  "value": "{{line_name}}"
+                }
+              ]
+            },
+            "description": "날짜 · 교대(DAY|NIGHT, 생략 시 현재 교대) · 라인.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "H-02 인수인계 메모 저장",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/handover/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "handover",
+                ""
+              ]
+            },
+            "description": "같은 날짜·교대·라인이면 덮어쓰기. 관리자 확인이 끝난 메모는 `409 HANDOVER_LOCKED`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{today}}\",\n  \"shift\": \"DAY\",\n  \"line\": \"{{line_name}}\",\n  \"note\": \"API 클라이언트 점검용 메모\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"저장 201 또는 확인 완료 잠금 409\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 409]); });",
+                  "const res = pm.response.json();",
+                  "if (res.id) { pm.collectionVariables.set(\"handover_id\", String(res.id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "H-03 관리자 메모 확인",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/handover/{{handover_id}}/confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "handover",
+                "{{handover_id}}",
+                "confirm",
+                ""
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "R 판정 검토 (관리자)",
+      "description": "",
+      "item": [
+        {
+          "name": "R-01 판정보류 목록",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/review/?type=unknown",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "review",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "unknown"
+                }
+              ]
+            },
+            "description": "관리자 전용. 첫 건을 event_pk 로 저장 → R-02 대상.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.results && res.results.length > 0) { pm.collectionVariables.set(\"event_pk\", String(res.results[0].id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R-01 실패 작업 목록",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/review/?type=failed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "review",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "failed"
+                }
+              ]
+            },
+            "description": "관리자 전용. 첫 건을 failed_job_id 로 저장 → R-03 대상.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.results && res.results.length > 0) { pm.collectionVariables.set(\"failed_job_id\", res.results[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R-02 판정보류 최종 확정",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/events/{{event_pk}}/review/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{event_pk}}",
+                "review",
+                ""
+              ]
+            },
+            "description": "관리자 전용. 대상은 R-01 판정보류 목록 첫 건(목록이 비면 직전에 조회한 event_pk). final_decision = OK | NG, 사유 필수. 이미 확정된 건은 `409`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"final_decision\": \"NG\",\n  \"review_reason\": \"API 클라이언트 점검: 육안 확인 결과 이물 있음\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"확정 200 또는 이미 확정 409\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 409]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R-03 실패 작업 재시도",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{failed_job_id}}/retry/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jobs",
+                "{{failed_job_id}}",
+                "retry",
+                ""
+              ]
+            },
+            "description": "관리자 전용. 먼저 `R-01 실패 작업 목록` 을 실행해 failed_job_id 를 채운다. 새 Job 을 만들고 `202`. 실패 작업이 하나도 없으면 failed_job_id 가 비어 `404` — 이미지가 아닌 파일로 I-01 을 보내면 FAILED Job 을 만들 수 있다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 202\", function () { pm.expect(pm.response.code).to.eql(202); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "D 대시보드 (관리자)",
+      "description": "",
+      "item": [
+        {
+          "name": "D-01 Data Mart 갱신",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/marts/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "marts",
+                "refresh",
+                ""
+              ]
+            },
+            "description": "관리자 전용. `201`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", function () { pm.expect(pm.response.code).to.eql(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-02 최신 Mart 정보",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/marts/latest/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "marts",
+                "latest",
+                ""
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-03 KPI 요약",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/summary/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "summary",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "shift",
+                  "value": "DAY",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-04 교대별 현황",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/shifts/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "shifts",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-05 이물 유형별 현황",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/defect-types/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "defect-types",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-06 장치별 현황",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/devices/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "devices",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-07 모델별 현황",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/models/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "models",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D-08 최근 작업 실패 로그",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/failures/?from={{today}}&to={{today}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "failures",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "관리자 전용.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "description": "Django 서버 주소"
+    },
+    {
+      "key": "username",
+      "value": "",
+      "description": "로그인 아이디 (직접 입력, 커밋 금지)"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "description": "로그인 비밀번호 (직접 입력, 커밋 금지)"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "description": "A-02 로그인 시 자동 저장"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "description": "A-02 로그인 시 자동 저장"
+    },
+    {
+      "key": "line_id",
+      "value": "1",
+      "description": "라인(Device) 숫자 id — 로그인 시 담당 라인 첫 번째로 저장"
+    },
+    {
+      "key": "device_id",
+      "value": "LINE1-CAM01",
+      "description": "장치 코드 — 로그인 시 자동 저장"
+    },
+    {
+      "key": "line_name",
+      "value": "LINE1",
+      "description": "라인 이름 — 로그인 시 자동 저장"
+    },
+    {
+      "key": "today",
+      "value": "",
+      "description": "오늘 날짜(KST) — 로그인 시 자동 저장"
+    },
+    {
+      "key": "job_id",
+      "value": "",
+      "description": "I-01 접수 시 자동 저장"
+    },
+    {
+      "key": "event_id",
+      "value": "",
+      "description": "검사 결과 코드 — I-05 SUCCESS · I-03 에서 자동 저장"
+    },
+    {
+      "key": "event_pk",
+      "value": "",
+      "description": "검사 결과 숫자 id — I-02 · I-03 · R-01 에서 자동 저장"
+    },
+    {
+      "key": "handover_id",
+      "value": "",
+      "description": "H-02 저장 시 자동 저장"
+    },
+    {
+      "key": "failed_job_id",
+      "value": "",
+      "description": "R-01(type=failed) 에서 자동 저장"
+    }
+  ]
+}

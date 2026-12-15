@@ -43,6 +43,8 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
+> **API 클라이언트로 직접 호출**: [api_collection/](api_collection/README.md) 의 컬렉션을 Insomnia · Postman 에 Import 하면 위 28개 API 를 바로 실행할 수 있다 (로그인 토큰 · `job_id` · `event_id` 자동 연결).
+>
 > **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`, `dashboard.html`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
 >
 > **빈 번호**: `A-04`, `A-07`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다. `A-03` 은 토큰 재발급 `/auth/token/refresh/` 이다.
