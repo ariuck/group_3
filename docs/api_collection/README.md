@@ -224,4 +224,5 @@ sequenceDiagram
 - **NG 는 오류가 아닙니다.** 7번의 `decision: NG` 는 사진에 이물이 있다는 판정입니다. 통신 오류면 6번이 `FAILED` 로 나오고 `error_message` 에 원인이 적힙니다.
 - Django `:8000` 에는 `/health/` 주소가 없습니다. 상태 확인은 AI 서버 `:8001/health` (GET) 입니다. 화면 주소(`/login/` 등)에 POST 하면 CSRF `403` 이 나는 것은 정상입니다 (8장).
 - 같은 내용을 터미널로 실행한 원문 기록: [`evidence/ai_inference_curl.md`](evidence/ai_inference_curl.md)
+- **캡처 완료 (2026-12-15):** 위 표의 `01` · `02` · `04` ~ `08` 은 `images/` 에 있고, 순서대로 모아 본 화면은 [`docs/06` 1-7](../06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15) 입니다.
 

@@ -469,6 +469,9 @@
 
 - 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
 - 실행 증빙 (2026-12-15): [④ 검사 접수 `202`](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): I-01 `POST /api/v1/inspections/` → `202 Accepted`, `job_id` 발급 · `PENDING`
+
+  ![Insomnia I-01](api_collection/images/05_i01_accept_202.png)
 
 비동기 응답 (`202`, 기본):
 
@@ -524,6 +527,9 @@
 
 - 요구사항 FR-06 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · EventDetailView · 결과 200 OK · 2026-12-10 로컬 호출
 - 실행 증빙 (2026-12-15): [⑥ 판정 결과 · 검출 7개](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): I-02 `GET /api/v1/events/{event_id}/` → `200`, `decision: NG` · 검출 7개 (F-01 과 같은 값)
+
+  ![Insomnia I-02](api_collection/images/07_i02_event_detections.png)
 
 요청:
 
@@ -589,6 +595,9 @@
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
 - 실행 증빙 (2026-12-15): [⑤ 작업 상태 `SUCCESS` · `durations_ms`](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): I-05 `GET /api/v1/jobs/{job_id}/` → `200`, `SUCCESS` · `ai_http` 1595ms · `event_id`
+
+  ![Insomnia I-05](api_collection/images/06_i05_job_success.png)
 - 비고: `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
 - 응답 `durations_ms`: Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
 
@@ -658,6 +667,9 @@
 
 - 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 6개 (2026-12-11)
 - 실행 증빙 (2026-12-15): [⑦ 사진 `200 image/jpeg`](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): I-07 `GET /api/v1/events/{event_id}/image/` → `200 OK` 2.9MB, 저장된 사진 미리보기
+
+  ![Insomnia I-07](api_collection/images/08_i07_image.png)
 
 요청:
 
@@ -1162,6 +1174,9 @@
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · predict() · 결과 200 OK · 2026-12-10 로컬 호출
 - 실행 증빙 (2026-12-15): [② AI 서버 직접 추론 JSON (Jetson 이 받을 요청과 같음)](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): F-01 `POST :8001/predict` (배추 사진) → `200 OK` 1.75s, `detections` 7개 JSON, Tests 3/3
+
+  ![Insomnia F-01](api_collection/images/02_f01_predict_json.png)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
@@ -1201,6 +1216,9 @@
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · health() · 결과 200 OK · 2026-12-10 로컬 호출
 - 실행 증빙 (2026-12-15): [① 상태 `model_ready=true`](api_collection/evidence/ai_inference_curl.md)
+- Insomnia 화면 (2026-12-15): F-02 `GET :8001/health` → `200 OK`, `model_ready: true` · `exp050`, Tests 2/2
+
+  ![Insomnia F-02](api_collection/images/01_f02_health.png)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
