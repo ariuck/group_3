@@ -1,3 +1,5 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import (
@@ -24,6 +26,10 @@ class SignupSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs["password"] != attrs["password2"]:
             raise serializers.ValidationError({"password2": "비밀번호가 일치하지 않습니다."})
+        try:
+            validate_password(attrs["password"], user=User(username=attrs.get("username", "")))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from exc
         return attrs
 
     def create(self, validated_data):
@@ -74,11 +80,23 @@ class DetectionResultSerializer(serializers.ModelSerializer):
     class_id = serializers.IntegerField(source="detection_class_id")
     class_name = serializers.CharField(source="detection_class.class_name")
     class_label_ko = serializers.CharField(source="detection_class.class_label_ko")
+    display_status = serializers.SerializerMethodField()
     bbox = serializers.SerializerMethodField()
 
     class Meta:
         model = DetectionResult
-        fields = ("class_id", "class_name", "class_label_ko", "confidence", "bbox")
+        fields = ("class_id", "class_name", "class_label_ko", "confidence", "display_status", "bbox")
+
+    def get_display_status(self, obj):
+        cls = obj.detection_class
+        if not cls.is_enabled:
+            return "REVIEW"
+        rule = obj.inference_event.decision_rule
+        if cls.is_defect and obj.confidence >= rule.ng_threshold:
+            return "NG"
+        if cls.is_defect and obj.confidence >= rule.review_threshold:
+            return "REVIEW"
+        return "INFO"
 
     def get_bbox(self, obj):
         return [obj.bbox_x1, obj.bbox_y1, obj.bbox_x2, obj.bbox_y2]

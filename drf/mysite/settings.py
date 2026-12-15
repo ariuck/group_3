@@ -21,18 +21,20 @@ load_dotenv(BASE_DIR / '.env')
 _DEV_SECRET_KEY = 'django-insecure-#5%j#ro7&5!4c!b^qpv_-@864qyh^%2!ui1elbfxfh7olz$vcj'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or _DEV_SECRET_KEY
 
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'   # 값이 없으면 지금처럼 개발 모드
+DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'   # 명시적으로 켠 경우에만 개발 모드
 
 # 쉼표로 구분 (예: DJANGO_ALLOWED_HOSTS=10.0.0.5,kimchi.local). DEBUG 에서 비우면 localhost 만 허용
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+if not ALLOWED_HOSTS and DEBUG:
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]']
 
 if not DEBUG:
     # 공개된 키로 운영하면 세션 · JWT 를 누구나 위조할 수 있으므로 아예 켜지지 않게 한다
     from django.core.exceptions import ImproperlyConfigured
-    if SECRET_KEY == _DEV_SECRET_KEY:
-        raise ImproperlyConfigured('DJANGO_DEBUG=0 이면 .env 에 DJANGO_SECRET_KEY 를 넣어야 합니다.')
-    if not os.environ.get('JWT_SIGNING_KEY'):
-        raise ImproperlyConfigured('DJANGO_DEBUG=0 이면 .env 에 JWT_SIGNING_KEY 를 넣어야 합니다.')
+    if SECRET_KEY == _DEV_SECRET_KEY or len(SECRET_KEY) < 50:
+        raise ImproperlyConfigured('운영에서는 50자 이상의 DJANGO_SECRET_KEY가 필요합니다.')
+    if len(os.environ.get('JWT_SIGNING_KEY', '')) < 50:
+        raise ImproperlyConfigured('운영에서는 50자 이상의 JWT_SIGNING_KEY가 필요합니다.')
 
 
 # Application definition
@@ -195,11 +197,35 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@localhost')
+
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': os.environ.get(
+            'DJANGO_EMAIL_BACKEND',
+            'django.core.mail.backends.console.EmailBackend' if DEBUG
+            else 'django.core.mail.backends.smtp.EmailBackend',
+        ),
+        'OPTIONS': {
+            'host': os.environ.get('EMAIL_HOST') or 'localhost',
+            'port': int(os.environ.get('EMAIL_PORT', '587')),
+            'username': os.environ.get('EMAIL_HOST_USER') or None,
+            'password': os.environ.get('EMAIL_HOST_PASSWORD') or None,
+            'use_tls': os.environ.get('EMAIL_USE_TLS', '1' if not DEBUG else '0') == '1',
+        },
     },
 }
+
+# TLS 종료 프록시 뒤에서 운영한다. 프록시는 X-Forwarded-Proto를 신뢰 가능한 값으로 설정해야 한다.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', '1' if not DEBUG else '0') == '1'
+SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', '1' if not DEBUG else '0') == '1'
+CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', '1' if not DEBUG else '0') == '1'
+SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000' if not DEBUG else '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', '0') == '1'
+SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_SECURE_HSTS_PRELOAD', '0') == '1'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

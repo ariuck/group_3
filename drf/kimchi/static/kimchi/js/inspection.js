@@ -66,7 +66,7 @@ function drawDetections(ctx, detections) {
   const items = detections.filter((d) => d.bbox).map((d) => {
     const [x1, y1, x2, y2] = d.bbox;
     return {
-      isNg: d.confidence >= 0.5 && d.class_id !== 4,
+      isNg: d.display_status === "NG",
       text: `${d.class_label_ko} ${(d.confidence * 100).toFixed(0)}%`,
       box: { x: x1 * width, y: y1 * height, w: Math.max((x2 - x1) * width, 10), h: Math.max((y2 - y1) * height, 10) },
     };

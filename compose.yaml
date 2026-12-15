@@ -1,6 +1,8 @@
 # 11회차 Docker Compose — 김치워리어 AI 이물검출 서비스 (5개 컨테이너)
-# 실행 전: cp .env.example .env 후 비밀번호·키 수정 → docker compose up --build
-# 마이그레이션: docker compose exec django python manage.py migrate
+# compose.yaml은 기본 5개 서비스다. 기본 파일만 쓸 때는 docker compose -f compose.yaml을 지정한다.
+# docker compose up은 compose.override.yaml까지 합쳐 모니터링 포함 7개 서비스를 실행한다.
+# 실행 전 .env의 필수 비밀번호·운영 키를 채운 뒤 기동한다.
+# 기본 5개 서비스 마이그레이션: docker compose -f compose.yaml exec django python manage.py migrate
 
 services:
   # ==================================================
@@ -11,10 +13,10 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
       # init 스크립트가 생성할 업무용 비-슈퍼유저 계정 (Django · Worker 전용)
       APP_DB_USER: ${POSTGRES_USER:-kimchi_user}
-      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./drf/scripts/docker_init_postgres.sh:/docker-entrypoint-initdb.d/01_create_app_user.sh:ro
@@ -73,13 +75,13 @@ services:
       context: ./drf
       dockerfile: Dockerfile
     image: kimchi-backend:1.0
-    command: python manage.py runserver 0.0.0.0:8000
+    command: python manage.py runserver --insecure 0.0.0.0:8000
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
       POSTGRES_USER: ${POSTGRES_USER:-kimchi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
@@ -88,9 +90,21 @@ services:
       INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,django}
       LOGIN_RATE: ${LOGIN_RATE:-10/min}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-0}
+      DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
+      DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-0}
+      DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-0}
+      DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-0}
+      DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-0}
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@localhost}
     volumes:
       # Django 가 저장한 검사 이미지를 Worker 가 읽을 수 있도록 공용 볼륨 사용
       - media_data:/app/media
@@ -117,7 +131,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
       POSTGRES_USER: ${POSTGRES_USER:-kimchi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kimchi-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
@@ -126,7 +140,7 @@ services:
       INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,django}
     volumes:
       - media_data:/app/media
