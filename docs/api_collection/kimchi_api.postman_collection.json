@@ -1938,6 +1938,254 @@
           ]
         }
       ]
+    },
+    {
+      "name": "E Edge AI 서버 (Jetson · FastAPI 직접)",
+      "description": "Django 를 거치지 않고 AI 추론 서버를 직접 호출해 사진 → JSON 응답을 확인. ai_url 기본값은 PC Docker(:8001), Jetson 배포 후에는 http://<jetson-ip>:8001 로 변경.",
+      "item": [
+        {
+          "name": "F-02 AI 서버 상태 (health)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Jetson(또는 PC Docker) AI 서버가 켜져 있고 모델(`exp050`)을 올렸는지 확인. `ai_url` 을 Jetson IP 로 바꿔 사용.",
+            "url": {
+              "raw": "{{ai_url}}/health",
+              "host": [
+                "{{ai_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "pm.test(\"모델 로드 완료\", function () { pm.expect(res.model_ready).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F-01 이미지 추론 (predict) — JSON 응답 확인",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Job-ID",
+                "value": "insomnia-edge-check",
+                "description": "로그 추적용 (선택)"
+              }
+            ],
+            "description": "Django Worker 가 Jetson 에 보내는 것과 같은 요청. 사진을 보내면 `detections`(class_id · confidence · bbox) + `details`(밝기 · 흐림) JSON 이 돌아온다. Django 는 이 JSON 을 검증 · 판정해 DB 에 저장한다.",
+            "url": {
+              "raw": "{{ai_url}}/predict",
+              "host": [
+                "{{ai_url}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "배추 사진 직접 선택"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", function () { pm.expect(pm.response.code).to.eql(200); });",
+                  "const res = pm.response.json();",
+                  "pm.test(\"detections 배열 · details(밝기 · 흐림) 포함\", function () {",
+                  "  pm.expect(res.detections).to.be.an(\"array\");",
+                  "  pm.expect(res.details).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"bbox 는 0~1 정규화 좌표, class_id 0~6\", function () {",
+                  "  res.detections.forEach(function (d) {",
+                  "    pm.expect(d.class_id).to.be.within(0, 6);",
+                  "    d.bbox.forEach(function (v) { pm.expect(v).to.be.within(0, 1); });",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "S 보안 확인",
+      "description": "인증 없이 호출하면 막히는지 확인 (기대 코드가 4xx).",
+      "item": [
+        {
+          "name": "토큰 없이 내 정보 → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me",
+                ""
+              ]
+            },
+            "description": "`permission_classes = [IsAuthenticated]` 확인 — Bearer 토큰이 없으면 `401` 이 정상."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 401\", function () { pm.expect(pm.response.code).to.eql(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET 전용 API 에 POST → 405",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lines/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lines",
+                ""
+              ]
+            },
+            "description": "메서드가 틀리면 DRF 는 `405 Method Not Allowed` (403 아님). 각 주소의 GET/POST 는 README 8장 표.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 405\", function () { pm.expect(pm.response.code).to.eql(405); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST 전용 API 에 GET → 405",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/marts/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "marts",
+                "refresh",
+                ""
+              ]
+            },
+            "description": "D-01 Mart 갱신은 POST 만 받는다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 405\", function () { pm.expect(pm.response.code).to.eql(405); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Django 화면 주소에 POST → 403 CSRF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "login",
+                ""
+              ]
+            },
+            "description": "`/login/` · `/metrics` 같은 화면(비 API) 주소는 Django CSRF 미들웨어가 막아 `403 CSRF verification failed`. 버그가 아니라 보안 동작이다. `/api/v1/` 은 JWT 만 쓰므로 CSRF 토큰이 필요 없다."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", function () { pm.expect(pm.response.code).to.eql(403); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -1945,6 +2193,11 @@
       "key": "base_url",
       "value": "http://127.0.0.1:8000",
       "description": "Django 서버 주소"
+    },
+    {
+      "key": "ai_url",
+      "value": "http://127.0.0.1:8001",
+      "description": "AI 추론 서버 주소 — Jetson 배포 후 http://<jetson-ip>:8001"
     },
     {
       "key": "username",
