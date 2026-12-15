@@ -6,10 +6,11 @@
     .venv/bin/python scripts/22_train_v6.py --refit exp069          # 최종 조건 확정 뒤 Train+Val 재학습 (한 번)
 
 실험 (기준서 docs/project/kimchi_v6_split.md 7장)
-  exp066 · 067 · 068 : B (YOLO11s · imgsz 2240 · batch 2 · 증강, exp050 과 같은 조건), seed 123 · 7 · 42
-  exp069 · 070 · 071 : P2 검출층 + 변형 반점 합성 (합성 원천 = v6 Train), seed 123 · 7 · 42
-  같은 조건 · 같은 seed 의 v5 실행(exp018 · 016 · 015 / exp063 · 062 · 061)과 짝지어 데이터 변경 효과를 본다 (Val 동일).
-새 실험은 RUNS 에 항목을 추가한다 (번호 exp072 부터, 실행 이름에 _v6_ 포함).
+  exp066 · 067 · 068 · 077 · 078 : B (YOLO11s · imgsz 2240 · batch 2 · 증강, exp050 과 같은 조건), seed 123 · 7 · 42 · 1 · 2
+  exp072 · 073 · 074 · 075 · 076 : B + 변형 반점 합성 (합성 원천 = v6 Train), seed 123 · 7 · 42 · 1 · 2
+  exp069 · 070 · 071             : P2 검출층 + 변형 반점 합성, seed 123 · 7 · 42
+  같은 조건 · 같은 seed 의 v5 실행(B: exp018 · 016 · 015 · 049 · 050, P2: exp063 · 062 · 061)과 짝지어 데이터 변경 효과를 본다 (Val 동일).
+새 실험은 RUNS 에 항목을 추가한다 (번호 exp079 부터, 실행 이름에 _v6_ 포함).
 
 Weight → models/history/kimchi_v6/<실행>.pt · 조건 기록 → reports/06_browning/<실행>_training_condition.md
 Test(81장) · Bridge(56장)는 읽지 않는다.
@@ -59,6 +60,20 @@ for _j, (_seed, _sfx, _pair_b, _pair_p2) in enumerate(_SEEDS):
         "change": {**v5._P2, "seed": _seed}, "data": {"synth2": True}, "run_name": f"exp{69 + _j:03d}_v6_p2_cp2{_sfx}",
         "title": f"kimchi_v6 exp{69 + _j:03d} (P2 + 변형 반점 합성)", "compare": f"{_pair_p2} (v5 Train, 같은 조건 · 같은 seed)",
         "note": f"P2 검출층 + 변형 반점 합성. 합성 원천은 v6 Train 갈변(긴 변 {v5.SYNTH2_SRC_MAX_PX}px 미만). seed {_seed}."}
+# 변형 반점 합성만 (P2 없음): v5 exp057(seed 7)에서 갈변 0.126 → 0.240, 다른 클래스 유지
+for _j, (_seed, _sfx, _pair) in enumerate([(123, "_seed123", "v5 같은 seed 실행 없음"), (7, "_seed7", "exp057_v5_r5_cp2_seed7"),
+                                           (42, "", "v5 같은 seed 실행 없음"), (1, "_seed1", "v5 같은 seed 실행 없음"),
+                                           (2, "_seed2", "v5 같은 seed 실행 없음")]):
+    RUNS[f"exp{72 + _j:03d}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": f"exp{72 + _j:03d}_v6_cp2{_sfx}",
+        "title": f"kimchi_v6 exp{72 + _j:03d} (B + 변형 반점 합성)", "compare": f"{_pair} · 같은 seed 의 v6 B",
+        "note": f"B + 변형 반점 합성 (P2 없음). 합성 원천은 v6 Train 갈변(긴 변 {v5.SYNTH2_SRC_MAX_PX}px 미만). seed {_seed}."}
+# B seed 1 · 2 (v5 는 seed 5개: exp049 · exp050)
+for _j, (_seed, _sfx, _pair) in enumerate([(1, "_seed1", "exp049_v5_s_imgsz2240_aug_seed1"), (2, "_seed2", "exp050_v5_s_imgsz2240_aug_seed2")]):
+    RUNS[f"exp{77 + _j:03d}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": None, "run_name": f"exp{77 + _j:03d}_v6_s_imgsz2240_aug{_sfx}",
+        "title": f"kimchi_v6 exp{77 + _j:03d} (B)", "compare": f"{_pair} (v5 Train, 같은 조건 · 같은 seed)",
+        "note": f"B 조건(exp050 과 같음)을 v6 Train 으로 학습. seed {_seed}."}
 
 
 def precheck():
