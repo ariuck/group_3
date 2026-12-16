@@ -1,0 +1,55 @@
+# 12-3 · 12-5 모니터링 스택 — Prometheus(:9090) · Grafana(:3000) + Worker 다중 프로세스 계측(:9101)
+# compose.yaml 과 자동 병합되어 총 7개 컨테이너로 실행된다.
+# 실행: docker compose up -d --build
+
+services:
+  # 12-6 알림 재현용 실험 지연 (기본 0 = 지연 없음, 최대 30초)
+  ai-server:
+    environment:
+      AI_SIMULATE_DELAY_SECONDS: ${AI_SIMULATE_DELAY_SECONDS:-0}
+
+  worker:
+    environment:
+      PROMETHEUS_MULTIPROC_DIR: /tmp/worker-prometheus
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/worker-prometheus &&
+        rm -f /tmp/worker-prometheus/*.db &&
+        exec celery -A mysite worker -l info -c ${CELERY_CONCURRENCY:-4} --hostname=worker@%h
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1-ubuntu
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-kimchigrafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # 12-6 Discord 알림 — 미설정 시 전송만 실패하는 자리표시 주소 (Grafana 기동은 유지)
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-http://127.0.0.1:9/discord-webhook-not-set}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:

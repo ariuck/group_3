@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1720" height="1545" fill="#FFFFFF"/>
 <text x="24" y="30" font-size="14" fill="#666666" font-weight="700">STEP 06 · 물리적 DB 설계 (v1.1)</text>
 <rect x="20" y="42" width="1680" height="1483" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1"/>
-<text x="40" y="78" font-size="18" fill="#111111" font-weight="700">물리 ERD (PostgreSQL 15 · Django ORM · 11개 테이블)</text>
+<text x="40" y="78" font-size="18" fill="#111111" font-weight="700">물리 ERD (PostgreSQL 18.7 · Django ORM · 11개 테이블)</text>
 <text x="40" y="102" font-size="12" fill="#555555">논리 ERD에 실제 테이블 이름 · PostgreSQL 자료형 · NULL · 제약을 적은 물리 설계서 (컬럼별 기본값 · 설명은 STEP 06-1 참조)</text>
 <rect x="40" y="124" width="375" height="190" fill="#FFFFFF" stroke="#555555" stroke-width="1.1"/>
 <rect x="40" y="124" width="375" height="30" fill="#F2F2F2" stroke="#555555" stroke-width="1.1"/>
@@ -88,7 +88,7 @@
 <text x="50" y="665" font-size="11" fill="#111111">written_by</text>
 <text x="172" y="665" font-size="10" fill="#444444">BIGINT</text>
 <text x="278" y="665" font-size="10" fill="#1565C0" font-weight="700">FK</text>
-<text x="405" y="665" font-size="10" fill="#888888" text-anchor="end">NULL 허용</text>
+<text x="405" y="665" font-size="10" fill="#888888" text-anchor="end">NOT NULL</text>
 <line x1="40" y1="672" x2="415" y2="672" stroke="#EEEEEE" stroke-width="1"/>
 <text x="50" y="687" font-size="11" fill="#111111">written_at</text>
 <text x="172" y="687" font-size="10" fill="#444444">TIMESTAMPTZ</text>
@@ -509,7 +509,7 @@
 <text x="1030" y="917" font-size="11" fill="#6A1B9A" font-weight="700">IX</text>
 <text x="1056" y="917" font-size="11" fill="#333333">집계용 인덱스</text>
 <text x="54" y="941" font-size="11" fill="#444444">선 = 1쪽 → N쪽 | L1 user→job SET NULL · L2 device→job PROTECT · L3 job→event 1:1 PROTECT · L5 aimodel→event SET NULL · L6 event→detection CASCADE · L7 class→detection PROTECT</text>
-<text x="54" y="959" font-size="11" fill="#444444">L8 decisionrule→event PROTECT · L11 job→job(retry_of) SET NULL · L12 device→handovernote PROTECT · L14 user/device→userline CASCADE · 기타 user FK(reviewed/action/created/written/confirmed_by)는 SET NULL</text>
+<text x="54" y="959" font-size="11" fill="#444444">L8 decisionrule→event PROTECT · L11 job→job(retry_of) SET NULL · L12 device→handovernote PROTECT · L14 user/device→userline CASCADE · written_by는 PROTECT · 기타 user FK(reviewed/action/created/confirmed_by)는 SET NULL</text>
 <text x="40" y="992" font-size="15" fill="#111111" font-weight="700">6-2 제약조건 · 인덱스 · 삭제 규칙</text>
 <line x1="40" y1="1008" x2="1680" y2="1008" stroke="#333333" stroke-width="1"/>
 <text x="48" y="1028" font-size="11" fill="#111111" font-weight="700">구분</text>
@@ -573,7 +573,7 @@
 <text x="1110" y="1388" font-size="11" fill="#333333">작업 실패율 · 라인별 집계 · 이물 종류별 집계</text>
 <text x="48" y="1418" font-size="11" fill="#222222">ON DELETE</text>
 <text x="170" y="1418" font-size="11" fill="#111111">PROTECT / SET NULL / CASCADE</text>
-<text x="470" y="1418" font-size="11" fill="#222222">device·class·rule·job→PROTECT | user·aimodel·retry_of→SET NULL | event→det, user/device→userline CASCADE</text>
+<text x="470" y="1418" font-size="11" fill="#222222">device·class·rule·job·written_by→PROTECT | user·aimodel·retry_of→SET NULL | det·userline CASCADE</text>
 <text x="1110" y="1418" font-size="11" fill="#333333">감사 이력 보호 및 결과 삭제 시 검출 연쇄 정리</text>
 <line x1="40" y1="1436" x2="1680" y2="1436" stroke="#333333" stroke-width="1"/>
 <text x="40" y="1458" font-size="13" fill="#111111" font-weight="700">설계 원칙 · 주요 기준</text>

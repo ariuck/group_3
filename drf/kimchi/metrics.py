@@ -1,0 +1,44 @@
+"""12-5 Prometheus 파이프라인 계측 지표 (M01 · M02 · M04 · M06)."""
+from django.http import HttpResponse
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+
+# M01. 검사 접수 건수 (POST /api/v1/inspections/ -> 202)
+HTTP_COUNT = Counter(
+    "lab_http_requests_total",
+    "Accepted HTTP requests",
+    ["route", "method", "status"],
+)
+
+# M02. Worker 작업 완료 건수 (success / failure)
+FINISHED = Counter(
+    "lab_worker_jobs_finished_total",
+    "Saved terminal jobs",
+    ["outcome"],
+)
+
+# M04 · M06. 구간별 소요시간 (queue_wait / end_to_end)
+STAGE = Histogram(
+    "lab_stage_duration_seconds",
+    "Pipeline stage duration",
+    ["stage"],
+    buckets=(0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600),
+)
+
+
+class HttpMetricsMiddleware:
+    """POST /api/v1/inspections/ 의 HTTP 202 접수 건수를 기록한다."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path_info == "/api/v1/inspections/" and request.method == "POST":
+            HTTP_COUNT.labels("/api/v1/inspections/", "POST", str(response.status_code)).inc()
+        return response
+
+
+def metrics_view(request):
+    """Django /metrics 엔드포인트."""
+    HTTP_COUNT.labels("/api/v1/inspections/", "POST", "202")
+    return HttpResponse(generate_latest(), content_type=CONTENT_TYPE_LATEST)

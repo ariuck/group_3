@@ -16,7 +16,7 @@
 - **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
 - **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
-- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, KPI 카드 및 4종 차트(Chart.js), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
+- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
 
 ---
 
@@ -55,30 +55,30 @@ flowchart LR
 ```text
 group_3/
 ├── README.md
-├── docs/                                # 설계 · 명세 문서
-│   ├── 01_기능정의서.md
-│   ├── 02_ERD.md
-│   ├── 03_테이블명세서.md
-│   ├── 04_API명세서.md
-│   ├── 05_화면설계서.md
-│   ├── 06_실행검증및연결도.md
-│   ├── 07_공통개발규약.md
-│   ├── README.md
-│   └── images/                          # ERD · 화면 흐름도 SVG
+├── compose.yaml                         # postgres · redis · ai-server · django · worker (5개 컨테이너)
+├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
+├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
+├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
+│   ├── 00_전체연결가이드.md ~ 12_서비스배포및운영보고서.md
+│   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
+│   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
-│   ├── manage.py
-│   ├── requirements.txt
-│   ├── mysite/                          # settings.py, urls.py
+│   ├── manage.py, requirements.txt, Dockerfile
+│   ├── mysite/                          # settings.py, urls.py, celery.py
+│   ├── scripts/                         # PostgreSQL 계정 · DB 준비 스크립트
 │   └── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
-│       ├── models.py, serializers.py, services.py, lakehouse.py
-│       ├── api_views.py, api_dashboard.py, api_urls.py, views.py
+│       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py
+│       ├── api_views.py, api_dashboard.py, api_urls.py, views.py, admin.py
+│       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py
+│       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
-│       └── static/kimchi/               # common.css, api.js, auth.js, inspection.js, history.js, handover.js, review.js
+│       └── static/kimchi/               # css/common.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25 + OpenCV)
-│   ├── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
-│   ├── requirements.txt
-│   └── test_server.py
+│   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
+│   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
+├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
+├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정
 └── ai/                                  # 라벨링 · YOLO 학습/평가
     ├── subject7/
     └── subject8/
@@ -150,7 +150,7 @@ python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v
 python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test kimchi      # 전체 테스트 실행 (100 tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
+python manage.py test kimchi      # 전체 테스트 실행 (136+ tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
@@ -172,6 +172,39 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 - 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 작업을 접수(`202`)합니다. Celery Worker 가 FastAPI 로 보내 판정 · 저장하고, 화면은 작업 상태를 1초마다 조회해 결과를 표시합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
 - FastAPI 가 꺼져 있거나 10초 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다.
 
+### ④ Docker Compose 일괄 실행 (5개 컨테이너)
+PostgreSQL · Redis · FastAPI · Django · Celery Worker 5개 컨테이너를 한 번에 기동합니다.
+
+```bash
+cp .env.example .env                                   # 비밀번호 · JWT_SIGNING_KEY 수정 (.env 는 Git 제외)
+docker compose up --build -d                           # 5개 컨테이너 빌드 및 백그라운드 기동
+docker compose ps                                      # postgres · redis (healthy), django · worker · ai-server (Up) 확인
+docker compose exec django python manage.py migrate    # 최초 1회: PostgreSQL 마이그레이션 및 기준 데이터 시드
+docker compose exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
+```
+- **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
+- **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
+- **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
+
+### ⑤ 모니터링 실행 (Prometheus · Grafana)
+`compose.override.yaml` 이 자동 병합되어 총 7개 컨테이너(`postgres` · `redis` · `ai-server` · `django` · `worker` · `prometheus` · `grafana`)로 실행됩니다.
+
+```bash
+docker compose up --build -d                                # 7개 컨테이너 일괄 기동
+python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
+```
+- **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
+- **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
+- **지연 실험(실험 C) · 알림 검증**: `.env` 에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+- **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
+
+### ⑥ API 확인 (Insomnia · Postman)
+Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collection.json`](docs/api_collection/kimchi_api.postman_collection.json) 을 Import 하고 `username` · `password` 만 넣으면 됩니다.
+- **`00 시연 흐름`**: 로그인 → 검사 접수(`202`) → 작업 상태(`SUCCESS`) → 판정 결과 → 검사 사진을 위에서부터 Send 로 확인합니다. 로그인 토큰 · `job_id` · `event_id` 는 자동으로 다음 요청에 들어갑니다.
+- **`E Edge AI 서버`**: Jetson 이 받을 요청 그대로 FastAPI `POST /predict` 에 사진을 보내 검출 JSON 을 확인합니다.
+- **`S 보안 확인`**: 토큰 없음 `401` · 잘못된 메서드 `405` · API 밖 화면의 CSRF `403` 은 보안이 정상 동작한 결과입니다.
+- 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/06 1-7](docs/06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
+
 ---
 
 ## 8. 설계 문서 링크 (`docs/`)
@@ -179,3 +212,5 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 - [docs/README.md](docs/README.md) — 문서 전체 안내
 - [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
+- [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
+- [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)

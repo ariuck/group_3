@@ -7,7 +7,7 @@
 
 > **숫자 출처 두 가지**: 이 문서의 2~4장은 학습 중 Validation 지표(`results.csv`, best epoch)로 네 실행을 같은 방식으로 비교한다. README 10장의 표는 Weight 로 따로 평가한 공식 값이라 조금 다르다 (예: exp001 mAP50-95 0.7075 ↔ 0.712, Baseline 0.5344 ↔ 0.538). 차이는 0.005 이하이고 결론은 같다.
 
-![개선 분석 요약](../figures/comparison/improvement_summary.svg)
+![개선 분석 요약](figures/improvement_summary.svg)
 
 ## 1. 한 줄 결론
 

@@ -1,0 +1,214 @@
+{
+  "uid": "kimchi-ai-pipeline",
+  "title": "AI Pipeline Monitoring (김치워리어)",
+  "tags": [
+    "kimchi",
+    "ai-serving",
+    "prometheus"
+  ],
+  "timezone": "Asia/Seoul",
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "서비스 수집 상태 (up)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "up",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "M01 · M02 · M03 누적 현황",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(lab_http_requests_total{status=\"202\"})",
+          "legendFormat": "접수(202)",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(lab_worker_jobs_finished_total{outcome=\"success\"})",
+          "legendFormat": "완료(성공)",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(lab_worker_jobs_finished_total{outcome=\"failure\"})",
+          "legendFormat": "완료(실패)",
+          "refId": "C"
+        },
+        {
+          "expr": "lab_redis_queue_depth",
+          "legendFormat": "Redis 큐",
+          "refId": "D"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "M03. Redis 대기 큐 길이 (lab_redis_queue_depth)",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "lab_redis_queue_depth",
+          "legendFormat": "queue_depth",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "M02. Worker 작업 완료 속도 & 실패율 (최근 1분)",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "rate(lab_worker_jobs_finished_total{outcome=\"success\"}[1m]) * 60",
+          "legendFormat": "성공/분",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(lab_worker_jobs_finished_total{outcome=\"failure\"}[1m]) * 60",
+          "legendFormat": "실패/분",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "M04 · M05 · M06. 구간별 최근 1분 평균 소요시간 (초)",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"queue_wait\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"queue_wait\"}[1m]), 1e-9)",
+          "legendFormat": "M04 queue_wait (대기)",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_pipeline\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_pipeline\"}[1m]), 1e-9)",
+          "legendFormat": "M05 ai_pipeline (추론)",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_delay\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_delay\"}[1m]), 1e-9)",
+          "legendFormat": "M05 ai_delay (추가 지연)",
+          "refId": "C"
+        },
+        {
+          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"end_to_end\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"end_to_end\"}[1m]), 1e-9)",
+          "legendFormat": "M06 end_to_end (전체 완료)",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      }
+    }
+  ]
+}

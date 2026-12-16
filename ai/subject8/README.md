@@ -80,7 +80,7 @@ python3 scripts/00_setup.py
 |---:|---:|---:|---:|
 | 558장 | 104장 | 82장 | 156장 |
 
-Bridge 156장은 교과 8 학습·선택·평가에 사용하지 않고 보존했습니다. 후속 과제에서 김치 모델·데이터를 사용할지는 미정입니다. 같은 촬영 묶음의 공유를 줄이기 위한 [분할 정책](docs/project/split_policy.md)과 [v5 기준](docs/project/kimchi_v5_split.md)을 따릅니다.
+Bridge 156장은 교과 8 학습·선택·평가에 사용하지 않고 보존했습니다. 후속 과제에서 김치 모델·데이터를 사용할지는 미정입니다. 같은 촬영 묶음의 공유를 줄이기 위한 [분할 정책](docs/project/split_policy.md)과 [v5 기준](docs/project/kimchi_v5_split.md)을 따릅니다. 갈변 학습 데이터 보강을 위해 [v6 기준](docs/project/kimchi_v6_split.md)으로 다시 나눴습니다 (Train 659 · Val 104 · Test 81 · Bridge 56).
 
 ```text
 subject8/
