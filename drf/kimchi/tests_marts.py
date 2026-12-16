@@ -234,11 +234,54 @@ class MartBuildTests(TestCase):
         r = c.get(reverse("api-dashboard-summary"), {"from": "12/01"})
         self.assertEqual(r.json()["code"], "INVALID_DATE")
 
+    def test_api_shift_filter_applies_to_all_mart_panels(self):
+        # 교대를 고르면 D-03 ~ D-06 이 모두 같은 교대만 센다. mart_model(D-07)은 교대 열이 없어 기간만 (shift_applied=false)
+        c = self.admin_client()
+        c.post(reverse("api-mart-refresh"))
+        day = {"shift": "DAY"}
+        s = c.get(reverse("api-dashboard-summary"), day).json()
+        self.assertEqual((s["total"], s["ng"], s["unknown"], s["shift"], s["shift_applied"]), (2, 1, 1, "DAY", True))
+
+        sh = c.get(reverse("api-dashboard-shifts"), day).json()
+        self.assertEqual([(r["date"], r["shift"]) for r in sh["rows"]], [("2026-12-03", "DAY")])
+        self.assertEqual({b["shift"]: b["total"] for b in sh["by_shift"]}, {"OFF_SHIFT": 0, "DAY": 2, "NIGHT": 0})
+
+        dt = c.get(reverse("api-dashboard-defect-types"), day).json()
+        self.assertEqual(dt["total"], 3)   # 전체 4개 중 12-04 심야(class 5) 1개가 빠진다
+
+        dv = {i["device_id"]: (i["total"], i["ng"], i["unknown"]) for i in c.get(reverse("api-dashboard-devices"), day).json()["items"]}
+        self.assertEqual(dv, {"LINE1-CAM01": (1, 1, 0), "LINE2-CAM01": (1, 0, 1)})
+
+        md = c.get(reverse("api-dashboard-models"), day).json()
+        self.assertEqual((md["shift_applied"], md["items"][0]["event_count"]), (False, 6))
+
+        r = c.get(reverse("api-dashboard-devices"), {"shift": "EVENING"})
+        self.assertEqual((r.status_code, r.json()["code"]), (400, "INVALID_SHIFT"))
+
+    def test_api_failures_open_count_excludes_retried(self):
+        c = self.admin_client()
+        f = c.get(reverse("api-dashboard-failures")).json()
+        self.assertEqual((f["count"], f["open_count"]), (1, 1))
+        failed = InspectionJob.objects.get(status="FAILED")
+        InspectionJob.objects.create(device=self.dev1, input_ref="t/retry.jpg", status="SUCCESS", retry_of=failed)
+        f = c.get(reverse("api-dashboard-failures")).json()
+        self.assertEqual((f["count"], f["open_count"], f["items"][0]["retried"]), (1, 0, True))
+
     def test_dashboard_page_for_staff(self):
         c = self.admin_client()
         r = c.get("/dashboard/")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "chart.js@4.4.1")
+        self.assertContains(r, "kimchi/js/dashboard.js")
+        self.assertContains(r, 'id="logout-btn"')   # 공통 머리(base.html)를 쓴다
+        self.assertRegex(r.content.decode(), r'id="nav-dashboard"[^>]*class="[^"]*\bon\b')
+        for el in ("dashboard-from", "dashboard-to", "dashboard-shift", "dashboard-refresh-btn", "dashboard-ng-rate",
+                   "dashboard-attention", "dashboard-fail-table"):
+            self.assertContains(r, f'id="{el}"')
+        # AI 모델 표는 차트와 같은 2열 격자 안에 둔다 (따로 두면 장치 차트 옆이 비었다)
+        html = r.content.decode()
+        grid = html[html.index('id="dashboard-grid"'):html.index("</section>", html.index('id="dashboard-grid"'))]
+        self.assertIn('id="dashboard-model-panel"', grid)
 
     def test_read_mart_caches_per_snapshot_and_clears_on_refresh(self):
         clear_mart_cache()

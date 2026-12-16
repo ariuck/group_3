@@ -33,6 +33,10 @@ flowchart LR
 ## 2. Jetson AI 추론 계획 및 점검 항목
 
 - **코드 호환성:** 현재 `ai-server/main.py`는 환경변수(`AI_WEIGHT_PATH`, `AI_IMGSZ`, `AI_CONF`)와 표준 HTTP 인터페이스(`/predict`, `/health`, `/metrics`)로 분리되어 있어, Django 쪽은 **`AI_SERVER_URL=http://<jetson-ip>:8001` 변경만으로** Jetson 추론 서버로 즉시 전환 가능합니다.
+- **Jetson 이 받을 요청 · 돌려줄 JSON 검증 (✅ PC Docker 검증):** 같은 `ai-server` 이미지에 `F-01 POST /predict` 를 Insomnia 로 보내 `200` · `detections` 7개 JSON 을 받았고, 같은 사진을 Django(`I-01` → Celery → AI 서버)로 보내 저장된 검출 7개가 값까지 같음을 확인했다 — [`06` 1-7](06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15), 컬렉션 `E` 폴더의 `ai_url` 을 Jetson IP 로 바꾸면 실물에서 같은 확인을 반복한다.
+
+  ![F-01 predict JSON (PC Docker)](api_collection/images/02_f01_predict_json.png)
+
 - **실물 연동 시 측정 예정 항목 (`⏳ 예정`):**
   - JetPack 버전 · CUDA/TensorRT 변환(`best.pt` → `ONNX` / `.engine` FP16) 적용 여부
   - 해상도별(`1280` vs `2240`) Jetson 추론 시간(ms) 및 FPS, GPU/메모리 사용량 비교
