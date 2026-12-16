@@ -23,7 +23,12 @@ FIELDS = ["run", "imgsz", "class_id", "class_name", "images", "instances", "prec
 
 
 def weight(run):
-    return ROOT / "models" / "history" / "kimchi_v6" / f"{run}.pt"
+    """보관 Weight. 다른 사람 브랜치에만 있는 Weight 는 EXTRA_WEIGHTS 폴더에 꺼내 두고 쓴다 (git show origin/main:<경로> > 폴더/파일)."""
+    p = ROOT / "models" / "history" / "kimchi_v6" / f"{run}.pt"
+    extra = os.environ.get("EXTRA_WEIGHTS")
+    if not p.is_file() and extra and (Path(extra) / f"{run}.pt").is_file():
+        return Path(extra) / f"{run}.pt"
+    return p
 
 
 def rows_from(metrics, name, imgsz, ms):
