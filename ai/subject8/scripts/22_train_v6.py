@@ -13,6 +13,7 @@
   exp120                         : B + 변형 반점 합성 2배 (합성 사진 150 → 300장), seed 123              — 김동훈
   exp140                         : P2 검출층만 (합성 없음), seed 123                                    — 이후영
   exp180 · 181                   : 서비스 모델 exp050 에서 이어 학습 + 변형 반점 합성 (20 epoch, lr0 0.0002), seed 123 · 7 — 지혜성
+  exp100 ~ 104                   : B + 합성(exp072~076)에서 실제 사진만으로 10 epoch 마무리 (lr0 0.0002), seed 123 · 7 · 42 · 1 · 2 — 강동연
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -101,6 +102,18 @@ for _key, _seed, _sfx in [("exp180", 123, "_seed123"), ("exp181", 7, "_seed7")]:
         "data": {"synth2": True}, "run_name": f"{_key}_v6_ft050_cp2{_sfx}", "finetune": True,
         "title": f"kimchi_v6 {_key} (exp050 에서 이어 학습 + 변형 반점 합성)", "compare": "exp050_v5_s_imgsz2240_aug_seed2 (시작 모델, 서비스 모델)",
         "note": f"서비스 모델 exp050 Weight 에서 시작해 v6 Train + 변형 반점 합성으로 20 epoch 이어 학습 (lr0 0.0002 = 기본의 1/5, warmup 없음). seed {_seed}."}
+# 합성 끄고 마무리: B + 합성으로 갈변을 배운 모델을 실제 사진(v6 Train, 합성 없음)으로 10 epoch 더 학습한다.
+#   B + 합성은 잎/종이가 0.882 → 0.828 로 떨어지며, 원인은 큰 잎의 놓침 · 위치 어긋남이다 (leaf_drop_diagnosis.md).
+#   끝에서 실제 사진만 보여 주면 큰 잎 박스를 다시 다듬고 갈변은 유지하는지 본다 (YOLO 가 마지막 epoch 에 mosaic 을 끄는 것과 같은 생각).
+for _key, _src, _seed, _sfx in [("exp100", "exp072_v6_cp2_seed123", 123, "_seed123"), ("exp101", "exp073_v6_cp2_seed7", 7, "_seed7"),
+                                ("exp102", "exp074_v6_cp2", 42, ""), ("exp103", "exp075_v6_cp2_seed1", 1, "_seed1"),
+                                ("exp104", "exp076_v6_cp2_seed2", 2, "_seed2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": None, "run_name": f"{_key}_v6_cp2_ftreal{_sfx}", "finetune": True,
+        "title": f"kimchi_v6 {_key} (B + 합성 → 실제 사진 10 epoch 마무리)", "compare": f"{_src} (시작 모델, 같은 seed) · 같은 seed 의 v6 B",
+        "note": f"{_src} Weight 에서 시작해 v6 Train 실제 사진만(합성 없음)으로 10 epoch 이어 학습 (lr0 0.0002, warmup 없음). seed {_seed}."}
 
 
 @contextmanager
