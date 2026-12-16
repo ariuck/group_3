@@ -16,6 +16,7 @@
   exp182                         : B + 변형 반점 합성 절반 (합성 사진 150 → 75장), seed 123                 — 지혜성
   exp183                         : B + 변형 반점 합성, 80 epoch (기본 50), seed 42                          — 지혜성
   exp184 · 185                   : exp182 와 같은 조건 (합성 75장), seed 7 · 42 — 3-seed 평균용              — 지혜성
+  exp186 · 187                   : B + 변형 반점 합성, imgsz 2880 · batch 1 (기본 2240 · 2), seed 42 · 123     — 지혜성
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -117,6 +118,14 @@ for _key, _seed, _sfx, _pair in [("exp184", 7, "_seed7", "exp073_v6_cp2_seed7"),
         "change": {**v5._B, "seed": _seed}, "data": {"synth2": True, "synth2_images": 75}, "run_name": f"{_key}_v6_cp2half{_sfx}",
         "title": f"kimchi_v6 {_key} (B + 변형 반점 합성 절반)", "compare": f"{_pair} (합성 150장, 같은 seed) · exp182 (합성 75장, seed 123)",
         "note": f"B + 변형 반점 합성, 합성 사진 75장 × 3개 (기본의 절반). seed {_seed}."}
+# imgsz 2880: 갈변은 작은 반점이라 해상도가 가장 직접적인 변수. v5 에서 imgsz 1280 → 1920 → 2240 이 0.680 → 0.724 → 0.726,
+#   n 모델 1920 → 2560 이 0.684 → 0.722 였다. 메모리 때문에 batch 1 (nbs 64 로 기울기 누적은 같음).
+for _key, _seed, _sfx, _pair in [("exp186", 42, "", "exp074_v6_cp2"), ("exp187", 123, "_seed123", "exp072_v6_cp2_seed123")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "imgsz": 2880, "batch": 1, "seed": _seed}, "data": {"synth2": True},
+        "run_name": f"{_key}_v6_cp2_imgsz2880{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성, imgsz 2880)", "compare": f"{_pair} (imgsz 2240, 같은 seed)",
+        "note": f"B + 변형 반점 합성, imgsz 2880 · batch 1. seed {_seed}."}
 # 80 epoch: exp074(seed 42)는 50 epoch 마지막에서 Val mAP50-95 가 가장 높았다 (아직 오르는 중).
 RUNS["exp183"] = {
     "change": {**v5._B, "epochs": 80, "seed": 42}, "data": {"synth2": True}, "run_name": "exp183_v6_cp2_ep80",
