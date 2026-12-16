@@ -14,6 +14,9 @@
   exp140                         : P2 검출층만 (합성 없음), seed 123                                    — 이후영
   exp180 · 181                   : 서비스 모델 exp050 에서 이어 학습 + 변형 반점 합성 (20 epoch, lr0 0.0002), seed 123 · 7 — 지혜성
   exp100 ~ 104                   : B + 합성(exp072~076)에서 실제 사진만으로 10 epoch 마무리 (lr0 0.0002), seed 123 · 7 · 42 · 1 · 2 — 강동연
+  exp105 ~ 109                   : 위와 같되 마무리에 합성 사진 50장(150장 중 앞 50장)을 남김 — 강동연
+  exp110 ~ 114                   : exp105 ~ 109 와 같되 box 손실 7.5 → 10 — 강동연
+  exp115 ~ 119                   : exp105 ~ 109 와 같되 갈변(Class 5) 분류 손실 가중치 3 — 강동연
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -114,6 +117,84 @@ for _key, _src, _seed, _sfx in [("exp100", "exp072_v6_cp2_seed123", 123, "_seed1
         "data": None, "run_name": f"{_key}_v6_cp2_ftreal{_sfx}", "finetune": True,
         "title": f"kimchi_v6 {_key} (B + 합성 → 실제 사진 10 epoch 마무리)", "compare": f"{_src} (시작 모델, 같은 seed) · 같은 seed 의 v6 B",
         "note": f"{_src} Weight 에서 시작해 v6 Train 실제 사진만(합성 없음)으로 10 epoch 이어 학습 (lr0 0.0002, warmup 없음). seed {_seed}."}
+# 합성 조금 남기고 마무리: exp100~104 는 잎/종이를 0.828 → 0.863 으로 되찾았지만 갈변 Recall 이 0.52 → 0.37 로 줄었다.
+#   마무리 10 epoch 에 시작 모델이 본 합성 사진 150장 중 앞 50장(1/3)만 남겨 갈변 Recall 을 지키는지 본다.
+for _key, _src, _seed, _sfx in [("exp105", "exp072_v6_cp2_seed123", 123, "_seed123"), ("exp106", "exp073_v6_cp2_seed7", 7, "_seed7"),
+                                ("exp107", "exp074_v6_cp2", 42, ""), ("exp108", "exp075_v6_cp2_seed1", 1, "_seed1"),
+                                ("exp109", "exp076_v6_cp2_seed2", 2, "_seed2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"{_key}_v6_cp2_ftsyn50{_sfx}", "finetune": True,
+        "title": f"kimchi_v6 {_key} (B + 합성 → 실제 사진 + 합성 50장 10 epoch 마무리)",
+        "compare": f"{_src} (시작 모델) · exp{int(_key[3:]) - 5:03d} (합성 없이 마무리, 같은 seed)",
+        "note": f"{_src} Weight 에서 시작해 v6 Train 실제 사진 + 변형 반점 합성 50장(150장 중 앞 50장)으로 10 epoch 이어 학습 "
+                f"(lr0 0.0002, warmup 없음). seed {_seed}."}
+
+# 박스 위치 손실 올리기: 잎/종이 하락의 원인은 큰 잎 놓침 · 위치 어긋남이다 (leaf_drop_diagnosis.md).
+#   exp105~109 와 같은 조건에서 box 손실 비중만 7.5 → 10 으로 올려 박스 위치를 더 정확히 맞추게 한다.
+for _key, _src, _seed, _sfx in [("exp110", "exp072_v6_cp2_seed123", 123, "_seed123"), ("exp111", "exp073_v6_cp2_seed7", 7, "_seed7"),
+                                ("exp112", "exp074_v6_cp2", 42, ""), ("exp113", "exp075_v6_cp2_seed1", 1, "_seed1"),
+                                ("exp114", "exp076_v6_cp2_seed2", 2, "_seed2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "box": 10.0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"{_key}_v6_cp2_ftsyn50_box10{_sfx}", "finetune": True,
+        "title": f"kimchi_v6 {_key} (합성 50장 마무리 + box 손실 10)",
+        "compare": f"exp{int(_key[3:]) - 5:03d} (box 7.5, 같은 seed · 같은 시작 모델 {_src})",
+        "note": f"{_src} Weight 에서 시작해 v6 Train 실제 사진 + 변형 반점 합성 50장으로 10 epoch 이어 학습, box 손실 7.5 → 10 "
+                f"(lr0 0.0002, warmup 없음). seed {_seed}."}
+
+# 갈변 클래스 가중치 올리기: exp105~109 와 같은 조건에서 갈변(Class 5)의 분류 손실만 3배로 둔다 (나머지 Class 는 1).
+#   갈변을 놓쳤을 때 벌점을 키워 갈변 Recall(0.475)을 올리는지 본다. Ultralytics cls_pw 는 개수 역수라 갈변보다 적은
+#   파/고추(165개)가 더 커지므로 쓰지 않고, 갈변만 직접 정한다 (browning_w).
+for _key, _src, _seed, _sfx in [("exp115", "exp072_v6_cp2_seed123", 123, "_seed123"), ("exp116", "exp073_v6_cp2_seed7", 7, "_seed7"),
+                                ("exp117", "exp074_v6_cp2", 42, ""), ("exp118", "exp075_v6_cp2_seed1", 1, "_seed1"),
+                                ("exp119", "exp076_v6_cp2_seed2", 2, "_seed2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "browning_w": 3.0, "run_name": f"{_key}_v6_cp2_ftsyn50_bw3{_sfx}",
+        "finetune": True, "title": f"kimchi_v6 {_key} (합성 50장 마무리 + 갈변 가중치 3)",
+        "compare": f"exp{int(_key[3:]) - 10:03d} (갈변 가중치 1, 같은 seed · 같은 시작 모델 {_src})",
+        "note": f"{_src} Weight 에서 시작해 v6 Train 실제 사진 + 변형 반점 합성 50장으로 10 epoch 이어 학습, 갈변(Class 5) 분류 손실 가중치 3 "
+                f"(나머지 1, lr0 0.0002, warmup 없음). seed {_seed}."}
+BROWNING = 5
+
+
+@contextmanager
+def class_weight_setting(spec):
+    """browning_w 가 있으면 이 실행 동안만 갈변(Class 5) 분류 손실 가중치를 바꾼다 (나머지 Class 는 1)."""
+    w = spec.get("browning_w")
+    if not w:
+        yield
+        return
+    import torch
+    from ultralytics.models.yolo.detect import train as det_train
+
+    def set_browning_weight(self):
+        weights = torch.ones(self.data["nc"])
+        weights[BROWNING] = w
+        det_train.unwrap_model(self.model).class_weights = weights.to(self.device)
+        det_train.LOGGER.info(f"Class weights (갈변 {w}): {weights.numpy().round(2)}")
+
+    old = det_train.DetectionTrainer.set_class_weights
+    det_train.DetectionTrainer.set_class_weights = set_browning_weight
+    try:
+        yield
+    finally:
+        det_train.DetectionTrainer.set_class_weights = old
+
+
+def keep_synth(files, spec):
+    """학습 목록에서 변형 반점 합성 사진을 앞 N장(파일 이름 순)만 남긴다. 실제 사진은 그대로."""
+    n = (spec["data"] or {}).get("synth2_keep")
+    if not n:
+        return files
+    real = [f for f in files if "/synth2/" not in f]
+    synth = sorted(f for f in files if "/synth2/" in f)
+    print(f" 합성 사진 {len(synth)}장 중 앞 {n}장만 남김 → 학습 목록 {len(real) + min(n, len(synth))}줄")
+    return real + synth[:n]
 
 
 @contextmanager
@@ -149,7 +230,7 @@ def refit_yaml(spec, run_name):
     lst = v5.R4_DIR / f"train_{run_name}.txt"
     if spec["data"]:
         v5.r4_data_yaml(run_name, spec["data"])
-        files = lst.read_text(encoding="utf-8").split()
+        files = keep_synth(lst.read_text(encoding="utf-8").split(), spec)
     else:
         files = [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "train").glob("*.jpg"))]
     files += [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "val").glob("*.jpg"))]
@@ -165,7 +246,7 @@ def refit_yaml(spec, run_name):
 
 
 def train_one(key, refit=False):
-    with synth_setting(RUNS[key]):
+    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]):
         return _train_one(key, refit)
 
 
@@ -185,6 +266,9 @@ def _train_one(key, refit=False):
         data_yaml = refit_yaml(spec, run_name)
     else:
         data_yaml = v5.r4_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
+        if spec["data"] and spec["data"].get("synth2_keep"):
+            lst = v5.R4_DIR / f"train_{run_name}.txt"
+            lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec)) + "\n", encoding="utf-8")
     result = train_detector(data_yaml=str(data_yaml), project=str(PROJECT_ROOT / "runs"), name=run_name, **cond)
     checks = check_training(result)
     ok = all(passed for passed, _ in checks.values())
@@ -198,7 +282,11 @@ def _train_one(key, refit=False):
         notes.insert(0, f"최종 재학습: {spec['run_name']} 과 같은 조건으로 Train 659 + Val 104장 학습. 보관 Weight = last.pt. "
                         "학습 중 Val 지표는 Val 을 학습한 뒤의 값이라 성능 판단에 쓰지 않는다.")
     if spec["data"] and spec["data"].get("synth2"):
-        notes.append(f"변형 반점 합성 {v5.SYNTH2_IMAGES}장 × {v5.SYNTH2_PER_IMAGE}개 (seed {v5.SYNTH2_SEED}, `{rel(v5.R4_DIR)}/synth2`, Git 제외).")
+        keep = spec["data"].get("synth2_keep")
+        notes.append(f"변형 반점 합성 {v5.SYNTH2_IMAGES}장 × {v5.SYNTH2_PER_IMAGE}개 (seed {v5.SYNTH2_SEED}, `{rel(v5.R4_DIR)}/synth2`, Git 제외)"
+                     + (f" 중 앞 {keep}장만 사용." if keep else "."))
+    if spec.get("browning_w"):
+        notes.append(f"분류 손실 Class 가중치: 갈변(Class 5) {spec['browning_w']}, 나머지 1 (DetectionTrainer.set_class_weights 를 이 실행 동안만 바꿈).")
     if cond.get("transfer"):
         notes.append(f"모델 구조: `{rel(Path(cond['model_name']))}` (YOLO11s + P2 검출층), COCO `{cond['transfer']}` 에서 이름 · 모양이 같은 층만 이어받음.")
     ref = best_epoch_metrics(result["results_csv"])
