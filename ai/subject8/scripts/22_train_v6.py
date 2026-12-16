@@ -13,6 +13,8 @@
   exp120                         : B + 변형 반점 합성 2배 (합성 사진 150 → 300장), seed 123              — 김동훈
   exp140                         : P2 검출층만 (합성 없음), seed 123                                    — 이후영
   exp180 · 181                   : 서비스 모델 exp050 에서 이어 학습 + 변형 반점 합성 (20 epoch, lr0 0.0002), seed 123 · 7 — 지혜성
+  exp182                         : B + 변형 반점 합성 절반 (합성 사진 150 → 75장), seed 123                 — 지혜성
+  exp183                         : B + 변형 반점 합성, 80 epoch (기본 50), seed 42                          — 지혜성
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -102,6 +104,18 @@ for _key, _seed, _sfx in [("exp180", 123, "_seed123"), ("exp181", 7, "_seed7")]:
         "title": f"kimchi_v6 {_key} (exp050 에서 이어 학습 + 변형 반점 합성)", "compare": "exp050_v5_s_imgsz2240_aug_seed2 (시작 모델, 서비스 모델)",
         "note": f"서비스 모델 exp050 Weight 에서 시작해 v6 Train + 변형 반점 합성으로 20 epoch 이어 학습 (lr0 0.0002 = 기본의 1/5, warmup 없음). seed {_seed}."}
 
+# 잎/종이 하락 진단(reports/06_browning/leaf_drop_diagnosis.md 4장)의 다음 제안: 합성은 유지하면서 잎 박스 학습량을 지킨다.
+# 합성 절반: 합성 양별(75 · 150 · 300장, seed 123: exp182 · exp072 · exp120) 갈변 · 잎/종이 변화를 본다.
+RUNS["exp182"] = {
+    "change": {**v5._B, "seed": 123}, "data": {"synth2": True, "synth2_images": 75}, "run_name": "exp182_v6_cp2half_seed123",
+    "title": "kimchi_v6 exp182 (B + 변형 반점 합성 절반)", "compare": "exp072_v6_cp2_seed123 (합성 150장, 같은 seed) · exp120 (합성 300장) · exp066 (v6 B)",
+    "note": "B + 변형 반점 합성, 합성 사진 75장 × 3개 (exp072 의 절반). seed 123."}
+# 80 epoch: exp074(seed 42)는 50 epoch 마지막에서 Val mAP50-95 가 가장 높았다 (아직 오르는 중).
+RUNS["exp183"] = {
+    "change": {**v5._B, "epochs": 80, "seed": 42}, "data": {"synth2": True}, "run_name": "exp183_v6_cp2_ep80",
+    "title": "kimchi_v6 exp183 (B + 변형 반점 합성, 80 epoch)", "compare": "exp074_v6_cp2 (50 epoch, 같은 seed) · exp068 (v6 B)",
+    "note": "B + 변형 반점 합성, 80 epoch (기본 50). seed 42."}
+
 
 @contextmanager
 def synth_setting(spec):
@@ -111,7 +125,8 @@ def synth_setting(spec):
         yield
         return
     old = (v5.R4_DIR, v5.SYNTH2_IMAGES)
-    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_x{n // old[1]}", n
+    tag = f"x{n // old[1]}" if n % old[1] == 0 else f"n{n}"  # 300장 → yolo_v6_aug_x2 (exp120 그대로), 75장 → yolo_v6_aug_n75
+    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_{tag}", n
     try:
         yield
     finally:
