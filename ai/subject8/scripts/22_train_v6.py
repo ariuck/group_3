@@ -6,10 +6,16 @@
     .venv/bin/python scripts/22_train_v6.py --refit exp069          # 최종 조건 확정 뒤 Train+Val 재학습 (한 번)
 
 실험 (기준서 docs/project/kimchi_v6_split.md 7장)
-  exp066 · 067 · 068 : B (YOLO11s · imgsz 2240 · batch 2 · 증강, exp050 과 같은 조건), seed 123 · 7 · 42
-  exp069 · 070 · 071 : P2 검출층 + 변형 반점 합성 (합성 원천 = v6 Train), seed 123 · 7 · 42
-  같은 조건 · 같은 seed 의 v5 실행(exp018 · 016 · 015 / exp063 · 062 · 061)과 짝지어 데이터 변경 효과를 본다 (Val 동일).
-새 실험은 RUNS 에 항목을 추가한다 (번호 exp072 부터, 실행 이름에 _v6_ 포함).
+  exp066 · 067 · 068 · 077 · 078 : B (YOLO11s · imgsz 2240 · batch 2 · 증강, exp050 과 같은 조건), seed 123 · 7 · 42 · 1 · 2
+  exp072 · 073 · 074 · 075 · 076 : B + 변형 반점 합성 (합성 원천 = v6 Train), seed 123 · 7 · 42 · 1 · 2
+  exp069 · 070 · 071             : P2 검출층 + 변형 반점 합성, seed 123 · 7 · 42
+  같은 조건 · 같은 seed 의 v5 실행(B: exp018 · 016 · 015 · 049 · 050, P2: exp063 · 062 · 061)과 짝지어 데이터 변경 효과를 본다 (Val 동일).
+  exp120                         : B + 변형 반점 합성 2배 (합성 사진 150 → 300장), seed 123              — 김동훈
+  exp140                         : P2 검출층만 (합성 없음), seed 123                                    — 이후영
+  exp180 · 181                   : 서비스 모델 exp050 에서 이어 학습 + 변형 반점 합성 (20 epoch, lr0 0.0002), seed 123 · 7 — 지혜성
+새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
+  강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
+  학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
 
 Weight → models/history/kimchi_v6/<실행>.pt · 조건 기록 → reports/06_browning/<실행>_training_condition.md
 Test(81장) · Bridge(56장)는 읽지 않는다.
@@ -18,6 +24,7 @@ import argparse
 import importlib.util
 import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -59,6 +66,56 @@ for _j, (_seed, _sfx, _pair_b, _pair_p2) in enumerate(_SEEDS):
         "change": {**v5._P2, "seed": _seed}, "data": {"synth2": True}, "run_name": f"exp{69 + _j:03d}_v6_p2_cp2{_sfx}",
         "title": f"kimchi_v6 exp{69 + _j:03d} (P2 + 변형 반점 합성)", "compare": f"{_pair_p2} (v5 Train, 같은 조건 · 같은 seed)",
         "note": f"P2 검출층 + 변형 반점 합성. 합성 원천은 v6 Train 갈변(긴 변 {v5.SYNTH2_SRC_MAX_PX}px 미만). seed {_seed}."}
+# 변형 반점 합성만 (P2 없음): v5 exp057(seed 7)에서 갈변 0.126 → 0.240, 다른 클래스 유지
+for _j, (_seed, _sfx, _pair) in enumerate([(123, "_seed123", "v5 같은 seed 실행 없음"), (7, "_seed7", "exp057_v5_r5_cp2_seed7"),
+                                           (42, "", "v5 같은 seed 실행 없음"), (1, "_seed1", "v5 같은 seed 실행 없음"),
+                                           (2, "_seed2", "v5 같은 seed 실행 없음")]):
+    RUNS[f"exp{72 + _j:03d}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": f"exp{72 + _j:03d}_v6_cp2{_sfx}",
+        "title": f"kimchi_v6 exp{72 + _j:03d} (B + 변형 반점 합성)", "compare": f"{_pair} · 같은 seed 의 v6 B",
+        "note": f"B + 변형 반점 합성 (P2 없음). 합성 원천은 v6 Train 갈변(긴 변 {v5.SYNTH2_SRC_MAX_PX}px 미만). seed {_seed}."}
+# B seed 1 · 2 (v5 는 seed 5개: exp049 · exp050)
+for _j, (_seed, _sfx, _pair) in enumerate([(1, "_seed1", "exp049_v5_s_imgsz2240_aug_seed1"), (2, "_seed2", "exp050_v5_s_imgsz2240_aug_seed2")]):
+    RUNS[f"exp{77 + _j:03d}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": None, "run_name": f"exp{77 + _j:03d}_v6_s_imgsz2240_aug{_sfx}",
+        "title": f"kimchi_v6 exp{77 + _j:03d} (B)", "compare": f"{_pair} (v5 Train, 같은 조건 · 같은 seed)",
+        "note": f"B 조건(exp050 과 같음)을 v6 Train 으로 학습. seed {_seed}."}
+
+# ── 2026-12-15 추가 (사람별 번호 구간) ──
+# 합성 2배: B + 합성이 가장 유력(v5 exp057: 갈변 0.094 → 0.226, 전체도 상승)해서 합성 양을 늘리면 더 오르는지 본다.
+#   합성 사진은 data/yolo_v6_aug_x2 에 따로 만든다 (150장짜리 data/yolo_v6_aug 와 섞이지 않게). 같은 seed 라 앞 150장은 150장짜리와 같다.
+RUNS["exp120"] = {
+    "change": {**v5._B, "seed": 123}, "data": {"synth2": True, "synth2_images": 300}, "run_name": "exp120_v6_cp2x2_seed123",
+    "title": "kimchi_v6 exp120 (B + 변형 반점 합성 2배)", "compare": "exp072_v6_cp2_seed123 (합성 150장, 같은 seed) · exp066 (v6 B)",
+    "note": "B + 변형 반점 합성, 합성 사진 300장 × 3개 (exp072 의 2배). seed 123."}
+# P2만: P2 와 합성 중 어느 쪽이 갈변을 올리는지 구분 (v5 등록표 exp051~055 도 실제로는 돌리지 않았다)
+RUNS["exp140"] = {
+    "change": {**v5._P2, "seed": 123}, "data": None, "run_name": "exp140_v6_p2_seed123",
+    "title": "kimchi_v6 exp140 (P2 검출층만)", "compare": "exp066_v6_s_imgsz2240_aug_seed123 (v6 B) · exp069_v6_p2_cp2_seed123 (P2 + 합성)",
+    "note": "P2 검출층만 (합성 없음). seed 123."}
+# 서비스 모델에서 이어 학습: exp050 의 다른 Class 실력을 지키면서 갈변만 더 배우는지. Val 104장은 v5 · v6 가 같아 exp050 이 Val 을 본 적 없다.
+FT_FROM = PROJECT_ROOT / "models" / "improved" / "exp050_v5_s_imgsz2240_aug_seed2.pt"
+for _key, _seed, _sfx in [("exp180", 123, "_seed123"), ("exp181", 7, "_seed7")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "model_name": str(FT_FROM), "epochs": 20, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True}, "run_name": f"{_key}_v6_ft050_cp2{_sfx}", "finetune": True,
+        "title": f"kimchi_v6 {_key} (exp050 에서 이어 학습 + 변형 반점 합성)", "compare": "exp050_v5_s_imgsz2240_aug_seed2 (시작 모델, 서비스 모델)",
+        "note": f"서비스 모델 exp050 Weight 에서 시작해 v6 Train + 변형 반점 합성으로 20 epoch 이어 학습 (lr0 0.0002 = 기본의 1/5, warmup 없음). seed {_seed}."}
+
+
+@contextmanager
+def synth_setting(spec):
+    """합성 사진 수가 기본(150장)과 다르면 생성 폴더와 장수를 이 실행 동안만 바꾼다."""
+    n = (spec["data"] or {}).get("synth2_images")
+    if not n or n == v5.SYNTH2_IMAGES:
+        yield
+        return
+    old = (v5.R4_DIR, v5.SYNTH2_IMAGES)
+    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_x{n // old[1]}", n
+    try:
+        yield
+    finally:
+        v5.R4_DIR, v5.SYNTH2_IMAGES = old
 
 
 def precheck():
@@ -95,6 +152,11 @@ def refit_yaml(spec, run_name):
 
 
 def train_one(key, refit=False):
+    with synth_setting(RUNS[key]):
+        return _train_one(key, refit)
+
+
+def _train_one(key, refit=False):
     spec = RUNS[key]
     cond = dict(v5.tb.BASELINE, **spec["change"])
     run_name = spec["run_name"] + ("_refit" if refit else "")
@@ -137,6 +199,7 @@ def train_one(key, refit=False):
     write_condition_report(
         REPORT_DIR / f"{run_name}_training_condition.md", f"{spec['title']}{' 최종 재학습' if refit else ''} 학습 조건 (`{run_name}`)",
         {"Model": (f"YOLO11s-p2 (`{rel(Path(cond['model_name']))}`, COCO `{cond['transfer']}` 에서 맞는 층만)" if cond.get("transfer")
+                   else f"YOLO11s (`{rel(Path(cond['model_name']))}` 에서 이어 학습)" if spec.get("finetune")
                    else f"YOLO{Path(cond['model_name']).stem[4:]} (`{cond['model_name']}`, COCO 사전학습)"),
          "Dataset Version": f"`{DATASET_VERSION}`", "Train / Val Manifest": train_desc, "Data 설정": f"`{rel(Path(data_yaml))}`",
          "Epoch": cond["epochs"], "Batch": cond["batch"], "Image Size": cond["imgsz"],
