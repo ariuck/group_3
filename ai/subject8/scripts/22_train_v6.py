@@ -15,6 +15,7 @@
   exp180 · 181                   : 서비스 모델 exp050 에서 이어 학습 + 변형 반점 합성 (20 epoch, lr0 0.0002), seed 123 · 7 — 지혜성
   exp182                         : B + 변형 반점 합성 절반 (합성 사진 150 → 75장), seed 123                 — 지혜성
   exp183                         : B + 변형 반점 합성, 80 epoch (기본 50), seed 42                          — 지혜성
+  exp184 · 185                   : exp182 와 같은 조건 (합성 75장), seed 7 · 42 — 3-seed 평균용              — 지혜성
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -110,6 +111,12 @@ RUNS["exp182"] = {
     "change": {**v5._B, "seed": 123}, "data": {"synth2": True, "synth2_images": 75}, "run_name": "exp182_v6_cp2half_seed123",
     "title": "kimchi_v6 exp182 (B + 변형 반점 합성 절반)", "compare": "exp072_v6_cp2_seed123 (합성 150장, 같은 seed) · exp120 (합성 300장) · exp066 (v6 B)",
     "note": "B + 변형 반점 합성, 합성 사진 75장 × 3개 (exp072 의 절반). seed 123."}
+# 합성 75장 seed 7 · 42: exp182(seed 123) 학습 중 Val mAP50-95 0.768 이 exp072(150장, 0.764) 이상이라 3-seed 평균을 낸다 (짝: exp073 · exp074).
+for _key, _seed, _sfx, _pair in [("exp184", 7, "_seed7", "exp073_v6_cp2_seed7"), ("exp185", 42, "", "exp074_v6_cp2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True, "synth2_images": 75}, "run_name": f"{_key}_v6_cp2half{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성 절반)", "compare": f"{_pair} (합성 150장, 같은 seed) · exp182 (합성 75장, seed 123)",
+        "note": f"B + 변형 반점 합성, 합성 사진 75장 × 3개 (기본의 절반). seed {_seed}."}
 # 80 epoch: exp074(seed 42)는 50 epoch 마지막에서 Val mAP50-95 가 가장 높았다 (아직 오르는 중).
 RUNS["exp183"] = {
     "change": {**v5._B, "epochs": 80, "seed": 42}, "data": {"synth2": True}, "run_name": "exp183_v6_cp2_ep80",
