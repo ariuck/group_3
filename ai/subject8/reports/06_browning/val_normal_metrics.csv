@@ -1,0 +1,7 @@
+run,conf,crops,crops_with_false,false_rate,false_boxes,false_browning
+exp050_v5_s_imgsz2240_aug_seed2,0.5,42,0,0.0,0,0
+exp066_v6_s_imgsz2240_aug_seed123,0.5,42,3,0.0714,3,0
+exp074_v6_cp2,0.5,42,2,0.0476,2,0
+exp105_v6_cp2_ftsyn50_seed123,0.5,42,1,0.0238,1,0
+exp106_v6_cp2_ftsyn50_seed7,0.5,42,0,0.0,0,0
+exp107_v6_cp2_ftsyn50,0.5,42,1,0.0238,1,0

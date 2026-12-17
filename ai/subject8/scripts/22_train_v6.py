@@ -22,6 +22,8 @@
   exp184 · 185                   : exp182 와 같은 조건 (합성 75장), seed 7 · 42 — 3-seed 평균용              — 지혜성
   exp186 · 187                   : B + 변형 반점 합성, imgsz 2880 · batch 1 (기본 2240 · 2), seed 42 · 123     — 지혜성
   exp188 · 189                   : exp183 과 같은 조건 (B + 합성, 80 epoch), seed 123 · 7 — 3-seed 평균용        — 지혜성
+  exp190 ~ 192                   : exp105 · 106 · 107 과 같되 작은 박스에 NWD 손실 (src/nwd.py), seed 123 · 7 · 42 — 지혜성
+  exp193 ~ 195                   : exp105 · 106 · 107 과 같되 정상 사진 추가 (Train 의 이물 없는 부분, src/normal_crops.py), seed 123 · 7 · 42 — 지혜성
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -46,6 +48,8 @@ if str(PROJECT_ROOT) not in sys.path:
 os.chdir(PROJECT_ROOT)
 
 from src import registry  # noqa: E402
+from src.normal_crops import build_normal  # noqa: E402
+from src.nwd import nwd_setting  # noqa: E402
 from src.train_detector import (  # noqa: E402
     best_epoch_metrics, check_training, copy_weight, rel, sha256_short, train_detector, write_condition_report,
 )
@@ -233,6 +237,20 @@ RUNS["exp183"] = {
     "title": "kimchi_v6 exp183 (B + 변형 반점 합성, 80 epoch)", "compare": "exp074_v6_cp2 (50 epoch, 같은 seed) · exp068 (v6 B)",
     "note": "B + 변형 반점 합성, 80 epoch (기본 50). seed 42."}
 
+# 작은 반점용 두 실험: 강동연 exp105 ~ 107 (실제 사진 + 합성 50장 마무리) 에서 한 가지씩만 바꾼다. 같은 시작 모델 · 같은 seed 끼리 비교.
+for _j, (_src, _seed, _sfx) in enumerate([("exp072_v6_cp2_seed123", 123, "_seed123"), ("exp073_v6_cp2_seed7", 7, "_seed7"), ("exp074_v6_cp2", 42, "")]):
+    _base = {"change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                        "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+             "finetune": True, "compare": f"exp{105 + _j} (같은 seed · 같은 시작 모델 {_src})"}
+    RUNS[f"exp{190 + _j}"] = {
+        **_base, "data": {"synth2": True, "synth2_keep": 50}, "nwd": True, "run_name": f"exp{190 + _j}_v6_cp2_ftsyn50_nwd{_sfx}",
+        "title": f"kimchi_v6 exp{190 + _j} (합성 50장 마무리 + 작은 박스 NWD)",
+        "note": f"exp{105 + _j} 조건에서 정답 박스 한 변 32px 미만이면 정답 배정과 박스 손실에 NWD 를 CIoU 와 반반 섞음 (src/nwd.py). seed {_seed}."}
+    RUNS[f"exp{193 + _j}"] = {
+        **_base, "data": {"synth2": True, "synth2_keep": 50}, "normal": True, "run_name": f"exp{193 + _j}_v6_cp2_ftsyn50_normal{_sfx}",
+        "title": f"kimchi_v6 exp{193 + _j} (합성 50장 마무리 + 정상 사진)",
+        "note": f"exp{105 + _j} 조건에 정상 사진(Train 의 이물 없는 배추 조각 6개를 이은 사진, 빈 라벨)을 추가 (src/normal_crops.py). seed {_seed}."}
+
 
 @contextmanager
 def synth_setting(spec):
@@ -263,12 +281,20 @@ def precheck():
             raise RuntimeError(f"manifests/{split}_v6.csv: version {set(man.dataset_version)} · {len(man)}장 (기대 {COUNTS[split]})")
 
 
+def normal_files(spec):
+    """정상 사진 (Train 에서만 만든다). 교과 7 라벨에 있던 작은 갈변을 지운 사진은 뺀다."""
+    if not spec.get("normal"):
+        return []
+    return [str(p.resolve()) for p in build_normal(YOLO_DIR / "images" / "train", YOLO_DIR / "labels" / "train", v5.S7_FINAL_LABELS,
+                                                   v5.R4_DIR / "normal_train")]
+
+
 def refit_yaml(spec, run_name):
     """Train + Val 학습 목록. 데이터 변경(합성)이 있으면 같은 합성을 포함한다. val 칸은 형식상 images/val (지표는 참고하지 않음)."""
     lst = v5.R4_DIR / f"train_{run_name}.txt"
     if spec["data"]:
         v5.r4_data_yaml(run_name, spec["data"])
-        files = keep_synth(lst.read_text(encoding="utf-8").split(), spec)
+        files = keep_synth(lst.read_text(encoding="utf-8").split(), spec) + normal_files(spec)
     else:
         files = [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "train").glob("*.jpg"))]
     files += [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "val").glob("*.jpg"))]
@@ -284,7 +310,7 @@ def refit_yaml(spec, run_name):
 
 
 def train_one(key, refit=False):
-    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]):
+    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]), nwd_setting(RUNS[key].get("nwd")):
         return _train_one(key, refit)
 
 
@@ -306,7 +332,7 @@ def _train_one(key, refit=False):
         data_yaml = v5.r4_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
         if spec["data"] and spec["data"].get("synth2_keep"):
             lst = v5.R4_DIR / f"train_{run_name}.txt"
-            lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec)) + "\n", encoding="utf-8")
+            lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec) + normal_files(spec)) + "\n", encoding="utf-8")
     result = train_detector(data_yaml=str(data_yaml), project=str(PROJECT_ROOT / "runs"), name=run_name, **cond)
     checks = check_training(result)
     ok = all(passed for passed, _ in checks.values())
