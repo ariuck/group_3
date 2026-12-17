@@ -3,6 +3,7 @@
     .venv/bin/python scripts/18_build_kimchi_v6.py                 # data/yolo_v6 준비 (한 번)
     .venv/bin/python scripts/22_train_v6.py --run exp066            # 실험 학습 (여러 개: --run exp066 exp067)
     .venv/bin/python scripts/21_eval_val_classes.py exp066_v6_s_imgsz2240_aug_seed123
+    .venv/bin/python scripts/22_train_v6.py --prepare exp200        # 합성 사진만 만들기 (학습 없음, 눈으로 확인용)
     .venv/bin/python scripts/22_train_v6.py --refit exp069          # 최종 조건 확정 뒤 Train+Val 재학습 (한 번)
 
 실험 (기준서 docs/project/kimchi_v6_split.md 7장)
@@ -17,6 +18,7 @@
   exp105 ~ 109                   : 위와 같되 마무리에 합성 사진 50장(150장 중 앞 50장)을 남김 — 강동연
   exp110 ~ 114                   : exp105 ~ 109 와 같되 box 손실 7.5 → 10 — 강동연
   exp115 ~ 119                   : exp105 ~ 109 와 같되 갈변(Class 5) 분류 손실 가중치 3 — 강동연
+  exp200 · 201 · 202             : B + 변형 반점 합성(배추 없는 사진 제외) + G17 이물을 배추 위에 합성, seed 123 · 7 · 42   — 석범 (번호 구간은 팀 확인 전)
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -40,7 +42,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 os.chdir(PROJECT_ROOT)
 
-from src import registry  # noqa: E402
+from src import registry, synth_v6  # noqa: E402
 from src.train_detector import (  # noqa: E402
     best_epoch_metrics, check_training, copy_weight, rel, sha256_short, train_detector, write_condition_report,
 )
@@ -196,10 +198,50 @@ def keep_synth(files, spec):
     print(f" 합성 사진 {len(synth)}장 중 앞 {n}장만 남김 → 학습 목록 {len(real) + min(n, len(synth))}줄")
     return real + synth[:n]
 
+# ── 2026-12-16 추가: 합성 사진 보완 ──
+# exp072~076 의 합성 사진 150장 중 39장은 배추가 없는 G17 사진이라 반점이 하나도 안 붙었다 (반점 450개 계획 → 333개).
+#   ① G17 을 빼고 150장 모두에 반점 3개씩 붙인다.
+#   ② 같은 150장에 G17 이물을 오려 배추 위에 2개씩(잎/종이 1 + 다른 Class 1) 붙인다 (src/synth_v6.py). 학습 사진 수는 exp072~076 과 같다(809장).
+NO_CABBAGE_GROUP = "G17"
+for _key, _seed, _sfx, _pair in [("exp200", 123, "_seed123", "exp072_v6_cp2_seed123"), ("exp201", 7, "_seed7", "exp073_v6_cp2_seed7"),
+                                 ("exp202", 42, "", "exp074_v6_cp2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True, "objects": True}, "run_name": f"{_key}_v6_cp3{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성 보완 + 이물 배추 위 합성)", "compare": f"{_pair} (기존 합성) · 같은 seed 의 v6 B",
+        "note": f"반점을 배추 없는 {NO_CABBAGE_GROUP} 사진에는 붙이지 않고, {NO_CABBAGE_GROUP} 이물을 오려 같은 합성 사진의 배추 위에 붙임. seed {_seed}."}
+
+
+def no_cabbage_stems():
+    man = pd.read_csv(MAN / "train_v6.csv", encoding="utf-8-sig")
+    return frozenset(Path(n).stem for n in man.loc[man["capture_group"] == NO_CABBAGE_GROUP, "이미지 파일명"])
+
+
+def make_data_yaml(run_name, data):
+    """v5.r4_data_yaml 에 이물 합성을 더한다: 학습 목록의 반점 합성 사진을 이물까지 붙인 사진으로 바꾼다."""
+    out = v5.r4_data_yaml(run_name, data)
+    if data.get("objects"):
+        base = v5.make_synth2()
+        made = synth_v6.paste_objects(YOLO_DIR, no_cabbage_stems(), base, v5.R4_DIR / "synth3")
+        drop = {str(p.resolve()) for p in base}
+        lst = v5.R4_DIR / f"train_{run_name}.txt"
+        files = [f for f in lst.read_text(encoding="utf-8").splitlines() if f and f not in drop]
+        files += [str(p.resolve()) for p in made]
+        lst.write_text("\n".join(files) + "\n", encoding="utf-8")
+        print(f" 이물 합성 사진으로 교체 → 학습 목록 {len(files)}줄")
+    return out
+
 
 @contextmanager
 def synth_setting(spec):
-    """합성 사진 수가 기본(150장)과 다르면 생성 폴더와 장수를 이 실행 동안만 바꾼다."""
+    """합성 조건이 기본(150장 · 제외 없음)과 다르면 생성 폴더와 조건을 이 실행 동안만 바꾼다."""
+    if (spec["data"] or {}).get("objects"):
+        old = (v5.R4_DIR, v5.SYNTH2_EXCLUDE)
+        v5.R4_DIR, v5.SYNTH2_EXCLUDE = PROJECT_ROOT / "data" / "yolo_v6_aug_obj", no_cabbage_stems()
+        try:
+            yield
+        finally:
+            v5.R4_DIR, v5.SYNTH2_EXCLUDE = old
+        return
     n = (spec["data"] or {}).get("synth2_images")
     if not n or n == v5.SYNTH2_IMAGES:
         yield
@@ -229,7 +271,7 @@ def refit_yaml(spec, run_name):
     """Train + Val 학습 목록. 데이터 변경(합성)이 있으면 같은 합성을 포함한다. val 칸은 형식상 images/val (지표는 참고하지 않음)."""
     lst = v5.R4_DIR / f"train_{run_name}.txt"
     if spec["data"]:
-        v5.r4_data_yaml(run_name, spec["data"])
+        make_data_yaml(run_name, spec["data"])
         files = keep_synth(lst.read_text(encoding="utf-8").split(), spec)
     else:
         files = [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "train").glob("*.jpg"))]
@@ -265,7 +307,7 @@ def _train_one(key, refit=False):
     if refit:
         data_yaml = refit_yaml(spec, run_name)
     else:
-        data_yaml = v5.r4_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
+        data_yaml = make_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
         if spec["data"] and spec["data"].get("synth2_keep"):
             lst = v5.R4_DIR / f"train_{run_name}.txt"
             lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec)) + "\n", encoding="utf-8")
@@ -285,6 +327,9 @@ def _train_one(key, refit=False):
         keep = spec["data"].get("synth2_keep")
         notes.append(f"변형 반점 합성 {v5.SYNTH2_IMAGES}장 × {v5.SYNTH2_PER_IMAGE}개 (seed {v5.SYNTH2_SEED}, `{rel(v5.R4_DIR)}/synth2`, Git 제외)"
                      + (f" 중 앞 {keep}장만 사용." if keep else "."))
+    if spec["data"] and spec["data"].get("objects"):
+        notes.append(f"이물 합성: 위 사진마다 {NO_CABBAGE_GROUP} 이물 2개(잎/종이 1 + 다른 Class 1)를 배추 위에 붙임 "
+                     f"(seed {synth_v6.OBJ_SEED}, `{rel(v5.R4_DIR)}/synth3`, Git 제외).")
     if spec.get("browning_w"):
         notes.append(f"분류 손실 Class 가중치: 갈변(Class 5) {spec['browning_w']}, 나머지 1 (DetectionTrainer.set_class_weights 를 이 실행 동안만 바꿈).")
     if cond.get("transfer"):
@@ -317,10 +362,15 @@ def main():
     ap = argparse.ArgumentParser(description="kimchi_v6 학습")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--run", nargs="+", choices=list(RUNS), help="실험 학습 (Train 659장)")
+    g.add_argument("--prepare", choices=[k for k, r in RUNS.items() if r["data"]], help="합성 사진 · 학습 목록만 만들기 (학습 없음)")
     g.add_argument("--refit", choices=list(RUNS), help="최종 조건 재학습 (Train 659 + Val 104장)")
     args = ap.parse_args()
     precheck()
     print(f" Dataset {DATASET_VERSION}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
+    if args.prepare:
+        with synth_setting(RUNS[args.prepare]):
+            print(f" 준비 완료: {rel(make_data_yaml(RUNS[args.prepare]['run_name'], RUNS[args.prepare]['data']))}")
+        return
     for key in ([args.refit] if args.refit else args.run):
         if not train_one(key, refit=bool(args.refit)):
             sys.exit(1)

@@ -81,7 +81,7 @@
 
 ### 2-3. 판정 검토 (`R-01~03` — 관리자 전용)
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
-- **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`). 이미 검토한 결과는 `409` (`ALREADY_REVIEWED`) — 두 관리자가 동시에 보내도 먼저 온 1건만 저장, 정정은 Admin 에서.
+- **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`). 이미 검토한 결과는 `409` (`ALREADY_REVIEWED`) — 두 관리자가 동시에 보내도 먼저 온 1건만 저장, 정정은 Admin 에서. AI 판정이 판정보류(`UNKNOWN`)가 아닌 결과(`OK` · `NG`)는 `400` (`NOT_UNKNOWN_EVENT`) — AI 판정 정정은 Admin 에서(변경 이력이 남음).
 - **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`, 중복 재시도 방지)
   - 새 Job(`PENDING`)을 검사 버튼과 같은 큐 · Task 로 실행한다 (`202`, 응답 `status` 는 접수 시점 값). 큐 등록 실패 시 `503 QUEUE_UNAVAILABLE`. `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내며, 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
   - **동시 재시도 · 멈춘 작업**: 원래 Job 행을 잠그고 확인하므로 동시에 여러 번 요청해도 새 Job 은 1개다 (나머지 `409`). `RUNNING` 에 멈춘 Job 은 `python manage.py fail_stuck_jobs` 로 `FAILED`(`STUCK_JOB`)로 바꾼 뒤 재시도한다 (`--dry-run` 으로 대상 먼저 확인, 기본 30분 초과만).
@@ -835,6 +835,7 @@
 #### `R-02` `POST` `/api/v1/events/{id}/review/`
 
 - 요구사항 FR-12 · 기능 `F-005` · 뷰 drf/kimchi/api_views.py · EventReviewView · 결과 200 OK · 2026-12-10 로컬 호출
+- 참고: 아래 예시는 2026-12-10 호출 기록이다. 2026-12-14부터 판정보류(`UNKNOWN`)가 아닌 결과에 보내면 `400 NOT_UNKNOWN_EVENT` (06 `R-14`).
 
 요청:
 
