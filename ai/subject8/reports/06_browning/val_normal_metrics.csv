@@ -5,3 +5,9 @@ exp074_v6_cp2,0.5,42,2,0.0476,2,0
 exp105_v6_cp2_ftsyn50_seed123,0.5,42,1,0.0238,1,0
 exp106_v6_cp2_ftsyn50_seed7,0.5,42,0,0.0,0,0
 exp107_v6_cp2_ftsyn50,0.5,42,1,0.0238,1,0
+exp190_v6_cp2_ftsyn50_nwd_seed123,0.5,42,2,0.0476,2,0
+exp193_v6_cp2_ftsyn50_normal_seed123,0.5,42,0,0.0,0,0
+exp191_v6_cp2_ftsyn50_nwd_seed7,0.5,42,1,0.0238,1,0
+exp194_v6_cp2_ftsyn50_normal_seed7,0.5,42,0,0.0,0,0
+exp192_v6_cp2_ftsyn50_nwd,0.5,42,2,0.0476,2,0
+exp195_v6_cp2_ftsyn50_normal,0.5,42,1,0.0238,1,0
