@@ -7,6 +7,7 @@
     .venv/bin/python scripts/31_browning_tiles_v6.py build                # Train 조각 만들기
     .venv/bin/python scripts/31_browning_tiles_v6.py train exp196 exp197 exp198
     .venv/bin/python scripts/31_browning_tiles_v6.py eval <기본 실행>:<타일 실행> ...
+    .venv/bin/python scripts/31_browning_tiles_v6.py eval --v7 <기본 실행>[:<타일 실행>] ...   # kimchi_v7 Val 라벨로 채점
 
 조각 1408×1408, Train(실제 + 변형 반점 합성 150장)만 쓴다. Test · Bridge 는 읽지 않는다.
 결과 → reports/06_browning/val_browning_tile_metrics.csv
@@ -122,19 +123,25 @@ def train(keys):
         print(f"{run} 완료 {res['seconds'] // 60}분", flush=True)
 
 
-def evaluate(pairs, device, relabel):
-    """relabel: 보정한 Val 라벨 (34_relabel_val_v6.py) 로 채점해 다른 CSV 에 남긴다. 아니면 백업해 둔 원본 라벨"""
-    out = OUT.with_name("val_browning_tile_relabel_metrics.csv") if relabel else OUT
+def evaluate(pairs, device, relabel, v7=False):
+    """relabel: 보정한 Val 라벨 (34_relabel_val_v6.py) 로 채점해 다른 CSV 에 남긴다. 아니면 백업해 둔 원본 라벨.
+    v7: kimchi_v7 라벨 → val_v7_metrics.csv. 타일 실행을 빼면 기본 모델만 채점한다"""
+    out = OUT.with_name("val_browning_tile_relabel_metrics.csv") if relabel else OUT.with_name("val_v7_metrics.csv") if v7 else OUT
     backup = ROOT / "data" / "label_backup" / "val_v6_original"
     from ultralytics import YOLO
     rows, imgs = [], None
     for pair in pairs:
-        base_run, tile_run = pair.split(":")
-        base, tile = YOLO(str(registry.find_weight(base_run))), YOLO(str(registry.find_weight(tile_run)))
+        base_run, _, tile_run = pair.partition(":")
+        base = YOLO(str(registry.find_weight(base_run)))
+        tile = YOLO(str(registry.find_weight(tile_run))) if tile_run else None
         imgs, lbl, names = t23.val_split()
-        if not relabel and backup.is_dir():
+        if v7:
+            lbl = ROOT / "data" / "yolo_v7" / "labels" / "val"
+            if len(list(lbl.glob("*.txt"))) != len(imgs):
+                sys.exit("data/yolo_v7 가 없습니다. scripts/35_build_kimchi_v7.py 를 먼저 실행하세요.")
+        elif not relabel and backup.is_dir():
             lbl = backup
-        stats = {m: [] for m in ("base", "swap", "add")}
+        stats = {m: [] for m in (("base", "swap", "add") if tile else ("base",))}
         ms = {"base": 0.0, "tile": 0.0}
         found = {m: [0, 0] for m in stats}   # 확신도 0.50 이상 갈변: 맞음 · 틀림 (IoU 0.5)
         for ip in imgs:
@@ -144,13 +151,15 @@ def evaluate(pairs, device, relabel):
             p = t23.predict(base, img, 2240, device)
             t1 = time.time()
             parts = []
-            for x0, y0, x1, y1 in windows():
+            for x0, y0, x1, y1 in (windows() if tile else []):
                 b, c, cl = t23.predict(tile, img[y0:y1, x0:x1], T, device)
                 k = cl == B5
                 parts.append((b[k] + np.array([x0, y0, x0, y0], np.float32), c[k], cl[k]))
             ms["base"], ms["tile"] = ms["base"] + t1 - t0, ms["tile"] + time.time() - t1
             rest = tuple(v[p[2] != B5] for v in p)
             for m, q in (("base", p), ("swap", t23.merge([rest] + parts)), ("add", t23.merge([p] + parts))):
+                if m not in stats:
+                    continue
                 hit = t23.match(q[0], q[2], gb, gc)
                 stats[m].append((hit, q[1], q[2], gc))
                 k = (q[2] == B5) & (q[1] >= 0.5)
@@ -181,13 +190,16 @@ def main():
     ap.add_argument("items", nargs="*")
     ap.add_argument("--device", default="0")
     ap.add_argument("--relabel", action="store_true", help="보정한 Val 라벨로 채점")
+    ap.add_argument("--v7", action="store_true", help="kimchi_v7 Val 라벨로 채점")
     a = ap.parse_args()
+    if a.v7 and a.relabel:
+        ap.error("--v7 과 --relabel 은 함께 쓸 수 없습니다.")
     if a.cmd == "build":
         build()
     elif a.cmd == "train":
         train(a.items or list(RUNS))
     else:
-        evaluate(a.items, a.device, a.relabel)
+        evaluate(a.items, a.device, a.relabel, a.v7)
 
 
 if __name__ == "__main__":
