@@ -1,0 +1,158 @@
+"""학습 없이 모델을 합쳐 Validation 104장으로 채점한다: 가중치 평균 · 앙상블(WBF).
+
+    # 1) 가중치 평균: 같은 모델에서 이어 학습한 모델들 → 모델 1개 (추론 속도는 단일 모델과 같다)
+    .venv/bin/python scripts/29_fuse_models_v6.py average                     # seed 5개 전부 (아래 SOUPS)
+    .venv/bin/python scripts/29_fuse_models_v6.py average --only soup3_v6_seed1
+
+    # 2) 채점: 실행 1개면 그대로, 2개 이상이면 박스를 합친다 (느리다: 모델 수만큼)
+    .venv/bin/python scripts/29_fuse_models_v6.py eval soup3_v6_seed1
+    .venv/bin/python scripts/29_fuse_models_v6.py eval soup3_v6_seed42 soup3_v6_seed1 soup3_v6_seed2 [--method wbf|nms]
+
+다른 사람 브랜치에만 있는 Weight 는 EXTRA_WEIGHTS 폴더에 <실행>.pt 로 꺼내 두면 찾는다 (27_eval_tta_ensemble_v6.py 와 같은 방식).
+
+결과:
+    models/history/kimchi_v6/soup3_v6_seed*.pt             평균 Weight
+    reports/06_browning/val_fusion_metrics.csv             방식 × Class 지표 (같은 조합은 새 값으로 바꾼다)
+Frozen Test · Bridge Holdout 은 읽지 않는다 (split="val" 고정).
+"""
+import argparse
+import csv
+import os
+import sys
+import time
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+os.chdir(PROJECT_ROOT)
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+from torchvision.ops import batched_nms  # noqa: E402
+from ultralytics.models.yolo.detect import DetectionValidator  # noqa: E402
+from ultralytics.utils.metrics import ap_per_class, box_iou  # noqa: E402
+
+from src import registry  # noqa: E402
+from src.fusion import average_weights, weighted_box_fusion  # noqa: E402
+
+DATA_YAML = PROJECT_ROOT / "configs" / "dataset_v6.yaml"
+OUT_CSV = PROJECT_ROOT / "reports" / "06_browning" / "val_fusion_metrics.csv"
+FIELDS = ["models", "method", "n_models", "imgsz", "images", "class_id", "class_name", "instances",
+          "precision", "recall", "map50", "map50_95", "ms_per_image"]
+IMGSZ = 2240
+NMS_IOU = 0.7  # ultralytics val 기본값
+
+# seed 마다 같은 B+합성 모델에서 마무리 조건만 바꾼 3개: 실제 사진만 · 실제+합성 50장 · 거기에 box 손실 10
+SOUPS = {f"soup3_v6_seed{s}": [f"exp{100 + i}_v6_cp2_ftreal{x}", f"exp{105 + i}_v6_cp2_ftsyn50{x}", f"exp{110 + i}_v6_cp2_ftsyn50_box10{x}"]
+         for i, (s, x) in enumerate([(123, "_seed123"), (7, "_seed7"), (42, ""), (1, "_seed1"), (2, "_seed2")])}
+
+
+def find_weight(run):
+    extra = os.environ.get("EXTRA_WEIGHTS")
+    if not registry.weight_path(run).is_file() and extra and (Path(extra) / f"{run}.pt").is_file():
+        return Path(extra) / f"{run}.pt"
+    return registry.find_weight(run)
+
+
+class CaptureValidator(DetectionValidator):
+    """채점은 그대로 하면서 사진마다 예측과 정답을 남긴다"""
+
+    def init_metrics(self, model):
+        super().init_metrics(model)
+        self.captured = {}
+
+    def update_metrics(self, preds, batch):
+        for i, p in enumerate(preds):
+            gt = self._prepare_batch(i, batch)
+            self.captured[Path(batch["im_file"][i]).name] = (
+                tuple(p[k].float().cpu().numpy() for k in ("bboxes", "conf", "cls")), (gt["bboxes"].float().cpu(), gt["cls"].cpu()))
+        super().update_metrics(preds, batch)
+
+
+def predict_val(run):
+    """→ {사진: (예측, 정답)}, Class 이름, 추론 시간(ms/장), 채점기"""
+    v = CaptureValidator(args=dict(data=str(DATA_YAML), split="val", imgsz=IMGSZ, batch=1, rect=False, iou=NMS_IOU, plots=False,
+                                   verbose=False, project=str(PROJECT_ROOT / "runs" / "eval"), name=f"fuse_{run}", exist_ok=True))
+    v(model=str(find_weight(run)))
+    return v.captured, v.names, sum(v.metrics.speed[k] for k in ("preprocess", "inference", "postprocess")), v
+
+
+def nms_merge(preds):
+    b, c, cl = (torch.from_numpy(np.concatenate([p[i] for p in preds])) for i in range(3))
+    keep = batched_nms(b, c, cl.long(), NMS_IOU)[:300]
+    return b[keep].numpy(), c[keep].numpy(), cl[keep].numpy()
+
+
+def evaluate(runs, method):
+    caps, ms = [], 0.0
+    for r in runs:
+        cap, names, t, v = predict_val(r)
+        caps.append(cap)
+        ms += t
+    merge = None if len(runs) == 1 else weighted_box_fusion if method == "wbf" else nms_merge
+    tp, conf, cls, gts, fuse_s = [], [], [], [], 0.0
+    for img, (pred, (gt_box, gt_cls)) in caps[0].items():
+        if merge:
+            t0 = time.perf_counter()
+            pred = merge([c[img][0] for c in caps])
+            fuse_s += time.perf_counter() - t0
+        box, cf, cl = (torch.as_tensor(x) for x in pred)
+        hit = np.zeros((len(box), 10), bool)
+        if len(box) and len(gt_cls):
+            hit = v.match_predictions(cl, gt_cls, box_iou(gt_box, box)).cpu().numpy()
+        tp.append(hit); conf.append(cf.numpy()); cls.append(cl.numpy()); gts.append(gt_cls.numpy())  # noqa: E702
+    gts = np.concatenate(gts)
+    p, r, _, ap, ids = ap_per_class(np.concatenate(tp), np.concatenate(conf), np.concatenate(cls), gts)[2:7]
+    base = {"models": "+".join(runs), "method": method if merge else "single", "n_models": len(runs), "imgsz": IMGSZ,
+            "images": len(caps[0]), "ms_per_image": round(ms + fuse_s / len(caps[0]) * 1000)}
+    num = lambda x: round(float(x), 4)  # noqa: E731
+    rows = [{**base, "class_id": "all", "class_name": "all", "instances": len(gts), "precision": num(p.mean()), "recall": num(r.mean()),
+             "map50": num(ap[:, 0].mean()), "map50_95": num(ap.mean())}]
+    return rows + [{**base, "class_id": int(c), "class_name": names[int(c)], "instances": int((gts == c).sum()), "precision": num(p[i]),
+                    "recall": num(r[i]), "map50": num(ap[i, 0]), "map50_95": num(ap[i].mean())} for i, c in enumerate(ids)]
+
+
+def save(rows):
+    key = lambda r: (r["models"], r["method"])  # noqa: E731
+    new = {key(r) for r in rows}
+    old = []
+    if OUT_CSV.exists():
+        with OUT_CSV.open(encoding="utf-8") as f:
+            old = [r for r in csv.DictReader(f) if key(r) not in new]
+    with OUT_CSV.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerows(old + rows)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="모델 합치기 (학습 없음): 가중치 평균 · 앙상블")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("average", help="가중치 평균 모델 만들기")
+    a.add_argument("--only", nargs="+", choices=list(SOUPS), default=list(SOUPS))
+    e = sub.add_parser("eval", help="Val 104장 채점")
+    e.add_argument("runs", nargs="+")
+    e.add_argument("--method", choices=["wbf", "nms"], default="wbf", help="2개 이상일 때 박스를 합치는 방법")
+    args = ap.parse_args()
+    if args.cmd == "average":
+        for name in args.only:
+            out = registry.weight_path(name)
+            if out.exists():
+                print(f" 건너뜀 (이미 있음): {name}")
+                continue
+            average_weights([find_weight(r) for r in SOUPS[name]], out)
+            print(f" {name} ← {' + '.join(SOUPS[name])}")
+        return
+    if len(set(args.runs)) != len(args.runs):
+        ap.error("같은 실행을 두 번 넣었습니다.")
+    rows = evaluate(args.runs, args.method)
+    save(rows)
+    by = {r["class_id"]: r for r in rows}
+    print(f"{rows[0]['method']} · {' + '.join(args.runs)}\n 전체 {by['all']['map50_95']:.4f} · 잎/종이 {by[0]['map50_95']:.4f} · "
+          f"갈변 {by[5]['map50_95']:.4f} (Recall {by[5]['recall']:.3f}) · {rows[0]['ms_per_image']} ms/장\n"
+          f"기록: {OUT_CSV.relative_to(PROJECT_ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
