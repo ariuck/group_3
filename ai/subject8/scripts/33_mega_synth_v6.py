@@ -13,6 +13,7 @@ Train 659장만 쓴다 (지운 반점이 있는 사진 제외). 바탕 조각은
 """
 import argparse
 import importlib.util
+import os
 import shutil
 import sys
 from multiprocessing import get_context
@@ -96,10 +97,21 @@ def train(keys):
         for tag, data, epochs, lr0, extra in (("_s1", OUT, 10, 0.0005, {"trainer": MegaTrainer, "close_mosaic": 2}), ("", t31.DATA, 10, 0.0002, {})):
             cond = {**t31.t22.v5.tb.BASELINE, **t31.t22.v5._B, "model_name": str(start), "imgsz": T, "batch": 4,
                     "epochs": epochs, "lr0": lr0, "warmup_epochs": 0, "seed": seed, **extra}
+            part = ROOT / "runs" / (run + tag) / "weights" / "last.pt"
+            if part.is_file():   # 중단된 학습을 이어서 한다 (끝난 단계면 그대로 쓴다)
+                import torch
+                from ultralytics import YOLO
+                done = torch.load(part, map_location="cpu", weights_only=False)["epoch"]
+                if done >= 0:
+                    os.environ["MEGA_SALT"] = str(done + 1)
+                    print(f"{run}{tag}: {done + 1} epoch 뒤부터 이어서", flush=True)
+                    YOLO(str(part)).train(resume=True, trainer=extra.get("trainer"), workers=6)
+                start = part
+                continue
             res = t31.train_detector(data_yaml=str(data / "data.yaml"), project=str(ROOT / "runs"), name=run + tag, **cond)
-            start = res["last"]
+            start = Path(res["last"])
             print(f"{run}{tag} {res['seconds'] // 60}분", flush=True)
-        t31.copy_weight(res["last"], weight)
+        t31.copy_weight(start, weight)
 
 
 def main():

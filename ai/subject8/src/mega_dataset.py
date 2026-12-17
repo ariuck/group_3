@@ -1,4 +1,5 @@
 """학습 중에 갈변을 그 자리에서 합성하는 데이터셋. 저장하지 않으므로 용량이 들지 않고, 같은 조각도 볼 때마다 다르다."""
+import os
 from pathlib import Path
 
 import cv2
@@ -19,7 +20,8 @@ class MegaDataset(YOLODataset):
         if _sources is None:
             cv2.setNumThreads(1)
             _sources = Sources(YOLO_DIR)
-        rng = np.random.default_rng(np.random.randint(0, 2 ** 31))   # Ultralytics 가 작업 프로세스마다 정한 seed 를 따른다
+        # 이어 학습하면 작업 프로세스 seed 가 처음부터 다시 시작하므로 MEGA_SALT 로 다른 합성을 만든다
+        rng = np.random.default_rng([int(os.environ.get("MEGA_SALT", 0)), np.random.randint(0, 2 ** 31)])   # Ultralytics 가 작업 프로세스마다 정한 seed 를 따른다
         img = label["img"].copy()   # 원본은 mosaic 버퍼가 다시 쓴다
         h, w = img.shape[:2]
         if h != w:

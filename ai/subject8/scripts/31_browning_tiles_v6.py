@@ -122,13 +122,18 @@ def train(keys):
         print(f"{run} 완료 {res['seconds'] // 60}분", flush=True)
 
 
-def evaluate(pairs, device):
+def evaluate(pairs, device, relabel):
+    """relabel: 보정한 Val 라벨 (34_relabel_val_v6.py) 로 채점해 다른 CSV 에 남긴다. 아니면 백업해 둔 원본 라벨"""
+    out = OUT.with_name("val_browning_tile_relabel_metrics.csv") if relabel else OUT
+    backup = ROOT / "data" / "label_backup" / "val_v6_original"
     from ultralytics import YOLO
     rows, imgs = [], None
     for pair in pairs:
         base_run, tile_run = pair.split(":")
         base, tile = YOLO(str(registry.find_weight(base_run))), YOLO(str(registry.find_weight(tile_run)))
         imgs, lbl, names = t23.val_split()
+        if not relabel and backup.is_dir():
+            lbl = backup
         stats = {m: [] for m in ("base", "swap", "add")}
         ms = {"base": 0.0, "tile": 0.0}
         found = {m: [0, 0] for m in stats}   # 확신도 0.50 이상 갈변: 맞음 · 틀림 (IoU 0.5)
@@ -161,10 +166,10 @@ def evaluate(pairs, device):
                     print(m, base_run, tile_run, r["class_name"], f"{r['map50_95']:.4f} R {r['recall']:.3f}", found[m], round(t), "ms", flush=True)
     old = []
     key = lambda r: (r["base_run"], r["tile_run"])  # noqa: E731
-    if OUT.is_file():
-        with OUT.open(encoding="utf-8") as f:
+    if out.is_file():
+        with out.open(encoding="utf-8") as f:
             old = [r for r in csv.DictReader(f) if key(r) not in {key(x) for x in rows}]
-    with OUT.open("w", encoding="utf-8", newline="") as f:
+    with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(old + rows)
@@ -175,13 +180,14 @@ def main():
     ap.add_argument("cmd", choices=["build", "train", "eval"])
     ap.add_argument("items", nargs="*")
     ap.add_argument("--device", default="0")
+    ap.add_argument("--relabel", action="store_true", help="보정한 Val 라벨로 채점")
     a = ap.parse_args()
     if a.cmd == "build":
         build()
     elif a.cmd == "train":
         train(a.items or list(RUNS))
     else:
-        evaluate(a.items, a.device)
+        evaluate(a.items, a.device, a.relabel)
 
 
 if __name__ == "__main__":
