@@ -296,6 +296,7 @@ for _i, (_tag, _desc, _cond, _data) in enumerate(_R5_DIRECTIONS):
 SYNTH2_IMAGES, SYNTH2_PER_IMAGE, SYNTH2_SEED = 150, 3, 0
 SYNTH2_SRC_MAX_PX = 200            # 원천: 이보다 작은 Train 갈변 (반점 8개 + 중간 갈변)
 SYNTH2_SIZE_PX = (18, 45)          # 붙일 때 긴 변 (원본 px) — Val · Test 반점 20~31px 근처
+SYNTH2_EXCLUDE = frozenset()       # 붙일 사진에서 뺄 stem (v6 의 배추 없는 사진 — 22_train_v6.py 가 실행별로 바꾼다). 기본은 제외 없음
 
 
 def make_synth2():
@@ -326,7 +327,7 @@ def make_synth2():
             x0, y0 = int(max(0, cx - w * 0.625)), int(max(0, cy - h * 0.625))
             x1, y1 = int(min(W, cx + w * 0.625)), int(min(H, cy + h * 0.625))
             srcs.append((im[y0:y1, x0:x1].copy(), max(w, h)))
-    targets = [lp for lp in sorted((paths.yolo_dir / "labels" / "train").glob("*.txt")) if all(r[0] != "5" for r in _read_labels(lp))]
+    targets = [lp for lp in sorted((paths.yolo_dir / "labels" / "train").glob("*.txt")) if lp.stem not in SYNTH2_EXCLUDE and all(r[0] != "5" for r in _read_labels(lp))]
     print(f" 변형 합성: 원천 갈변 {len(srcs)}개 (긴 변 {SYNTH2_SRC_MAX_PX}px 미만) → 갈변 없는 Train {len(targets)}장 중 {SYNTH2_IMAGES}장에 {SYNTH2_PER_IMAGE}개씩")
 
     def variant(patch):

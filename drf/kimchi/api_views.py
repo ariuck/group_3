@@ -561,7 +561,16 @@ class EventReviewView(APIView):
     permission_classes = [IsAdminStaff]
 
     def post(self, request, pk):
-        ev = get_object_or_404(InferenceEvent.objects.only("id"), pk=pk)   # 있는지만 확인 (응답은 저장 뒤 다시 읽음)
+        # 있는지 · AI 판정만 확인 (응답은 저장 뒤 다시 읽음). decision 은 저장 뒤 바뀌지 않는 값이다.
+        ev = get_object_or_404(InferenceEvent.objects.only("id", "decision"), pk=pk)
+        # R-02 는 판정보류(UNKNOWN) 확정 전용. AI 가 OK · NG 로 판정한 결과를 API 로 바꾸면 변경 이력 없이
+        # 판정이 뒤집히므로 거절한다 — AI 판정 정정은 Admin 에서 (이력이 남음).
+        if ev.decision != InferenceEvent.Decision.UNKNOWN:
+            return error_response(
+                "NOT_UNKNOWN_EVENT",
+                "판정보류(UNKNOWN) 결과만 최종 확정할 수 있습니다. 판정 정정은 관리 화면(Admin)에서 합니다.",
+                status.HTTP_400_BAD_REQUEST,
+            )
         serializer = EventReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # 이미 검토한 결과는 API 로 덮어쓰지 않는다 (누가 · 왜 바꿨는지 기록이 사라지므로). 정정은 Admin 에서 하고,

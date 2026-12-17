@@ -40,6 +40,7 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | [`app/report.py`](app/report.md) | 시연 **보고서** HTML (요약 · 기준별 그래프 · Class 별 · 본 사진 · 틀린 박스) — 미리보기 · 저장 · 인쇄(PDF) |
 | [`presentation/serve_deck.py`](presentation/serve_deck.md) | **발표 서버** (8765) — 교과 7·8 통합 발표자료를 LAN 에 열고 `/demo/` 를 시연 프로그램(8010)으로 전달 |
 | [`scripts/17_evaluate_bridge.py`](scripts/17_evaluate_bridge.md) | 보존 Bridge 156장 평가용 기존 도구 (`--subject14` 보호 플래그 · 교과 8에서는 미사용 · 후속 모델·방향 미정) |
+| [`scripts/29_fuse_models_v6.py`](scripts/29_fuse_models_v6.md) | 학습 없이 모델 합치기 (가중치 평균 · WBF 앙상블) → `kimchi_v6` Validation 채점 |
 | [`scripts/plot_v5_vs_v4.py`](scripts/plot_v5_vs_v4.md) | `kimchi_v4` → `v5` 달라진 점 그림·CSV (누수 · Class 박스 · Val 점수) |
 | [`scripts/make_split_worksheet.py`](scripts/make_split_worksheet.md) | 수동 분할 준비: 담당자별 작업 시트(CSV) 6개 · 촬영 순서 사진판(JPG) |
 | [`scripts/plot_portfolio.py`](scripts/plot_portfolio.md) | README용 핵심 Validation 비교·별도 Frozen Test 요약 — 기존 CSV만 읽음 |
@@ -54,6 +55,7 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | [`src/dataset_audit.py`](src/dataset_audit.md) | `DatasetAuditor` — 라벨 점검, 이미지별 BBox 수, Class×장면 |
 | [`src/evaluate_detector.py`](src/evaluate_detector.md) | Weight 평가 (전체·Class 별 P·R·mAP), Frozen Test 보호 |
 | [`src/failure_analyzer.py`](src/failure_analyzer.md) | 실패 유형 분류(FN·CLASS_ERROR·FP 3종) · 크기별 Recall · Train/Val 비교 사진 |
+| [`src/fusion.py`](src/fusion.md) | 모델 합치기: 같은 시작점 모델의 가중치 평균 · 박스 결합(WBF) |
 | [`src/inference.py`](src/inference.md) | 예측 ↔ 정답 짝짓기 (TP·CLASS_ERROR·FP·FN), 비교 이미지 |
 | [`src/leakage_check.py`](src/leakage_check.md) | 사진 지문(dHash)으로 촬영 묶음 누수 확인 |
 | [`src/smoke_dataset.py`](src/smoke_dataset.md) | Smoke Test 용 작은 Dataset 만들기 |
@@ -67,3 +69,4 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | 코드 | 설명 |
 |---|---|
 | [`tests/test_qa_acceptance_check.py`](tests/test_qa_acceptance_check.md) | 인수 점검의 GUI·영상 경로·미제공 분류·출력 보존 회귀 테스트 5개 |
+| [`tests/test_fusion.py`](tests/test_fusion.md) | 가중치 평균 · 박스 결합 테스트 9개 |
