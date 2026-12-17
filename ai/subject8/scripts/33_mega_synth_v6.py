@@ -30,12 +30,16 @@ from src.normal_crops import removed_speck_stems  # noqa: E402
 from src.tiling import tile_labels  # noqa: E402
 
 W, H, T = 4848, 2704, 1408
-Y = ROOT / "data" / "yolo_v6"
-OUT = ROOT / "data" / "yolo_v6_aug" / "mega"
+VER = os.environ.get("KIMCHI_DATA", "v6")   # 22번과 같다
+Y = ROOT / "data" / f"yolo_{VER}"
+OUT = ROOT / "data" / f"yolo_{VER}_aug" / "mega"
 OLD = ROOT.parent / "subject7" / "data" / "final" / "labels"
 RUNS = {"exp220": ("exp220_v6_megasynth_seed42", "exp074_v6_cp2", 42),
         "exp221": ("exp221_v6_megasynth_seed123", "exp072_v6_cp2_seed123", 123),
-        "exp222": ("exp222_v6_megasynth_seed7", "exp073_v6_cp2_seed7", 7)}
+        "exp222": ("exp222_v6_megasynth_seed7", "exp073_v6_cp2_seed7", 7),
+        "exp236": ("exp236_v7_megasynth_seed42", "exp230_v7_cp2_seed42", 42),       # kimchi_v7: KIMCHI_DATA=v7 로 실행
+        "exp237": ("exp237_v7_megasynth_seed123", "exp231_v7_cp2_seed123", 123),
+        "exp238": ("exp238_v7_megasynth_seed7", "exp232_v7_cp2_seed7", 7)}
 
 
 def _one(job):
@@ -72,7 +76,7 @@ def base(per_photo, procs):
     stems = [p.stem for p in sorted((Y / "labels" / "train").glob("*.txt")) if p.stem not in skip]
     with get_context("spawn").Pool(procs) as pool:
         n = sum(pool.imap_unordered(_one, [(i, s, per_photo) for i, s in enumerate(stems)]))
-    cfg = yaml.safe_load((ROOT / "configs" / "dataset_v6.yaml").read_text(encoding="utf-8"))
+    cfg = yaml.safe_load((ROOT / "configs" / f"dataset_{VER}.yaml").read_text(encoding="utf-8"))
     cfg.pop("test", None)
     cfg.update({"path": str(OUT), "train": "images", "val": str((Y / "images" / "val").resolve())})   # val 은 형식상 (축소 추론)
     (OUT / "data.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -89,6 +93,8 @@ def train(keys):
     t31.build()
     for key in keys:
         run, src, seed = RUNS[key]
+        if f"_{VER}_" not in run:
+            sys.exit(f"{run}: 지금 데이터는 kimchi_{VER} 입니다 (KIMCHI_DATA 로 정합니다)")
         weight = t31.registry.weight_path(run)
         if weight.exists():
             raise FileExistsError(weight)

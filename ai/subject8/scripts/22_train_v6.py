@@ -60,13 +60,15 @@ _spec.loader.exec_module(v5)
 
 DATASET_VERSION = "kimchi_v6"
 COUNTS = {"train": 659, "val": 104}
-YOLO_DIR = PROJECT_ROOT / "data" / "yolo_v6"
-DATA_YAML = PROJECT_ROOT / "configs" / "dataset_v6.yaml"
+# KIMCHI_DATA=v7 이면 라벨을 보정한 kimchi_v7 로 학습한다 (사진 · 분할은 v6 와 같아 manifest 도 v6 것을 쓴다)
+VER = os.environ.get("KIMCHI_DATA", "v6")
+YOLO_DIR = PROJECT_ROOT / "data" / f"yolo_{VER}"
+DATA_YAML = PROJECT_ROOT / "configs" / f"dataset_{VER}.yaml"
 MAN = PROJECT_ROOT / "manifests"
 REPORT_DIR = PROJECT_ROOT / "reports" / "06_browning"
 # v5 의 데이터 변경 도구(make_synth2 · r4_data_yaml)가 v6 Train 을 원천으로 쓰게 한다. 생성물은 data/yolo_v6_aug (Git 제외)
 v5.paths = SimpleNamespace(yolo_dir=YOLO_DIR, dataset_yaml=DATA_YAML, manifest_dir=MAN)
-v5.R4_DIR = PROJECT_ROOT / "data" / "yolo_v6_aug"
+v5.R4_DIR = PROJECT_ROOT / "data" / f"yolo_{VER}_aug"
 
 _SEEDS = [(123, "_seed123", "exp018_v5", "exp063_v5"), (7, "_seed7", "exp016_v5", "exp062_v5"), (42, "", "exp015_v5", "exp061_v5")]
 RUNS = {}
@@ -268,6 +270,21 @@ def synth_setting(spec):
         v5.R4_DIR, v5.SYNTH2_IMAGES = old
 
 
+# kimchi_v7 (갈변 라벨 보정) 재학습: v6 의 exp072 ~ 074 → exp105 ~ 107 과 같은 조건, 라벨만 다르다. KIMCHI_DATA=v7 로 실행한다.
+for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+    _src = f"exp{230 + _j}_v7_cp2{_sfx}"
+    RUNS[f"exp{230 + _j}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
+        "title": f"kimchi_v7 exp{230 + _j} (B + 변형 반점 합성)", "compare": f"exp{(74, 72, 73)[_j]:03d} (v6 라벨, 같은 조건 · 같은 seed)",
+        "note": f"라벨만 kimchi_v7 로 바꿈 (manifests/label_changes_v7.csv). 합성 원천도 v7 Train 갈변. seed {_seed}."}
+    RUNS[f"exp{233 + _j}"] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v7" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{233 + _j}_v7_cp2_ftsyn50{_sfx}", "finetune": True,
+        "title": f"kimchi_v7 exp{233 + _j} (실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{(107, 105, 106)[_j]} (v6 라벨, 같은 seed)",
+        "note": f"{_src} 에서 시작해 v7 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
+
+
 def precheck():
     """data/yolo_v6 의 train · val 이 manifests/<split>_v6.csv 와 정확히 같은지 확인한다."""
     for split in ("train", "val"):
@@ -318,13 +335,15 @@ def _train_one(key, refit=False):
     spec = RUNS[key]
     cond = dict(v5.tb.BASELINE, **spec["change"])
     run_name = spec["run_name"] + ("_refit" if refit else "")
+    if registry.run_version(run_name) != f"kimchi_{VER}":
+        raise RuntimeError(f"{run_name} 은 {registry.run_version(run_name)} 실험입니다. 지금 데이터는 kimchi_{VER} (KIMCHI_DATA 로 정합니다).")
     weight = registry.weight_path(run_name)
     if weight.exists():
         raise FileExistsError(f"이미 보관된 Weight 가 있습니다: {weight}")
     if refit and not registry.weight_path(spec["run_name"]).is_file():
         raise FileNotFoundError(f"재학습 전에 {spec['run_name']} 실험 학습 · Val 비교가 끝나 있어야 합니다.")
     print("=" * 65)
-    print(f" [kimchi_v6] {run_name}")
+    print(f" [kimchi_{VER}] {run_name}")
     print(" 조건: " + ", ".join(f"{k}={v}" for k, v in cond.items()))
     if refit:
         data_yaml = refit_yaml(spec, run_name)
@@ -340,7 +359,7 @@ def _train_one(key, refit=False):
         # 재학습은 Val 도 학습에 들어가 best 선택이 의미 없으므로 마지막 epoch Weight 를 쓴다
         copy_weight(result["last"] if refit else result["best"], weight)
         checks["Weight 별도 보관"] = (weight.is_file(), f"`{rel(weight)}` (sha256 {sha256_short(weight)})")
-    notes = ["Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 data/yolo_v6 train · val 이 manifests/*_v6.csv 와 같은지 확인했다.",
+    notes = ["Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 " f"data/yolo_{VER}" " train · val 이 manifests/*_v6.csv 와 같은지 확인했다.",
              "분할 기준: docs/project/kimchi_v6_split.md", f"비교 대상: {spec['compare']}.", spec["note"]]
     if refit:
         notes.insert(0, f"최종 재학습: {spec['run_name']} 과 같은 조건으로 Train 659 + Val 104장 학습. 보관 Weight = last.pt. "
@@ -366,7 +385,7 @@ def _train_one(key, refit=False):
         {"Model": (f"YOLO11s-p2 (`{rel(Path(cond['model_name']))}`, COCO `{cond['transfer']}` 에서 맞는 층만)" if cond.get("transfer")
                    else f"YOLO11s (`{rel(Path(cond['model_name']))}` 에서 이어 학습)" if spec.get("finetune")
                    else f"YOLO{Path(cond['model_name']).stem[4:]} (`{cond['model_name']}`, COCO 사전학습)"),
-         "Dataset Version": f"`{DATASET_VERSION}`", "Train / Val Manifest": train_desc, "Data 설정": f"`{rel(Path(data_yaml))}`",
+         "Dataset Version": f"`kimchi_{VER}`", "Train / Val Manifest": train_desc, "Data 설정": f"`{rel(Path(data_yaml))}`",
          "Epoch": cond["epochs"], "Batch": cond["batch"], "Image Size": cond["imgsz"],
          "Seed": f"{cond['seed']} (deterministic=True)", "Optimizer": cond["optimizer"], "Learning Rate (lr0)": cond["lr0"],
          "Augmentation": v5._AUG_TEXT},
@@ -384,7 +403,7 @@ def main():
     g.add_argument("--refit", choices=list(RUNS), help="최종 조건 재학습 (Train 659 + Val 104장)")
     args = ap.parse_args()
     precheck()
-    print(f" Dataset {DATASET_VERSION}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
+    print(f" Dataset kimchi_{VER}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
     for key in ([args.refit] if args.refit else args.run):
         if not train_one(key, refit=bool(args.refit)):
             sys.exit(1)

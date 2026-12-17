@@ -46,7 +46,7 @@ from src.train_detector import check_training, copy_weight, train_detector  # no
 W, H, T = 4848, 2704, 1408
 GRID = (4, 2)
 B5 = 5
-DATA = ROOT / "data" / "yolo_v6_aug" / "tiles1408"
+DATA = t22.v5.R4_DIR / "tiles1408"   # KIMCHI_DATA=v7 이면 data/yolo_v7_aug
 OUT = ROOT / "reports" / "06_browning" / "val_browning_tile_metrics.csv"
 RUNS = {"exp196": ("exp196_v6_tile1408_cp2_seed123", "exp072_v6_cp2_seed123", 123),
         "exp197": ("exp197_v6_tile1408_cp2_seed7", "exp073_v6_cp2_seed7", 7),
