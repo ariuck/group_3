@@ -120,7 +120,7 @@ Val 104장은 모두 이물 사진이라 NG 판정 정확도는 참고용이다.
 - 대량 합성 전담 모델(exp220, seed 42 하나) 은 갈변 15개 중 13개를 찾고 오검출은 24건. 같은 seed exp198 은 10개 · 50건. 갈변만 바꿔 넣으면 전체 0.781 → 0.789 · 갈변 0.343 → 0.392 (exp107 대비). 3-seed 확인 전이라 채택 판정은 하지 않음.
 - **라벨 누락 의심**: 전담 모델 3개가 모두 갈변이라고 한 "오검출" 중 다수가 실제 갈변으로 보인다. 후보 Val 30곳 · Train 91곳을
   `label_candidates_v6.csv` 에 모았다. 사람이 판정해 kimchi_v7 라벨에 반영했다 (`docs/project/kimchi_v7_labels.md`, 재채점 `val_v7_metrics.csv`).
-- 다음: kimchi_v7 로 3-seed 재학습.
+- kimchi_v7 3-seed 재학습 결과는 `docs/project/kimchi_v7_labels.md` 9절.
 - exp184 · 185 (합성 75장) 는 exp182 에서 이점이 없어 취소를 제안한다. exp120 (합성 2배) 은 seed 1개뿐이라 판단 보류.
 
 **최종 결정에 필요한 것**
