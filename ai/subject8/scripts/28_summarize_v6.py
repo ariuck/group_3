@@ -4,8 +4,8 @@
 
 읽는 것: reports/06_browning/val_class_metrics.csv (학습 실험) · val_infer_metrics.csv (TTA · 앙상블)
         · val_merge_metrics.csv (결합 채점, 있으면) · val_photo_metrics.csv (사진 단위)
+        · val_fusion_metrics.csv (가중치 평균 · WBF, 29_fuse_models_v6.py)
 쓰는 것: reports/06_browning/v6_results_summary.md
-CSV 에 없는 실험(exp165 · 166)은 SHEET_ONLY 에 실험일지 시트 값을 적어 따로 표시한다.
 """
 import csv
 import os
@@ -26,8 +26,10 @@ GROUPS = [
     ("B + 합성, 80 epoch", "지혜성", ["exp183_", "exp188_", "exp189_"], "50 epoch 와 차이 없음"),
     ("B + 합성, imgsz 2880", "지혜성", ["exp186_", "exp187_"], "이점 없음, 학습 1.6배"),
     ("B + 합성 + scale 0.25 · cos_lr", "손상우", ["exp164_"], "소폭 하락"),
+    ("B + 합성 + 분류 손실 cls 1.0", "손상우", ["exp165_", "exp166_"], "평균은 기본과 비슷, 잎 흔들림"),
+    ("B + 합성(배추 없는 사진 제외) + 이물 오려 붙이기", "김석범", ["exp200_", "exp201_", "exp202_"], "seed 차이 범위"),
     ("B + 합성 → 실제 사진 10 epoch 마무리", "강동연", ["exp100_", "exp101_", "exp102_", "exp103_", "exp104_"], "잎 회복, 갈변 Recall 하락"),
-    ("B + 합성 → 실제 + 합성 50장 마무리", "강동연", ["exp105_", "exp106_", "exp107_", "exp108_", "exp109_"], "단일 모델 중 가장 균형"),
+    ("B + 합성 → 실제 + 합성 50장 마무리", "강동연", ["exp105_", "exp106_", "exp107_", "exp108_", "exp109_"], "단일 학습 조건 중 가장 균형"),
     ("위 + box 손실 10", "강동연", ["exp110_", "exp111_", "exp112_", "exp113_", "exp114_"], "seed 차이 범위"),
     ("위 + 갈변 분류 손실 가중치 3", "강동연", ["exp115_", "exp116_", "exp117_", "exp118_", "exp119_"], "기각"),
     ("exp050 에서 이어 학습 + 합성", "지혜성", ["exp180_", "exp181_"], "이점 없음"),
@@ -36,9 +38,6 @@ GROUPS = [
     ("P2 + COCO 시프트 넥 이식 + 합성", "손상우", ["exp160_", "exp162_", "exp163_"], "B 보다 낮음"),
     ("서비스 모델 exp050 (v5 학습)", "—", ["exp050_"], "현재 서비스"),
 ]
-# 실험일지 시트에만 있는 값 (CSV 미등록): 전체 · 잎 · 갈변 · 갈변 R
-SHEET_ONLY = [("B + 합성 + 분류 손실 cls 1.0", "손상우", "exp165 · 166", [(0.7596, 0.799, 0.3245, 0.467), (0.7636, 0.884, 0.2287, 0.467)],
-               "2-seed 평균 갈변은 기본과 비슷, 잎 흔들림")]
 
 
 # 위 표를 보고 사람이 쓴 결론. 숫자가 바뀌면 같이 고친다.
@@ -47,24 +46,28 @@ CONCLUSION = """## 4. 결론과 다음 단계 (2026-12-17 지혜성 정리, 팀 
 **결론**
 
 - 갈변을 올린 것은 **변형 반점 합성**이다. B 0.133 → 0.301 (5-seed). 대신 잎/종이가 0.882 → 0.829 로 떨어진다.
-- 합성 위에 얹은 단일 모델 변형 (합성 양 · 80 epoch · imgsz 2880 · 손실 가중치 · 마무리 학습) 은 전체 0.769~0.774 에 모여 있어
-  seed 차이(같은 조건 안에서 약 ±0.01)보다 크지 않다. 단일 모델로는 0.775 근처가 한계로 보인다.
-- 마무리 학습(exp100~114)은 잎 하락을 되돌린다 (0.829 → 0.85~0.86). 단일 모델 후보로는 **실제 + 합성 50장 마무리 (exp105~109 조건)** 가 가장 균형.
+- 합성 위에 얹은 단일 학습 변형 (합성 양 · 80 epoch · imgsz 2880 · 손실 가중치 · 마무리 학습) 은 전체 0.759~0.775 에 모여 있어
+  seed 차이(같은 조건 안에서 약 ±0.01)보다 크지 않다.
+- 마무리 학습(exp100~114)은 잎 하락을 되돌린다 (0.829 → 0.85~0.86). 학습 한 번으로 끝내는 조건 중에는 **실제 + 합성 50장 마무리 (exp105~109 조건)** 가 가장 균형.
+- **가중치 평균** (김석범): 마무리 모델 3개의 가중치를 평균한 모델 1개가 5-seed 평균 전체 0.780 · 갈변 0.303 (B 대비 +0.027).
+  속도가 단일과 같아 단일 모델 1순위 후보다.
 - P2 검출층 방향 (exp069~071 · 140 · 160~163) 은 모두 B 보다 낮아 제외.
-- 여러 seed 모델을 모은 **앙상블**이 유일하게 확실히 오른다. exp105~114 10개 앙상블 전체 0.800 · 갈변 0.366 (B 대비 +0.047).
+- 여러 모델을 모은 **앙상블**이 가장 높다. exp105~114 10개 앙상블 전체 0.800 · 갈변 0.366 (B 대비 +0.047).
   다만 추론 시간이 모델 수에 비례한다 (단일 약 112 ms/장 → 3개 260 · 5개 406 · 10개 777).
+  평균 모델 3개 + WBF (김석범) 는 0.800 · 갈변 0.341 로 3개만으로 전체가 비슷하다. 단 다른 seed 묶음은 0.794 이고,
+  WBF 는 신뢰도가 낮아져 판정 기준 0.50 을 다시 정해야 한다.
 
 **더 돌릴 실험**
 
-- 단일 모델 변형은 더 돌려도 seed 차이 안에서 움직일 가능성이 크다. 새 단일 모델 실험은 권하지 않는다.
+- 단일 학습 변형은 더 돌려도 seed 차이 안에서 움직일 가능성이 크다. 새 학습 조건 실험은 권하지 않는다.
 - exp184 · 185 (합성 75장) 는 exp182 에서 이점이 없어 취소를 제안한다. exp120 (합성 2배) 은 seed 1개뿐이라 판단 보류.
-- 손상우 exp165 · 166 결과는 실험일지에만 있고 val_class_metrics.csv 에는 없다 (CSV 에 올리면 표가 자동으로 반영).
 
 **최종 결정에 필요한 것**
 
 1. 서비스(Docker ai-server) 에서 추론 시간 실측: 단일 · 앙상블 3개 · 5개. 검사 1건 허용 시간과 비교.
-2. 최종 조건 결정: (가) 단일 = exp105~109 조건, (나) 앙상블 3개 (전체 0.788 · 260 ms), (다) 앙상블 5~10개.
+2. 최종 조건 결정: (가) 단일 = 가중치 평균, (나) 모델 3개 앙상블 (NMS 0.787 · WBF 0.794~0.800), (다) 앙상블 5~10개.
 3. 최종 재학습 (`--refit`, Train + Val 763장): 앙상블이면 모델 수만큼 필요하다 (1개 약 2.5 시간, GPU 1대 기준 3개 약 8 시간).
+   가중치 평균은 모델 1개를 만드는 데도 마무리 학습이 3번 필요하다.
 4. Test 81장 1회 평가 → 서비스 모델 exp050 교체 → Bridge 56장 장비 연동 시험 → 09 보고서 반영.
 """
 
@@ -118,10 +121,6 @@ def main():
     for name, who, n, m, verdict in table:
         diff = "—" if base is None else f"{m['all'] - base:+.3f}"
         lines.append(f"| {name} | {who} | {n} | {fmt(m['all'])} | {fmt(m['leaf'])} | {fmt(m['br'])} | {fmt(m['brR'])} | {diff} | {verdict} |")
-    for name, who, ids, vals, verdict in SHEET_ONLY:
-        a, l, b, br = (mean([v[i] for v in vals]) for i in range(4))
-        lines.append(f"| {name} | {who} | {len(vals)} ({ids}, 시트 값) | {fmt(a)} | {fmt(l)} | {fmt(b)} | {fmt(br)} | "
-                     f"{'—' if base is None else f'{a - base:+.3f}'} | {verdict} |")
     lines += ["", "채택 기준: B 대비 전체 mAP50-95 +0.02 이상 (seed 여러 개 평균).", ""]
 
     lines += ["## 2. 추론 방식 (학습 없음)", "",
@@ -143,6 +142,20 @@ def main():
         lines.append(f"| {k} | {fmt(f(v['all']['map50_95']))} | {fmt(f(v.get('leaf_paper', {}).get('map50_95')))} | "
                      f"{fmt(f(v.get('disease_browning', {}).get('map50_95')))} | {fmt(f(v.get('disease_browning', {}).get('recall')))} | "
                      f"{v['all'].get('ms_per_image', '')} |")
+    # 29_fuse_models_v6.py 결과 (김석범): soup3 단독은 5-seed 평균 한 줄, 나머지는 묶음마다 한 줄
+    fusion = defaultdict(dict)
+    for r in load("val_fusion_metrics.csv"):
+        fusion[(r["models"], r["method"])][r["class_name"]] = r
+    soups = [v for (models, method), v in fusion.items() if method == "single" and models.startswith("soup3_")]
+    entries = [(f"가중치 평균 exp100 · 105 · 110 계열 (모델 1개, {len(soups)}-seed 평균)", soups)] if soups else []
+    entries += [(f"{method}[{'+'.join(x.split('_v6_')[0] + ('_' + x.split('_')[-1] if x.startswith('soup3') else '') for x in models.split('+'))}]", [v])
+                for (models, method), v in fusion.items() if method != "single"]
+    for label, vs in entries:
+        col = lambda c, k: mean([f(v[c][k]) for v in vs])
+        lines.append(f"| {label} | {fmt(col('all', 'map50_95'))} | {fmt(col('leaf_paper', 'map50_95'))} | "
+                     f"{fmt(col('disease_browning', 'map50_95'))} | {fmt(col('disease_browning', 'recall'))} | "
+                     f"{fmt(col('all', 'ms_per_image'), 0)} (김석범 PC) |")
+    lines += ["", "soup3 = 같은 seed 의 마무리 모델 3개(exp100 · 105 · 110 계열)를 가중치 평균한 모델. 채점한 PC 와 코드가 다른 줄은 ms/장을 바로 비교하지 않는다."]
     lines += ["", "단일 모델은 같은 PC 에서 약 112 ms/장 (exp074, 같은 방식으로 잼). 앙상블 묶음은 실험 조건 단위로 정했다 (Val 을 보고 모델을 골라 넣지 않음).", ""]
 
     photo = load("val_photo_metrics.csv")
