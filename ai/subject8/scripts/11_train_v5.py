@@ -296,6 +296,7 @@ for _i, (_tag, _desc, _cond, _data) in enumerate(_R5_DIRECTIONS):
 SYNTH2_IMAGES, SYNTH2_PER_IMAGE, SYNTH2_SEED = 150, 3, 0
 SYNTH2_SRC_MAX_PX = 200            # 원천: 이보다 작은 Train 갈변 (반점 8개 + 중간 갈변)
 SYNTH2_SIZE_PX = (18, 45)          # 붙일 때 긴 변 (원본 px) — Val · Test 반점 20~31px 근처
+SYNTH2_WORKERS = 6                 # 갈변 없는 사진보다 많이 만들 때 쓰는 프로세스 수 (사진 1장 약 0.4GB 메모리)
 SYNTH2_EXCLUDE = frozenset()       # 붙일 사진에서 뺄 stem (v6 의 배추 없는 사진 — 22_train_v6.py 가 실행별로 바꾼다). 기본은 제외 없음
 
 
@@ -330,70 +331,20 @@ def make_synth2():
     targets = [lp for lp in sorted((paths.yolo_dir / "labels" / "train").glob("*.txt")) if lp.stem not in SYNTH2_EXCLUDE and all(r[0] != "5" for r in _read_labels(lp))]
     print(f" 변형 합성: 원천 갈변 {len(srcs)}개 (긴 변 {SYNTH2_SRC_MAX_PX}px 미만) → 갈변 없는 Train {len(targets)}장 중 {SYNTH2_IMAGES}장에 {SYNTH2_PER_IMAGE}개씩")
 
-    def variant(patch):
-        """반점 하나를 다른 개체처럼: 크기 · 찌그러뜨림 · 회전 · 색 · 번짐. 반환 (RGB, alpha 0~1, 박스 w, h)"""
-        ph, pw = patch.shape[:2]
-        target = rng.uniform(*SYNTH2_SIZE_PX) * 1.25                      # 둘레 포함 크기
-        s = target / max(ph, pw)
-        sx, sy = s * rng.uniform(0.75, 1.3), s * rng.uniform(0.75, 1.3)   # 가로세로 따로 → 모양 변형
-        p = cv2.resize(patch, (max(6, round(pw * sx)), max(6, round(ph * sy))), interpolation=cv2.INTER_AREA)
-        ph, pw = p.shape[:2]
-        ang, shear = rng.uniform(0, 360), rng.uniform(-0.25, 0.25)
-        M = cv2.getRotationMatrix2D((pw / 2, ph / 2), ang, 1.0)
-        M[0, 1] += shear
-        cos, sin = abs(M[0, 0]), abs(M[0, 1])
-        nw, nh = int(ph * sin + pw * cos) + 2, int(ph * cos + pw * sin) + 2
-        M[0, 2] += nw / 2 - pw / 2
-        M[1, 2] += nh / 2 - ph / 2
-        p = cv2.warpAffine(p, M, (nw, nh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-        # 반점 픽셀만 붙인다 (네모 · 원판 자국 방지): 패치 둘레(배추) 밝기보다 어두운 픽셀 = 반점, 경계는 살짝만 부드럽게
-        L = cv2.cvtColor(p, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
-        ring = np.concatenate([L[:2].ravel(), L[-2:].ravel(), L[:, :2].ravel(), L[:, -2:].ravel()])
-        a = np.clip((np.median(ring) - L - 10) / 25, 0, 1)
-        core = np.zeros((nh, nw), np.float32)
-        cv2.ellipse(core, (nw // 2, nh // 2), (max(2, int(nw * 0.45)), max(2, int(nh * 0.45))), 0, 0, 360, 1.0, -1)
-        a = cv2.GaussianBlur(a * core, (0, 0), 0.6)
-        hsv = cv2.cvtColor(p, cv2.COLOR_RGB2HSV).astype(np.float32)
-        hsv[..., 0] = (hsv[..., 0] + rng.uniform(-4, 4)) % 180             # 갈색 범위 안에서 색조
-        hsv[..., 1] *= rng.uniform(0.8, 1.3)
-        hsv[..., 2] *= rng.uniform(0.7, 1.05)                              # 진하게 쪽으로 (Val 반점은 진한 갈색)
-        p = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2RGB)
-        if rng.random() < 0.25:
-            p = cv2.GaussianBlur(p, (0, 0), rng.uniform(0.3, 0.7))         # 가끔 초점 흐림
-        ys, xs = np.where(a > 0.3)
-        if len(xs) < 6:
-            return None   # 둘레보다 어두운 픽셀이 거의 없음 → 다른 원천으로
-        cx, cy = (xs.max() + xs.min()) / 2, (ys.max() + ys.min()) / 2
-        return p, a, float(xs.max() - xs.min() + 3), float(ys.max() - ys.min() + 3), cx, cy
-
-    pasted = 0
-    for lp in rng.sample(targets, SYNTH2_IMAGES):
-        im = np.asarray(Image.open(paths.yolo_dir / "images" / "train" / f"{lp.stem}.jpg").convert("RGB")).astype(np.float32)
-        H, W = im.shape[:2]
-        sat = cv2.cvtColor(im.astype(np.uint8), cv2.COLOR_RGB2HSV)[..., 1]
-        rows = _read_labels(lp)
-        taken = [(float(r[1]) * W, float(r[2]) * H, float(r[3]) * W / 2 + 40, float(r[4]) * H / 2 + 40) for r in rows]
-        new = []
-        for _ in range(SYNTH2_PER_IMAGE):
-            v = None
-            while v is None:
-                v = variant(srcs[int(nrng.integers(len(srcs)))][0])
-            p, a, bw, bh, ox, oy = v
-            ph, pw = p.shape[:2]
-            for _try in range(200):
-                x, y = rng.randint(int(W * 0.05), int(W * 0.95) - pw), rng.randint(int(H * 0.05), int(H * 0.95) - ph)
-                mx, my = x + pw / 2, y + ph / 2
-                if sat[max(0, int(my) - 60):int(my) + 60, max(0, int(mx) - 60):int(mx) + 60].mean() < 60:   # 배추 위만
-                    continue
-                if any(abs(mx - tx) < tw + pw / 2 and abs(my - ty) < th + ph / 2 for tx, ty, tw, th in taken):
-                    continue
-                im[y:y + ph, x:x + pw] = im[y:y + ph, x:x + pw] * (1 - a[..., None]) + p.astype(np.float32) * a[..., None]
-                new.append(f"5 {(x + ox) / W:.6f} {(y + oy) / H:.6f} {bw / W:.6f} {bh / H:.6f}")   # 박스 = 실제로 붙은 반점 픽셀
-                taken.append((mx, my, pw / 2 + 40, ph / 2 + 40))
-                pasted += 1
-                break
-        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(out_img / f"{lp.stem}_r5sp.jpg", quality=95)
-        (out_lbl / f"{lp.stem}_r5sp.txt").write_text("\n".join([" ".join(r) for r in rows] + new) + "\n", encoding="utf-8")
+    if SYNTH2_IMAGES <= len(targets):
+        picks = [(lp, "") for lp in rng.sample(targets, SYNTH2_IMAGES)]
+    else:   # 갈변 없는 사진보다 많이 만들 때: 사진을 돌려 쓰되 바퀴마다 다른 반점 · 다른 자리 (이름 끝 번호로 구분)
+        picks, k = [], 0
+        while len(picks) < SYNTH2_IMAGES:
+            picks += [(lp, str(k) if k else "") for lp in rng.sample(targets, len(targets))]
+            k += 1
+        picks = picks[:SYNTH2_IMAGES]
+    from src import synth_v6
+    cfg = dict(yolo_dir=paths.yolo_dir, out_img=out_img, out_lbl=out_lbl, per_image=SYNTH2_PER_IMAGE, size_px=SYNTH2_SIZE_PX)
+    if SYNTH2_IMAGES <= len(targets):   # 기존 방식 (150 · 300장 등): 난수 하나로 차례대로 → 예전과 같은 사진
+        pasted = sum(synth_v6.paste_spots(lp, rep_no, srcs, rng, nrng, **cfg) for lp, rep_no in picks)
+    else:                               # 많이 만들 때: 사진마다 난수를 따로 두고 여러 프로세스로 (몇 개로 나눠도 같은 결과)
+        pasted = synth_v6.paste_spots_parallel(picks, srcs, SYNTH2_SEED, SYNTH2_WORKERS, **cfg)
     done.write_text(f"sources {len(srcs)} pasted {pasted}\n", encoding="utf-8")
     print(f" 변형 합성 완료: 사진 {SYNTH2_IMAGES}장 · 반점 {pasted}개 → {rel(out_img)}")
     return sorted(out_img.glob("*.jpg"))

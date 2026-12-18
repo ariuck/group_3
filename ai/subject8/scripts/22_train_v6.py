@@ -19,6 +19,10 @@
   exp110 ~ 114                   : exp105 ~ 109 와 같되 box 손실 7.5 → 10 — 강동연
   exp115 ~ 119                   : exp105 ~ 109 와 같되 갈변(Class 5) 분류 손실 가중치 3 — 강동연
   exp200 · 201 · 202             : B + 변형 반점 합성(배추 없는 사진 제외) + G17 이물을 배추 위에 합성, seed 123 · 7 · 42   — 석범 (번호 구간은 팀 확인 전)
+  exp212                         : exp200 에서 실제 사진 + 변형 반점 합성 3000장(지금의 20배, 배추 없는 사진 제외)으로 10 epoch 마무리 — 석범
+  exp213                         : exp200 에서 학습 중 즉석 합성(반점 3 + G17 이물 2, 사진마다 매번 새로) · 실제 사진 45번 반복 · 정상 사진 약 10% — 석범
+  exp214                         : exp200 에서 실제 사진 + 정상 김치 사진(이물을 깨끗한 배추로 덮은 것) 10% 로 10 epoch 마무리 — 석범
+  exp203 ~ 211                   : exp200 ~ 202 를 exp100 ~ 114 와 같은 세 조건으로 10 epoch 마무리 (실제만 203~205 · 합성 50장 206~208 · box 10 209~211) — 석범
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
   학습 전에 RUNS 에 항목을 추가해 main 에 먼저 올리고(실행 이름에 _v6_ 포함), 결과를 올릴 때 같은 경로 파일이 main 에 없는지 확인한다.
@@ -193,8 +197,9 @@ def keep_synth(files, spec):
     n = (spec["data"] or {}).get("synth2_keep")
     if not n:
         return files
-    real = [f for f in files if "/synth2/" not in f]
-    synth = sorted(f for f in files if "/synth2/" in f)
+    is_synth = lambda f: "/synth2/" in f or "/synth3/" in f  # noqa: E731  (synth3 = 이물까지 붙인 사진)
+    real = [f for f in files if not is_synth(f)]
+    synth = sorted(f for f in files if is_synth(f))
     print(f" 합성 사진 {len(synth)}장 중 앞 {n}장만 남김 → 학습 목록 {len(real) + min(n, len(synth))}줄")
     return real + synth[:n]
 
@@ -211,9 +216,67 @@ for _key, _seed, _sfx, _pair in [("exp200", 123, "_seed123", "exp072_v6_cp2_seed
         "note": f"반점을 배추 없는 {NO_CABBAGE_GROUP} 사진에는 붙이지 않고, {NO_CABBAGE_GROUP} 이물을 오려 같은 합성 사진의 배추 위에 붙임. seed {_seed}."}
 
 
+# ── 2026-12-17 추가: exp200~202 마무리 ──
+# exp072~076 은 마무리 3가지(exp100~114)를 거쳐 가중치 평균(soup3)까지 했지만 exp200~202 는 아직이라 같은 세 조건으로 마무리한다.
+#   합성 50장은 시작 모델이 본 이물 합성 사진(synth3) 150장 중 앞 50장이다.
+_CP3 = [("exp200_v6_cp3_seed123", 123, "_seed123"), ("exp201_v6_cp3_seed7", 7, "_seed7"), ("exp202_v6_cp3", 42, "")]
+for _n, (_tag, _keep, _box, _what) in enumerate([("ftreal", None, None, "실제 사진만"), ("ftsyn50", 50, None, "실제 사진 + 합성 50장"),
+                                                 ("ftsyn50_box10", 50, 10.0, "실제 사진 + 합성 50장, box 손실 10")]):
+    for _j, (_src, _seed, _sfx) in enumerate(_CP3):
+        _key = f"exp{203 + 3 * _n + _j}"
+        RUNS[_key] = {
+            "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                       "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed, **({"box": _box} if _box else {})},
+            "data": {"synth2": True, "objects": True, "synth2_keep": _keep} if _keep else None,
+            "run_name": f"{_key}_v6_cp3_{_tag}{_sfx}", "finetune": True,
+            "title": f"kimchi_v6 {_key} (exp200 계열 → {_what} 10 epoch 마무리)", "compare": f"{_src} (시작 모델, 같은 seed)",
+            "note": f"{_src} Weight 에서 시작해 v6 Train {_what}으로 10 epoch 이어 학습 (lr0 0.0002, warmup 없음). seed {_seed}."}
+
+# 합성 양 늘리기: 팀 기록(75 · 150 · 300장)에서는 양에 따른 차이가 seed 흔들림 안이었다. 훨씬 많이(3000장 = 반점 9000개) 넣으면 갈변이
+#   오르는지, 같은 시작 모델의 exp203(합성 없음) · exp206(합성 50장)과 비교한다. 반점은 배추 없는 사진(G17)에 붙이지 않는다.
+RUNS["exp212"] = {
+    "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / "exp200_v6_cp3_seed123.pt"),
+               "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": 123},
+    "data": {"synth2": True, "synth2_images": 3000, "exclude_no_cabbage": True}, "run_name": "exp212_v6_cp3_ftsyn3000_seed123",
+    "finetune": True, "title": "kimchi_v6 exp212 (exp200 → 실제 사진 + 변형 반점 합성 3000장 10 epoch 마무리)",
+    "compare": "exp203 (합성 없이 마무리) · exp206 (합성 50장) — 같은 시작 모델 exp200_v6_cp3_seed123",
+    "note": "exp200_v6_cp3_seed123 Weight 에서 시작해 v6 Train 실제 사진 659장 + 변형 반점 합성 3000장(반점 3개씩, 배추 없는 G17 제외)으로 "
+            "10 epoch 이어 학습 (lr0 0.0002, warmup 없음). seed 123."}
+
+# 합성 많이: 30000장을 미리 만들면 이 PC 에서 9시간 넘게(사진 읽기 · 저장) 걸려서, 학습 중 사진을 불러올 때마다 그 자리에서 붙인다
+#   (src/online_synth.py). 학습 목록 = 실제 사진 659장 × 45번 + 정상 김치 사진 약 10%. 배추가 있고 갈변이 없는 사진은 90% 확률로
+#   반점 3개 + G17 이물 2개(잎/종이 1 + 플라스틱·가지·벌레 중 1)를 붙인다 → epoch 마다 약 1.8만 장, 10 epoch 동안 서로 다른 합성 약 18만 장.
+#   나머지(갈변이 있는 사진 · G17 · 정상 사진 · 10%)는 실제 그대로라 다른 Class 의 실제 사진 비율도 지킨다.
+RUNS["exp213"] = {**RUNS["exp212"], "data": {"online": {"prob": 0.9, "spots": 3, "objects": True}, "real_repeat": 45, "normal_count": 3300},
+                  "run_name": "exp213_v6_cp3_ftonline_seed123",
+                  "title": "kimchi_v6 exp213 (exp200 → 학습 중 즉석 합성 + 정상 김치 사진, 10 epoch 마무리)",
+                  "compare": "exp203 (합성 없음) · exp206 (합성 50장) · exp212 (미리 만든 합성 3000장) · exp214 (정상 사진만) — 같은 시작 모델 exp200_v6_cp3_seed123",
+                  "note": "exp200_v6_cp3_seed123 Weight 에서 시작해 v6 Train 실제 사진 659장 × 45번 + 정상 김치 사진 3300줄로 10 epoch 이어 학습 "
+                          "(lr0 0.0002, warmup 없음). 배추가 있고 갈변이 없는 사진은 불러올 때마다 90% 확률로 반점 3개 + G17 이물 2개를 즉석 합성. seed 123."}
+# 정상 김치 사진: Train 659장은 모두 이물이 있는 사진이라 깨끗한 배추만 있는 사진(배경 사진)이 없다. 이물 박스를 같은 사진의
+#   깨끗한 배추 조각으로 덮은 원본 크기 사진을 학습 목록의 약 10%(Ultralytics 권장 배경 비율 0~10%) 넣어 오검출이 주는지 본다.
+NORMAL_DIR = PROJECT_ROOT / "data" / "yolo_v6_normal"
+NORMAL_VARIANTS = 4
+RUNS["exp214"] = {
+    "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / "exp200_v6_cp3_seed123.pt"),
+               "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": 123},
+    "data": {"normal_count": 73}, "run_name": "exp214_v6_cp3_ftnormal_seed123", "finetune": True,
+    "title": "kimchi_v6 exp214 (exp200 → 실제 사진 + 정상 김치 사진 10% 10 epoch 마무리)",
+    "compare": "exp203 (실제 사진만, 같은 시작 모델 exp200_v6_cp3_seed123 · 같은 seed)",
+    "note": "exp200_v6_cp3_seed123 Weight 에서 시작해 v6 Train 실제 사진 659장 + 정상 김치 사진 73장(이물을 같은 사진의 깨끗한 배추로 덮음, "
+            "빈 라벨)으로 10 epoch 이어 학습 (lr0 0.0002, warmup 없음). seed 123."}
+
+
 def no_cabbage_stems():
     man = pd.read_csv(MAN / "train_v6.csv", encoding="utf-8-sig")
     return frozenset(Path(n).stem for n in man.loc[man["capture_group"] == NO_CABBAGE_GROUP, "이미지 파일명"])
+
+
+def make_normal():
+    """정상 김치 사진 (배추가 있는 Train 사진마다 NORMAL_VARIANTS 장, 빈 라벨). 이미 있으면 그대로"""
+    man = pd.read_csv(MAN / "train_v6.csv", encoding="utf-8-sig")
+    stems = frozenset(Path(n).stem for n in man.loc[man["capture_group"] != NO_CABBAGE_GROUP, "이미지 파일명"])
+    return synth_v6.erase_objects(YOLO_DIR, stems, NORMAL_DIR, NORMAL_VARIANTS)
 
 
 def make_data_yaml(run_name, data):
@@ -221,20 +284,36 @@ def make_data_yaml(run_name, data):
     out = v5.r4_data_yaml(run_name, data)
     if data.get("objects"):
         base = v5.make_synth2()
-        made = synth_v6.paste_objects(YOLO_DIR, no_cabbage_stems(), base, v5.R4_DIR / "synth3")
+        made = synth_v6.paste_objects(YOLO_DIR, no_cabbage_stems(), base, v5.R4_DIR / "synth3",
+                                      workers=v5.SYNTH2_WORKERS if len(base) > 1000 else 1)   # 많을 때만 여러 프로세스
         drop = {str(p.resolve()) for p in base}
         lst = v5.R4_DIR / f"train_{run_name}.txt"
         files = [f for f in lst.read_text(encoding="utf-8").splitlines() if f and f not in drop]
         files += [str(p.resolve()) for p in made]
         lst.write_text("\n".join(files) + "\n", encoding="utf-8")
         print(f" 이물 합성 사진으로 교체 → 학습 목록 {len(files)}줄")
+    if data.get("real_repeat", 1) > 1:
+        lst = v5.R4_DIR / f"train_{run_name}.txt"
+        files = lst.read_text(encoding="utf-8").splitlines()
+        real = [f for f in files if f and "/synth" not in f]
+        files += real * (data["real_repeat"] - 1)
+        lst.write_text("\n".join(files) + "\n", encoding="utf-8")
+        print(f" 실제 사진 {len(real)}장 × {data['real_repeat']}번 → 학습 목록 {len(files)}줄")
+    if data.get("normal_count"):
+        import random
+        pool, n = [str(p.resolve()) for p in make_normal()], data["normal_count"]
+        pick = random.Random(0).sample(pool, n) if n <= len(pool) else pool * (n // len(pool)) + random.Random(0).sample(pool, n % len(pool))
+        lst = v5.R4_DIR / f"train_{run_name}.txt"
+        files = lst.read_text(encoding="utf-8").splitlines() + pick
+        lst.write_text("\n".join(f for f in files if f) + "\n", encoding="utf-8")
+        print(f" 정상 김치 사진 {len(pool)}장 중 {n}줄 추가 → 학습 목록 {len([f for f in files if f])}줄")
     return out
 
 
 @contextmanager
 def synth_setting(spec):
     """합성 조건이 기본(150장 · 제외 없음)과 다르면 생성 폴더와 조건을 이 실행 동안만 바꾼다."""
-    if (spec["data"] or {}).get("objects"):
+    if (spec["data"] or {}).get("objects") and not (spec["data"] or {}).get("synth2_images"):
         old = (v5.R4_DIR, v5.SYNTH2_EXCLUDE)
         v5.R4_DIR, v5.SYNTH2_EXCLUDE = PROJECT_ROOT / "data" / "yolo_v6_aug_obj", no_cabbage_stems()
         try:
@@ -246,12 +325,15 @@ def synth_setting(spec):
     if not n or n == v5.SYNTH2_IMAGES:
         yield
         return
-    old = (v5.R4_DIR, v5.SYNTH2_IMAGES)
-    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_x{n // old[1]}", n
+    old = (v5.R4_DIR, v5.SYNTH2_IMAGES, v5.SYNTH2_EXCLUDE)
+    nog17 = (spec["data"] or {}).get("exclude_no_cabbage") or (spec["data"] or {}).get("objects")
+    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_x{n // old[1]}{'_nog17' if nog17 else ''}", n
+    if nog17:
+        v5.SYNTH2_EXCLUDE = no_cabbage_stems()
     try:
         yield
     finally:
-        v5.R4_DIR, v5.SYNTH2_IMAGES = old
+        v5.R4_DIR, v5.SYNTH2_IMAGES, v5.SYNTH2_EXCLUDE = old
 
 
 def precheck():
@@ -287,12 +369,62 @@ def refit_yaml(spec, run_name):
     return out
 
 
-def train_one(key, refit=False):
-    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]):
-        return _train_one(key, refit)
+@contextmanager
+def online_synth_setting(spec):
+    """data.online 이 있으면 이 실행 동안만 학습용 데이터셋을 즉석 합성 데이터셋으로 바꾼다 (Validation 은 그대로)."""
+    opts = (spec["data"] or {}).get("online")
+    if not opts:
+        yield
+        return
+    from ultralytics.models.yolo.detect import train as det_train
+    from src.online_synth import OnlineSynth, SynthYOLODataset
+    synth = OnlineSynth(YOLO_DIR, no_cabbage_stems(), **opts)
+    print(f" 즉석 합성: 반점 원천 {len(synth.srcs)}개 · 이물 " + " · ".join(f"Class {c} {len(v)}개" for c, v in synth.objs.items()))
+    old = det_train.DetectionTrainer.build_dataset
+
+    def build_dataset(self, img_path, mode="train", batch=None):
+        ds = old(self, img_path, mode, batch)
+        if mode == "train":
+            ds.__class__, ds.synth = SynthYOLODataset, synth
+        return ds
+
+    det_train.DetectionTrainer.build_dataset = build_dataset
+    try:
+        yield
+    finally:
+        det_train.DetectionTrainer.build_dataset = old
 
 
-def _train_one(key, refit=False):
+def train_one(key, refit=False, resume=False):
+    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]), online_synth_setting(RUNS[key]):
+        return _train_one(key, refit, resume)
+
+
+def resume_detector(save_dir):
+    """멈춘 학습을 runs/<이름>/weights/last.pt 에서 이어 간다 (Ultralytics resume: epoch · 학습률 · optimizer 상태 그대로).
+    train_detector 와 같은 모양의 결과를 돌려준다. 걸린 시간은 results.csv 의 누적 시간이다."""
+    import csv as _csv
+    from datetime import datetime
+    import torch
+    from ultralytics import YOLO
+    from src.train_detector import pick_device
+    last = save_dir / "weights" / "last.pt"
+    if not last.is_file():
+        raise FileNotFoundError(f"이어 학습할 last.pt 가 없습니다: {last}")
+    start = datetime.now()
+    device = pick_device()
+    model = YOLO(str(last))
+    model.train(resume=True, device=device)
+    rows = list(_csv.DictReader((save_dir / "results.csv").open(encoding="utf-8")))
+    ck = torch.load(last, map_location="cpu", weights_only=False)
+    args = ck.get("train_args", {})
+    return {"save_dir": save_dir, "best": save_dir / "weights" / "best.pt", "last": last, "results_csv": save_dir / "results.csv",
+            "start": start, "end": datetime.now(), "seconds": round(float(rows[-1]["time"])) if rows else 0,
+            "optimizer": args.get("optimizer"), "lr0": args.get("lr0"), "device": device,
+            "gpu": torch.cuda.get_device_name(0) if device != "cpu" else "CPU"}
+
+
+def _train_one(key, refit=False, resume=False):
     spec = RUNS[key]
     cond = dict(v5.tb.BASELINE, **spec["change"])
     run_name = spec["run_name"] + ("_refit" if refit else "")
@@ -306,12 +438,19 @@ def _train_one(key, refit=False):
     print(" 조건: " + ", ".join(f"{k}={v}" for k, v in cond.items()))
     if refit:
         data_yaml = refit_yaml(spec, run_name)
+    elif resume:
+        data_yaml = v5.R4_DIR / f"{run_name}.yaml"            # 처음 학습 때 만든 목록을 그대로 쓴다
+        if not data_yaml.is_file():
+            raise FileNotFoundError(f"처음 학습 때의 data 설정이 없습니다: {data_yaml}")
     else:
         data_yaml = make_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
         if spec["data"] and spec["data"].get("synth2_keep"):
             lst = v5.R4_DIR / f"train_{run_name}.txt"
             lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec)) + "\n", encoding="utf-8")
-    result = train_detector(data_yaml=str(data_yaml), project=str(PROJECT_ROOT / "runs"), name=run_name, **cond)
+    if resume:
+        result = resume_detector(PROJECT_ROOT / "runs" / run_name)
+    else:
+        result = train_detector(data_yaml=str(data_yaml), project=str(PROJECT_ROOT / "runs"), name=run_name, **cond)
     checks = check_training(result)
     ok = all(passed for passed, _ in checks.values())
     if ok:
@@ -320,6 +459,8 @@ def _train_one(key, refit=False):
         checks["Weight 별도 보관"] = (weight.is_file(), f"`{rel(weight)}` (sha256 {sha256_short(weight)})")
     notes = ["Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 data/yolo_v6 train · val 이 manifests/*_v6.csv 와 같은지 확인했다.",
              "분할 기준: docs/project/kimchi_v6_split.md", f"비교 대상: {spec['compare']}.", spec["note"]]
+    if resume:
+        notes.insert(0, "학습이 중간에 멈춰(세션 종료) Ultralytics resume 으로 last.pt 에서 이어 학습했다. 즉석 합성은 이어 간 epoch 부터 다시 난수로 붙는다.")
     if refit:
         notes.insert(0, f"최종 재학습: {spec['run_name']} 과 같은 조건으로 Train 659 + Val 104장 학습. 보관 Weight = last.pt. "
                         "학습 중 Val 지표는 Val 을 학습한 뒤의 값이라 성능 판단에 쓰지 않는다.")
@@ -330,6 +471,13 @@ def _train_one(key, refit=False):
     if spec["data"] and spec["data"].get("objects"):
         notes.append(f"이물 합성: 위 사진마다 {NO_CABBAGE_GROUP} 이물 2개(잎/종이 1 + 다른 Class 1)를 배추 위에 붙임 "
                      f"(seed {synth_v6.OBJ_SEED}, `{rel(v5.R4_DIR)}/synth3`, Git 제외).")
+    if (spec["data"] or {}).get("online"):
+        o = spec["data"]["online"]
+        notes.append(f"즉석 합성 (src/online_synth.py): 배추가 있고 갈변이 없는 실제 사진을 불러올 때마다 {o['prob']:.0%} 확률로 반점 {o['spots']}개"
+                     + (" + G17 이물 2개" if o.get("objects") else "") + " 를 붙임 (epoch 마다 새로).")
+    if (spec["data"] or {}).get("normal_count"):
+        notes.append(f"정상 김치 사진 {spec['data']['normal_count']}줄 (이물을 같은 사진의 깨끗한 배추 조각으로 덮은 원본 크기 사진, 빈 라벨, "
+                     f"`{rel(NORMAL_DIR)}`, Git 제외).")
     if spec.get("browning_w"):
         notes.append(f"분류 손실 Class 가중치: 갈변(Class 5) {spec['browning_w']}, 나머지 1 (DetectionTrainer.set_class_weights 를 이 실행 동안만 바꿈).")
     if cond.get("transfer"):
@@ -364,6 +512,7 @@ def main():
     g.add_argument("--run", nargs="+", choices=list(RUNS), help="실험 학습 (Train 659장)")
     g.add_argument("--prepare", choices=[k for k, r in RUNS.items() if r["data"]], help="합성 사진 · 학습 목록만 만들기 (학습 없음)")
     g.add_argument("--refit", choices=list(RUNS), help="최종 조건 재학습 (Train 659 + Val 104장)")
+    g.add_argument("--resume", choices=list(RUNS), help="멈춘 실험 학습을 runs/<이름>/weights/last.pt 에서 이어 가기")
     args = ap.parse_args()
     precheck()
     print(f" Dataset {DATASET_VERSION}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
@@ -371,8 +520,8 @@ def main():
         with synth_setting(RUNS[args.prepare]):
             print(f" 준비 완료: {rel(make_data_yaml(RUNS[args.prepare]['run_name'], RUNS[args.prepare]['data']))}")
         return
-    for key in ([args.refit] if args.refit else args.run):
-        if not train_one(key, refit=bool(args.refit)):
+    for key in ([args.refit] if args.refit else [args.resume] if args.resume else args.run):
+        if not train_one(key, refit=bool(args.refit), resume=bool(args.resume)):
             sys.exit(1)
 
 

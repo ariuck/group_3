@@ -9,7 +9,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.fusion import average_weights, weighted_box_fusion  # noqa: E402
+from src.fusion import FLIPS, average_weights, flip_images, unflip_boxes, weighted_box_fusion  # noqa: E402
 
 
 def pred(*rows):
@@ -83,6 +83,23 @@ class WeightedBoxFusionTests(unittest.TestCase):
     def test_empty_and_max_det(self):
         self.assertEqual(weighted_box_fusion([pred(), pred()])[0].shape, (0, 4))
         self.assertEqual(len(weighted_box_fusion([pred(*[[i * 20, 0, i * 20 + 10, 10, .5, 0] for i in range(5)])], max_det=3)[0]), 3)
+
+
+class FlipTests(unittest.TestCase):
+    def test_box_returns_to_original_place(self):
+        # 사진 안 네모를 뒤집은 뒤, 뒤집힌 사진에서 찾은 좌표를 되돌리면 원래 자리여야 한다
+        img = torch.zeros(1, 3, 40, 60)
+        img[:, :, 5:12, 20:50] = 1
+        for f in FLIPS:
+            ys, xs = torch.nonzero(flip_images(img, f)[0, 0], as_tuple=True)
+            found = torch.tensor([[xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]]).float()
+            self.assertEqual(unflip_boxes(found, f, 40, 60).tolist(), [[20, 5, 50, 12]], f)
+            self.assertEqual(unflip_boxes(found.numpy(), f, 40, 60).tolist(), [[20, 5, 50, 12]], f)
+
+    def test_input_is_not_changed(self):
+        b = np.array([[1.0, 2, 3, 4]])
+        unflip_boxes(b, "hv", 10, 10)
+        self.assertEqual(b.tolist(), [[1, 2, 3, 4]])
 
 
 if __name__ == "__main__":

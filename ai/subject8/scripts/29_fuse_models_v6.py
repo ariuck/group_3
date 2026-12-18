@@ -8,6 +8,9 @@
     .venv/bin/python scripts/29_fuse_models_v6.py eval soup3_v6_seed1
     .venv/bin/python scripts/29_fuse_models_v6.py eval soup3_v6_seed42 soup3_v6_seed1 soup3_v6_seed2 [--method wbf|nms]
 
+    # 3) 뒤집기: 모델마다 사진을 원본 · 좌우 · 상하 · 둘 다 뒤집어 네 번 보고 합친다 (모델 1개에도 쓸 수 있다. 추론 4배)
+    .venv/bin/python scripts/29_fuse_models_v6.py eval soup3_v6_seed1 --flip
+
 다른 사람 브랜치에만 있는 Weight 는 EXTRA_WEIGHTS 폴더에 <실행>.pt 로 꺼내 두면 찾는다 (27_eval_tta_ensemble_v6.py 와 같은 방식).
 
 결과:
@@ -34,7 +37,7 @@ from ultralytics.models.yolo.detect import DetectionValidator  # noqa: E402
 from ultralytics.utils.metrics import ap_per_class, box_iou  # noqa: E402
 
 from src import registry  # noqa: E402
-from src.fusion import average_weights, weighted_box_fusion  # noqa: E402
+from src.fusion import FLIPS, average_weights, flip_images, unflip_boxes, weighted_box_fusion  # noqa: E402
 
 DATA_YAML = PROJECT_ROOT / "configs" / "dataset_v6.yaml"
 OUT_CSV = PROJECT_ROOT / "reports" / "06_browning" / "val_fusion_metrics.csv"
@@ -47,6 +50,15 @@ NMS_IOU = 0.7  # ultralytics val 기본값
 SOUPS = {f"soup3_v6_seed{s}": [f"exp{100 + i}_v6_cp2_ftreal{x}", f"exp{105 + i}_v6_cp2_ftsyn50{x}", f"exp{110 + i}_v6_cp2_ftsyn50_box10{x}"]
          for i, (s, x) in enumerate([(123, "_seed123"), (7, "_seed7"), (42, ""), (1, "_seed1"), (2, "_seed2")])}
 
+# exp200~202 (반점 합성 보완 + 이물 배추 위 합성) 를 같은 세 조건으로 마무리한 3개
+SOUPS.update({f"soup3_v6_cp3_seed{s}": [f"exp{203 + i}_v6_cp3_ftreal{x}", f"exp{206 + i}_v6_cp3_ftsyn50{x}", f"exp{209 + i}_v6_cp3_ftsyn50_box10{x}"]
+              for i, (s, x) in enumerate([(123, "_seed123"), (7, "_seed7"), (42, "")])})
+
+# exp200 seed123 에서 마무리한 것 전부: 위 3개 + 즉석 합성(exp213), + 합성 3000장(exp212)
+SOUPS["soup4_v6_cp3_seed123"] = ["exp203_v6_cp3_ftreal_seed123", "exp206_v6_cp3_ftsyn50_seed123", "exp209_v6_cp3_ftsyn50_box10_seed123",
+                                 "exp213_v6_cp3_ftonline_seed123"]
+SOUPS["soup5_v6_cp3_seed123"] = SOUPS["soup4_v6_cp3_seed123"] + ["exp212_v6_cp3_ftsyn3000_seed123"]
+
 
 def find_weight(run):
     extra = os.environ.get("EXTRA_WEIGHTS")
@@ -57,6 +69,20 @@ def find_weight(run):
 
 class CaptureValidator(DetectionValidator):
     """채점은 그대로 하면서 사진마다 예측과 정답을 남긴다"""
+
+    flip = "none"
+
+    def preprocess(self, batch):
+        batch = super().preprocess(batch)
+        batch["img"] = flip_images(batch["img"], self.flip)
+        self.hw = batch["img"].shape[2:]
+        return batch
+
+    def postprocess(self, preds):
+        out = super().postprocess(preds)
+        for o in out:
+            o["bboxes"] = unflip_boxes(o["bboxes"], self.flip, *self.hw)
+        return out
 
     def init_metrics(self, model):
         super().init_metrics(model)
@@ -70,12 +96,26 @@ class CaptureValidator(DetectionValidator):
         super().update_metrics(preds, batch)
 
 
-def predict_val(run):
-    """→ {사진: (예측, 정답)}, Class 이름, 추론 시간(ms/장), 채점기"""
+CACHE_DIR = PROJECT_ROOT / "runs" / "eval" / "fuse_cache"   # 모델 · 뒤집기별 Val 예측 (Weight 크기 · 시각이 바뀌면 다시 계산)
+
+
+def predict_val(run, flip="none"):
+    """→ {사진: (예측, 정답)}, Class 이름, 추론 시간(ms/장), 채점기. 같은 Weight · 뒤집기는 캐시에서 읽는다."""
+    w = find_weight(run)
+    st = w.stat()
+    cache = CACHE_DIR / f"{run}_{flip}_{st.st_size}_{int(st.st_mtime)}.pt"
+    if cache.is_file():
+        c = torch.load(cache, weights_only=False)
+        v = CaptureValidator(args=dict(data=str(DATA_YAML), split="val", iou=NMS_IOU))   # 맞추기(match_predictions)에만 쓴다
+        return c["captured"], c["names"], c["ms"], v
     v = CaptureValidator(args=dict(data=str(DATA_YAML), split="val", imgsz=IMGSZ, batch=1, rect=False, iou=NMS_IOU, plots=False,
                                    verbose=False, project=str(PROJECT_ROOT / "runs" / "eval"), name=f"fuse_{run}", exist_ok=True))
-    v(model=str(find_weight(run)))
-    return v.captured, v.names, sum(v.metrics.speed[k] for k in ("preprocess", "inference", "postprocess")), v
+    v.flip = flip
+    v(model=str(w))
+    ms = sum(v.metrics.speed[k] for k in ("preprocess", "inference", "postprocess"))
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    torch.save({"captured": v.captured, "names": v.names, "ms": ms}, cache)
+    return v.captured, v.names, ms, v
 
 
 def nms_merge(preds):
@@ -84,13 +124,13 @@ def nms_merge(preds):
     return b[keep].numpy(), c[keep].numpy(), cl[keep].numpy()
 
 
-def evaluate(runs, method):
+def evaluate(runs, method, flips=("none",)):
     caps, ms = [], 0.0
-    for r in runs:
-        cap, names, t, v = predict_val(r)
+    for r, f in ((r, f) for r in runs for f in flips):
+        cap, names, t, v = predict_val(r, f)
         caps.append(cap)
         ms += t
-    merge = None if len(runs) == 1 else weighted_box_fusion if method == "wbf" else nms_merge
+    merge = None if len(caps) == 1 else weighted_box_fusion if method == "wbf" else nms_merge
     tp, conf, cls, gts, fuse_s = [], [], [], [], 0.0
     for img, (pred, (gt_box, gt_cls)) in caps[0].items():
         if merge:
@@ -104,7 +144,7 @@ def evaluate(runs, method):
         tp.append(hit); conf.append(cf.numpy()); cls.append(cl.numpy()); gts.append(gt_cls.numpy())  # noqa: E702
     gts = np.concatenate(gts)
     p, r, _, ap, ids = ap_per_class(np.concatenate(tp), np.concatenate(conf), np.concatenate(cls), gts)[2:7]
-    base = {"models": "+".join(runs), "method": method if merge else "single", "n_models": len(runs), "imgsz": IMGSZ,
+    base = {"models": "+".join(runs), "method": (method if merge else "single") + (f"+flip{len(flips)}" if len(flips) > 1 else ""), "n_models": len(runs), "imgsz": IMGSZ,
             "images": len(caps[0]), "ms_per_image": round(ms + fuse_s / len(caps[0]) * 1000)}
     num = lambda x: round(float(x), 4)  # noqa: E731
     rows = [{**base, "class_id": "all", "class_name": "all", "instances": len(gts), "precision": num(p.mean()), "recall": num(r.mean()),
@@ -134,6 +174,7 @@ def main():
     e = sub.add_parser("eval", help="Val 104장 채점")
     e.add_argument("runs", nargs="+")
     e.add_argument("--method", choices=["wbf", "nms"], default="wbf", help="2개 이상일 때 박스를 합치는 방법")
+    e.add_argument("--flip", action="store_true", help="모델마다 네 방향(원본 · 좌우 · 상하 · 둘 다)으로 보고 합친다")
     args = ap.parse_args()
     if args.cmd == "average":
         for name in args.only:
@@ -146,7 +187,7 @@ def main():
         return
     if len(set(args.runs)) != len(args.runs):
         ap.error("같은 실행을 두 번 넣었습니다.")
-    rows = evaluate(args.runs, args.method)
+    rows = evaluate(args.runs, args.method, tuple(FLIPS) if args.flip else ("none",))
     save(rows)
     by = {r["class_id"]: r for r in rows}
     print(f"{rows[0]['method']} · {' + '.join(args.runs)}\n 전체 {by['all']['map50_95']:.4f} · 잎/종이 {by[0]['map50_95']:.4f} · "
