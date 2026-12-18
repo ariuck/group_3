@@ -48,7 +48,7 @@ flowchart LR
 
 - 서버가 먼저 떠 있어야 한다: 저장소 루트에서 `docker compose up -d` → `http://127.0.0.1:8000`.
 - 계정이 없으면 `docker compose exec django python manage.py createsuperuser` 로 관리자를 만든다 (`R` · `D` 폴더는 관리자 전용).
-- `I-01` 이미지 검사 접수는 Body 의 `file` 칸에서 **배추 사진을 직접 선택**해야 한다 (jpg/png, 20MB 이하).
+- `I-01` 이미지 검사 접수는 Body 의 `file` 칸에서 **배추 사진을 직접 선택**해야 한다 (JPEG/PNG/WEBP, 20MB 이하).
 - **Insomnia 계정으로 로그인했다면 `Local Vault` 프로젝트에 Import 한다.** `Cloud Sync` 프로젝트는 변수(비밀번호 포함)가 클라우드에 동기화된다.
 - **계정 · 토큰 값이 들어간 상태로 내보내거나(Export) 커밋하지 않는다.** 저장소의 JSON 은 값이 비어 있다. 다 쓴 뒤에는 `username` · `password` · 토큰 값을 지운다.
 

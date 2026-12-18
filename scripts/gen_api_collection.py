@@ -67,7 +67,8 @@ REFRESH_TESTS = status_test(200) + [
     'if (res.access) { pm.collectionVariables.set("access_token", res.access); }',
     'if (res.refresh) { pm.collectionVariables.set("refresh_token", res.refresh); }',
 ]
-UPLOAD_TESTS = status_test(202) + [
+UPLOAD_TESTS = [
+    'pm.test("접수 상태 코드 201 또는 202", function () { pm.expect(pm.response.code).to.be.oneOf([201, 202]); });',
     "const res = pm.response.json();",
     'if (res.job_id) { pm.collectionVariables.set("job_id", res.job_id); }',
 ]
@@ -107,7 +108,7 @@ UPLOAD_FORM = [
     {"key": "device_id", "value": "{{device_id}}", "type": "text"},
     {"key": "input_ref", "value": "api_client_upload.jpg", "type": "text"},
     {"key": "file", "type": "file", "src": [],
-     "description": "배추 사진(jpg/png, 20MB 이하)을 직접 선택"},
+     "description": "배추 사진(JPEG/PNG/WEBP, 20MB 이하)을 직접 선택"},
 ]
 
 PERIOD = [("from", "{{today}}", False), ("to", "{{today}}", False)]
@@ -146,7 +147,7 @@ line_items = [
 
 inspect_items = [
     req("I-01 이미지 검사 접수", "POST", "/api/v1/inspections/", formdata=UPLOAD_FORM,
-        desc="`file` 칸에서 배추 사진을 직접 고른다. 비동기 `202` + job_id (job_id 자동 저장).",
+        desc="`file` 칸에서 배추 사진을 직접 고른다. 비동기 `202`(동기 비교 모드 `201`) + job_id 자동 저장.",
         tests=UPLOAD_TESTS),
     req("I-05 작업 상태 조회", "GET", "/api/v1/jobs/{{job_id}}/",
         desc="PENDING → RUNNING → SUCCESS. SUCCESS 면 event_id 자동 저장.", tests=JOB_TESTS),
@@ -216,7 +217,7 @@ flow_items = [
         desc="토큰 · 담당 라인 자동 저장."),
     req("2. 내 정보 (A-05)", "GET", "/api/v1/auth/me/", tests=status_test(200)),
     req("3. 이미지 검사 접수 (I-01)", "POST", "/api/v1/inspections/", formdata=UPLOAD_FORM,
-        tests=UPLOAD_TESTS, desc="file 칸에서 배추 사진 선택 → `202` + job_id."),
+        tests=UPLOAD_TESTS, desc="file 칸에서 배추 사진 선택 → 비동기 `202`(동기 비교 모드 `201`) + job_id."),
     req("4. 작업 상태 조회 (I-05)", "GET", "/api/v1/jobs/{{job_id}}/", tests=JOB_TESTS,
         desc="SUCCESS 가 될 때까지 몇 초 간격으로 다시 Send."),
     req("5. 검사 결과 상세 (I-02)", "GET", "/api/v1/events/{{event_id}}/", tests=EVENT_DETAIL_TESTS),
