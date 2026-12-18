@@ -293,7 +293,7 @@ def synth_setting(spec):
     """합성 조건이 기본(150장 · 제외 없음)과 다르면 생성 폴더와 조건을 이 실행 동안만 바꾼다."""
     if (spec["data"] or {}).get("objects"):
         old = (v5.R4_DIR, v5.SYNTH2_EXCLUDE)
-        v5.R4_DIR, v5.SYNTH2_EXCLUDE = PROJECT_ROOT / "data" / "yolo_v6_aug_obj", no_cabbage_stems()
+        v5.R4_DIR, v5.SYNTH2_EXCLUDE = PROJECT_ROOT / "data" / f"yolo_{VER}_aug_obj", no_cabbage_stems()  # v6 는 예전과 같은 폴더
         try:
             yield
         finally:
@@ -328,6 +328,21 @@ for _v, _n in (("v7", 230), ("v8", 240)):
             "title": f"kimchi_{_v} exp{_n + 3 + _j} (실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{(107, 105, 106)[_j]} (v6 라벨) · exp{233 + _j} (v7 라벨), 같은 seed",
             "note": f"{_src} 에서 시작해 {_v} Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
+
+# kimchi_v8 + cp3 (김석범 exp200~202 방법: 반점 합성 보완 + 이물 배추 위 합성). KIMCHI_DATA=v8 로 실행. 번호 exp250 ~ 258 은 임시.
+#   exp250~252 기본 → exp253~255 마무리(실제 + 합성 50장 10ep) · 갈변 전담은 33번 exp256~258.
+for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+    _src = f"exp{250 + _j}_v8_cp3{_sfx}"
+    RUNS[f"exp{250 + _j}"] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True, "objects": True}, "run_name": _src,
+        "title": f"kimchi_v8 exp{250 + _j} (B + 반점 합성 보완 + 이물 배추 위 합성)", "compare": f"exp{240 + _j} (v8 cp2) · exp{(202, 200, 201)[_j]} (v6 cp3), 같은 seed",
+        "note": f"exp200~202 와 같은 합성 방법, 라벨만 kimchi_v8. seed {_seed}."}
+    RUNS[f"exp{253 + _j}"] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v8" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{253 + _j}_v8_cp3_ftsyn50{_sfx}", "finetune": True,
+        "title": f"kimchi_v8 exp{253 + _j} (cp3 에서 실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{243 + _j} (v8 cp2 마무리), 같은 seed",
+        "note": f"{_src} 에서 시작해 v8 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
 def precheck():
     """data/yolo_v6 의 train · val 이 manifests/<split>_v6.csv 와 정확히 같은지 확인한다."""
