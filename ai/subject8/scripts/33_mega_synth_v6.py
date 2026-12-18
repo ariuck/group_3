@@ -45,7 +45,16 @@ RUNS = {"exp220": ("exp220_v6_megasynth_seed42", "exp074_v6_cp2", 42),
         "exp248": ("exp248_v8_megasynth_seed7", "exp242_v8_cp2_seed7", 7),
         "exp256": ("exp256_v8_cp3_megasynth_seed42", "exp250_v8_cp3_seed42", 42),    # kimchi_v8 + cp3 시작 (번호 임시)
         "exp257": ("exp257_v8_cp3_megasynth_seed123", "exp251_v8_cp3_seed123", 123),
-        "exp258": ("exp258_v8_cp3_megasynth_seed7", "exp252_v8_cp3_seed7", 7)}
+        "exp258": ("exp258_v8_cp3_megasynth_seed7", "exp252_v8_cp3_seed7", 7),
+        # 주말 실험 (번호 임시): 1단계(매번 새 합성) 10 → 20 epoch
+        "exp260": ("exp260_v8_cp2_mega20_seed42", "exp240_v8_cp2_seed42", 42),
+        "exp261": ("exp261_v8_cp2_mega20_seed123", "exp241_v8_cp2_seed123", 123),
+        "exp262": ("exp262_v8_cp2_mega20_seed7", "exp242_v8_cp2_seed7", 7),
+        # 주말 실험: 80 epoch 기본 모델(exp263~265)에서 시작하는 갈변 전담
+        "exp269": ("exp269_v8_cp2ep80_megasynth_seed42", "exp263_v8_cp2_ep80_seed42", 42),
+        "exp270": ("exp270_v8_cp2ep80_megasynth_seed123", "exp264_v8_cp2_ep80_seed123", 123),
+        "exp271": ("exp271_v8_cp2ep80_megasynth_seed7", "exp265_v8_cp2_ep80_seed7", 7)}
+S1_EPOCHS = {"exp260": 20, "exp261": 20, "exp262": 20}   # 없으면 10
 
 
 def _one(job):
@@ -106,7 +115,7 @@ def train(keys):
             raise FileExistsError(weight)
         start = t31.registry.find_weight(src)
         # 1) 매번 새로 합성한 조각  2) 실제 조각(+ 기존 합성)으로 마무리
-        for tag, data, epochs, lr0, extra in (("_s1", OUT, 10, 0.0005, {"trainer": MegaTrainer, "close_mosaic": 2}), ("", t31.DATA, 10, 0.0002, {})):
+        for tag, data, epochs, lr0, extra in (("_s1", OUT, S1_EPOCHS.get(key, 10), 0.0005, {"trainer": MegaTrainer, "close_mosaic": 2}), ("", t31.DATA, 10, 0.0002, {})):
             cond = {**t31.t22.v5.tb.BASELINE, **t31.t22.v5._B, "model_name": str(start), "imgsz": T, "batch": 4,
                     "epochs": epochs, "lr0": lr0, "warmup_epochs": 0, "seed": seed, **extra}
             part = ROOT / "runs" / (run + tag) / "weights" / "last.pt"
