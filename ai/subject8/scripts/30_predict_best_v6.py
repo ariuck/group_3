@@ -1,9 +1,10 @@
-"""최고 성능 조합(여러 모델 × 네 방향 뒤집기 → WBF)으로 사진을 검사한다. 설정은 configs/best_model_v6*.yaml.
+"""최고 성능 조합(여러 모델 × 네 방향 뒤집기 → WBF, 갈변은 전담 모델)으로 사진을 검사한다. 설정은 configs/best_model_v8.yaml.
 
-    .venv/bin/python scripts/30_predict_best_v6.py predict 사진1.jpg 사진2.jpg [--config configs/best_model_v6.yaml]
-    .venv/bin/python scripts/30_predict_best_v6.py check-val [--config ...]     # Val 104장으로 채점 · Class 별 판정 기준 확인
+    .venv/bin/python scripts/30_predict_best_v6.py [--config configs/best_model_v8.yaml] predict 사진1.jpg 사진2.jpg
+    .venv/bin/python scripts/30_predict_best_v6.py check-val     # kimchi_v8 Val 104장으로 채점 · Class 별 판정 기준 확인
+    .venv/bin/python scripts/30_predict_best_v6.py --config configs/best_model_v6.yaml --data v6 check-val     # 갈변 교체 전 조합 · 이전 라벨
 
-check-val 은 29_fuse_models_v6.py eval --flip 과 같은 점수가 나와야 한다 (같은 전처리 · 같은 합치기, 좌표만 원본 크기).
+갈변 전담 모델이 없는 설정(best_model_v6.yaml)은 29_fuse_models_v6.py eval --flip 과 같은 점수가 나와야 한다 (좌표만 원본 크기).
 Frozen Test · Bridge Holdout 은 읽지 않는다.
 """
 import argparse
@@ -26,8 +27,8 @@ from ultralytics.utils.metrics import ap_per_class, box_iou  # noqa: E402
 
 from src.ensemble import EnsembleDetector  # noqa: E402
 
-DEFAULT_CONFIG = "configs/best_model_v6.yaml"
-VAL_DIR = PROJECT_ROOT / "data" / "yolo_v6"
+DEFAULT_CONFIG = "configs/best_model_v8.yaml"
+VAL_DIR = PROJECT_ROOT / "data" / "yolo_v8"   # --data v6 이면 data/yolo_v6
 
 
 def read_labels(path: Path, w: int, h: int):
@@ -39,6 +40,8 @@ def read_labels(path: Path, w: int, h: int):
 
 def check_val(det: EnsembleDetector):
     images = sorted((VAL_DIR / "images" / "val").glob("*.jpg"))
+    if not images:
+        sys.exit(f"{VAL_DIR.relative_to(PROJECT_ROOT)} 가 없습니다. v8 은 scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
     iouv = torch.linspace(0.5, 0.95, 10)
     matcher = type("M", (), {"iouv": iouv})()
     tp, conf, cls, gts, per_image, seconds = [], [], [], [], [], 0.0
@@ -80,11 +83,14 @@ def check_val(det: EnsembleDetector):
 def main():
     ap = argparse.ArgumentParser(description="최고 성능 조합으로 검사")
     ap.add_argument("--config", default=DEFAULT_CONFIG)
+    ap.add_argument("--data", choices=["v6", "v8"], default="v8", help="check-val 에 쓸 Val 라벨")
     sub = ap.add_subparsers(dest="cmd", required=True)
     pr = sub.add_parser("predict", help="사진 검사 → JSON")
     pr.add_argument("images", nargs="+")
     sub.add_parser("check-val", help="Val 104장 채점")
     args = ap.parse_args()
+    global VAL_DIR
+    VAL_DIR = PROJECT_ROOT / "data" / f"yolo_{args.data}"
     det = EnsembleDetector.from_config(args.config)
     if args.cmd == "check-val":
         check_val(det)

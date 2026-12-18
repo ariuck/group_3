@@ -1,0 +1,24 @@
+# 최고 성능 조합 (kimchi_v8 Val 기준, 2026-12-18). scripts/30_predict_best_v6.py · src/ensemble.py 가 읽는다
+# 갈변이 아닌 Class: 최신 계열 평균 모델 3개(soup3_v6_cp3 seed 3개 전부) × 네 방향 뒤집기 → WBF
+#   best_model_v6.yaml 의 8개와 점수가 같고(전체 0.8657 → 0.8659) 추론은 32번 → 12번이라 이쪽을 쓴다
+# 갈변(Class 5): 전담 모델 3개가 원본 1408 조각을 보고 → WBF. 위 3개의 갈변은 쓰지 않는다
+version: ens_v8     # AI 서버 응답의 model_version (DB AIModel 에 같은 이름으로 등록, 32자 이하)
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none, h, v, hv]
+wbf_iou: 0.7
+specialist:
+  class_id: 5
+  models:
+    - exp236_v7_megasynth_seed42
+    - exp237_v7_megasynth_seed123
+    - exp238_v7_megasynth_seed7
+  tile: 1408
+  merge_iou: 0.6    # 조각끼리 겹친 박스 (scripts/23_eval_tiles_v6.py MERGE_IOU)
+  wbf_iou: 0.7
+conf: 0.25          # 판정 기준 (WBF 는 신뢰도를 낮추므로 단일 모델 기준과 다르다)
+class_conf:
+  5: 0.35           # v8 Val: 갈변 박스 56/61 · 갈변 사진 45/48 찾음, 갈변 없는 사진 15/56 표시 (0.50 이면 48/61 · 39/48 · 1/56)

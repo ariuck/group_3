@@ -41,6 +41,7 @@ from src.fusion import FLIPS, average_weights, flip_images, unflip_boxes, weight
 
 DATA_YAML = PROJECT_ROOT / "configs" / "dataset_v6.yaml"
 OUT_CSV = PROJECT_ROOT / "reports" / "06_browning" / "val_fusion_metrics.csv"
+DATA_TAG = "v6"   # eval --data v8 이면 kimchi_v8 Val (갈변 61개) 로 채점하고 val_v8_fusion_metrics.csv 에 적는다
 FIELDS = ["models", "method", "n_models", "imgsz", "images", "class_id", "class_name", "instances",
           "precision", "recall", "map50", "map50_95", "ms_per_image"]
 IMGSZ = 2240
@@ -103,7 +104,7 @@ def predict_val(run, flip="none"):
     """→ {사진: (예측, 정답)}, Class 이름, 추론 시간(ms/장), 채점기. 같은 Weight · 뒤집기는 캐시에서 읽는다."""
     w = find_weight(run)
     st = w.stat()
-    cache = CACHE_DIR / f"{run}_{flip}_{st.st_size}_{int(st.st_mtime)}.pt"
+    cache = CACHE_DIR / f"{'' if DATA_TAG == 'v6' else DATA_TAG + '_'}{run}_{flip}_{st.st_size}_{int(st.st_mtime)}.pt"   # 정답이 들어 있어 데이터 버전별
     if cache.is_file():
         c = torch.load(cache, weights_only=False)
         v = CaptureValidator(args=dict(data=str(DATA_YAML), split="val", iou=NMS_IOU))   # 맞추기(match_predictions)에만 쓴다
@@ -175,7 +176,13 @@ def main():
     e.add_argument("runs", nargs="+")
     e.add_argument("--method", choices=["wbf", "nms"], default="wbf", help="2개 이상일 때 박스를 합치는 방법")
     e.add_argument("--flip", action="store_true", help="모델마다 네 방향(원본 · 좌우 · 상하 · 둘 다)으로 보고 합친다")
+    e.add_argument("--data", choices=["v6", "v8"], default="v6", help="채점할 Val 라벨 (v8: 작은 갈변까지 다시 라벨링, 갈변 15 → 61개)")
     args = ap.parse_args()
+    if getattr(args, "data", "v6") != "v6":
+        global DATA_YAML, OUT_CSV, DATA_TAG
+        DATA_TAG = args.data
+        DATA_YAML = PROJECT_ROOT / "configs" / f"dataset_{args.data}.yaml"
+        OUT_CSV = OUT_CSV.with_name(f"val_{args.data}_fusion_metrics.csv")
     if args.cmd == "average":
         for name in args.only:
             out = registry.weight_path(name)
