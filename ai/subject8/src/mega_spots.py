@@ -7,6 +7,7 @@
   streak  결을 따라 번진 얼룩 (Train 중간 갈변의 모양)
 헷갈리는 것 (라벨 없음): 같은 모양의 초록 조각 · 흐린 그림자. 모양만 보고 갈변이라고 하지 않게 한다.
 """
+import os
 from pathlib import Path
 
 import cv2
@@ -15,6 +16,14 @@ import numpy as np
 from src.normal_crops import H, W, overlaps, read_boxes
 
 KINDS, KIND_P = ("patch", "shred", "stroke", "streak"), (0.25, 0.2, 0.4, 0.15)
+# mix: Train 작은 갈변 두 개를 휜 경계로 반씩 잘라 합친다 (새 모양 · 새 무늬). MEGA_MIX=확률 로 켤 때만 (기본 꺼짐)
+
+
+def _kinds():
+    mix = float(os.environ.get("MEGA_MIX", 0) or 0)
+    if mix <= 0:
+        return KINDS, KIND_P
+    return KINDS + ("mix",), tuple(p * (1 - mix) for p in KIND_P) + (mix,)
 BOX_PAD = (2, 5)   # 사람이 그린 박스처럼 반점보다 조금 넓게 (원본 px)
 
 
@@ -82,29 +91,50 @@ def _stain_mask(rng, s):
     return cv2.warpAffine(a, cv2.getRotationMatrix2D((n / 2, n / 2), rng.uniform(0, 360), 1), (n, n))
 
 
+def _patch(rng, src, s):
+    """Train 작은 갈변 하나를 크기 · 찌그러짐 · 회전을 바꿔 → (색, alpha)"""
+    p = src.small[rng.integers(len(src.small))]
+    f = s / max(p.shape[:2])
+    p = cv2.resize(p, (max(6, int(p.shape[1] * f * rng.uniform(0.75, 1.2))), max(6, int(p.shape[0] * f * rng.uniform(0.75, 1.2)))),
+                   interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_CUBIC)
+    h, w = p.shape[:2]
+    n = int(np.hypot(h, w)) + 2
+    M = cv2.getRotationMatrix2D((w / 2, h / 2), rng.uniform(0, 360), 1)
+    M[:, 2] += [(n - w) / 2, (n - h) / 2]
+    color = cv2.warpAffine(p, M, (n, n), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    L = cv2.cvtColor(color.clip(0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    ring = np.concatenate([L[:2].ravel(), L[-2:].ravel(), L[:, :2].ravel(), L[:, -2:].ravel()])
+    a = np.clip((np.median(ring) - L - 10) / 25, 0, 1)
+    core = np.zeros((n, n), np.float32)
+    cv2.ellipse(core, (n // 2, n // 2), (max(3, int(w * 0.47)), max(3, int(h * 0.47))), -0.0, 0, 360, 1.0, -1)
+    return color, a * core
+
+
+def _mix(rng, src, s):
+    """작은 갈변 두 개를 같은 크기로 맞춰 휜 경계로 반씩 합친다 → (색, alpha)"""
+    (c1, a1), (c2, a2) = _patch(rng, src, s), _patch(rng, src, s)
+    n = max(a1.shape[0], a2.shape[0])
+    c1, a1 = cv2.resize(c1, (n, n)), cv2.resize(a1, (n, n))
+    c2, a2 = cv2.resize(c2, (n, n)), cv2.resize(a2, (n, n))
+    yy, xx = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    t = rng.uniform(0, 2 * np.pi)
+    d = xx * np.cos(t) + yy * np.sin(t) + rng.uniform(-0.3, 0.3) + (_smooth_noise(rng, n, n, max(3, n // 4)) - 0.5) * 0.8
+    m = np.clip(d * n / rng.uniform(4, 12) + 0.5, 0, 1)[..., None]   # 휜 경계, 폭 몇 px 로 부드럽게
+    return c1 * m + c2 * (1 - m), a1 * m[..., 0] + a2 * (1 - m[..., 0])
+
+
 def make_spot(rng, src):
     """→ (색 BGR float, alpha 0~1). 긴 변 12~150px (원본 px), 작은 것이 많게"""
-    kind = rng.choice(KINDS, p=KIND_P)
-    lo, hi = (40, 150) if kind == "streak" else (14, 90) if kind in ("patch", "shred") else (12, 60)
+    kinds, probs = _kinds()
+    kind = rng.choice(kinds, p=probs)
+    lo, hi = (40, 150) if kind == "streak" else (14, 90) if kind in ("patch", "shred", "mix") else (12, 60)
     s = int(round(np.exp(rng.uniform(np.log(lo), np.log(hi)))))
     c = src.colors[rng.integers(len(src.colors))]
     color = np.ones((2 * s, 2 * s, 3), np.float32) * c
     if kind == "patch":
-        p = src.small[rng.integers(len(src.small))]
-        f = s / max(p.shape[:2])
-        p = cv2.resize(p, (max(6, int(p.shape[1] * f * rng.uniform(0.75, 1.2))), max(6, int(p.shape[0] * f * rng.uniform(0.75, 1.2)))),
-                       interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_CUBIC)
-        h, w = p.shape[:2]
-        n = int(np.hypot(h, w)) + 2
-        M = cv2.getRotationMatrix2D((w / 2, h / 2), rng.uniform(0, 360), 1)
-        M[:, 2] += [(n - w) / 2, (n - h) / 2]
-        color = cv2.warpAffine(p, M, (n, n), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
-        L = cv2.cvtColor(color.clip(0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
-        ring = np.concatenate([L[:2].ravel(), L[-2:].ravel(), L[:, :2].ravel(), L[:, -2:].ravel()])
-        a = np.clip((np.median(ring) - L - 10) / 25, 0, 1)
-        core = np.zeros((n, n), np.float32)
-        cv2.ellipse(core, (n // 2, n // 2), (max(3, int(w * 0.47)), max(3, int(h * 0.47))), -0.0, 0, 360, 1.0, -1)
-        a *= core
+        color, a = _patch(rng, src, s)
+    elif kind == "mix":
+        color, a = _mix(rng, src, s)
     elif kind == "shred":
         p = src.big[rng.integers(len(src.big))]
         k = int(min(min(p.shape[:2]), s * rng.uniform(1, 2.5)))
