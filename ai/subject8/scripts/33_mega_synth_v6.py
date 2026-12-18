@@ -39,7 +39,10 @@ RUNS = {"exp220": ("exp220_v6_megasynth_seed42", "exp074_v6_cp2", 42),
         "exp222": ("exp222_v6_megasynth_seed7", "exp073_v6_cp2_seed7", 7),
         "exp236": ("exp236_v7_megasynth_seed42", "exp230_v7_cp2_seed42", 42),       # kimchi_v7: KIMCHI_DATA=v7 로 실행
         "exp237": ("exp237_v7_megasynth_seed123", "exp231_v7_cp2_seed123", 123),
-        "exp238": ("exp238_v7_megasynth_seed7", "exp232_v7_cp2_seed7", 7)}
+        "exp238": ("exp238_v7_megasynth_seed7", "exp232_v7_cp2_seed7", 7),
+        "exp246": ("exp246_v8_megasynth_seed42", "exp240_v8_cp2_seed42", 42),       # kimchi_v8: KIMCHI_DATA=v8 로 실행 (번호 임시)
+        "exp247": ("exp247_v8_megasynth_seed123", "exp241_v8_cp2_seed123", 123),
+        "exp248": ("exp248_v8_megasynth_seed7", "exp242_v8_cp2_seed7", 7)}
 
 
 def _one(job):

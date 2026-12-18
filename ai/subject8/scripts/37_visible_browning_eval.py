@@ -7,7 +7,7 @@
     .venv/bin/python scripts/37_visible_browning_eval.py count                      # 기준에 맞는 라벨 수만 (GPU 안 씀)
     .venv/bin/python scripts/37_visible_browning_eval.py eval <기본 실행>[:<전담 실행>] ...
 
-결과 → reports/06_browning/val_v7_visible_metrics.csv. Val 만 읽는다 (Test · Bridge 는 읽지 않는다).
+결과 → reports/06_browning/val_<v7|v8>_visible_metrics.csv (--data, 기본 v7). Val 만 읽는다 (Test · Bridge 는 읽지 않는다).
 """
 import argparse
 import csv
@@ -27,8 +27,13 @@ t23, B5, W, H = t31.t23, t31.B5, t31.W, t31.H
 from src import registry  # noqa: E402
 from ultralytics.utils.metrics import ap_per_class, box_iou  # noqa: E402
 
-V7 = ROOT / "data" / "yolo_v7"
+V7 = ROOT / "data" / "yolo_v7"   # --data 로 바뀐다
 OUT = ROOT / "reports" / "06_browning" / "val_v7_visible_metrics.csv"
+
+
+def use(ver):
+    global V7, OUT
+    V7, OUT = ROOT / "data" / f"yolo_{ver}", ROOT / "reports" / "06_browning" / f"val_{ver}_visible_metrics.csv"
 
 
 def darkness(img, box):
@@ -80,7 +85,7 @@ def visible_ap(stats):
 def val_set(limit=None):
     imgs = sorted((V7 / "images" / "val").glob("*.jpg"))
     if len(imgs) != 104:
-        sys.exit("data/yolo_v7 가 없습니다. scripts/35_build_kimchi_v7.py 를 먼저 실행하세요.")
+        sys.exit(f"{V7} 가 없습니다. scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
     for p in imgs[:limit]:
         img = cv2.imread(str(p))
         gb, gc = t23.read_gt(V7 / "labels" / "val", p, W, H)
@@ -143,7 +148,9 @@ def main():
     ap.add_argument("items", nargs="*")
     ap.add_argument("--device", default="0")
     ap.add_argument("--limit", type=int, help="앞 N장만 시험 (CSV 에 남기지 않음)")
+    ap.add_argument("--data", choices=["v7", "v8"], default="v7", help="채점할 Val 라벨")
     a = ap.parse_args()
+    use(a.data)
     if a.cmd == "eval":
         if not a.items:
             ap.error("채점할 실행 이름이 필요합니다.")

@@ -312,19 +312,21 @@ def synth_setting(spec):
         v5.R4_DIR, v5.SYNTH2_IMAGES = old
 
 
-# kimchi_v7 (갈변 라벨 보정) 재학습: v6 의 exp072 ~ 074 → exp105 ~ 107 과 같은 조건, 라벨만 다르다. KIMCHI_DATA=v7 로 실행한다.
-for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
-    _src = f"exp{230 + _j}_v7_cp2{_sfx}"
-    RUNS[f"exp{230 + _j}"] = {
-        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
-        "title": f"kimchi_v7 exp{230 + _j} (B + 변형 반점 합성)", "compare": f"exp{(74, 72, 73)[_j]:03d} (v6 라벨, 같은 조건 · 같은 seed)",
-        "note": f"라벨만 kimchi_v7 로 바꿈 (manifests/label_changes_v7.csv). 합성 원천도 v7 Train 갈변. seed {_seed}."}
-    RUNS[f"exp{233 + _j}"] = {
-        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v7" / f"{_src}.pt"),
-                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
-        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{233 + _j}_v7_cp2_ftsyn50{_sfx}", "finetune": True,
-        "title": f"kimchi_v7 exp{233 + _j} (실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{(107, 105, 106)[_j]} (v6 라벨, 같은 seed)",
-        "note": f"{_src} 에서 시작해 v7 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
+# kimchi_v7 · v8 (갈변 라벨 보정) 재학습: v6 의 exp072 ~ 074 → exp105 ~ 107 과 같은 조건, 라벨만 다르다. KIMCHI_DATA=v7 · v8 로 실행한다.
+#   v8 = v7 + v7 모델이 찾은 후보 중 사람이 맞다고 한 곳 (manifests/label_changes_v8.csv). 번호 exp240 ~ 248 은 임시.
+for _v, _n in (("v7", 230), ("v8", 240)):
+    for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+        _src = f"exp{_n + _j}_{_v}_cp2{_sfx}"
+        RUNS[f"exp{_n + _j}"] = {
+            "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
+            "title": f"kimchi_{_v} exp{_n + _j} (B + 변형 반점 합성)", "compare": f"exp{(74, 72, 73)[_j]:03d} (v6 라벨) · exp{230 + _j} (v7 라벨), 같은 조건 · 같은 seed",
+            "note": f"라벨만 kimchi_{_v} 로 바꿈 (manifests/label_changes_{_v}.csv). 합성 원천도 {_v} Train 갈변. seed {_seed}."}
+        RUNS[f"exp{_n + 3 + _j}"] = {
+            "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / f"kimchi_{_v}" / f"{_src}.pt"),
+                       "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+            "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{_n + 3 + _j}_{_v}_cp2_ftsyn50{_sfx}", "finetune": True,
+            "title": f"kimchi_{_v} exp{_n + 3 + _j} (실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{(107, 105, 106)[_j]} (v6 라벨) · exp{233 + _j} (v7 라벨), 같은 seed",
+            "note": f"{_src} 에서 시작해 {_v} Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
 
 def precheck():

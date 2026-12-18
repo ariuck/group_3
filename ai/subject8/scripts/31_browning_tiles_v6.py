@@ -8,6 +8,7 @@
     .venv/bin/python scripts/31_browning_tiles_v6.py train exp196 exp197 exp198
     .venv/bin/python scripts/31_browning_tiles_v6.py eval <기본 실행>:<타일 실행> ...
     .venv/bin/python scripts/31_browning_tiles_v6.py eval --v7 <기본 실행>[:<타일 실행>] ...   # kimchi_v7 Val 라벨로 채점
+    .venv/bin/python scripts/31_browning_tiles_v6.py eval --data v8 ...                        # kimchi_v8 (val_v8_metrics.csv)
 
 조각 1408×1408, Train(실제 + 변형 반점 합성 150장)만 쓴다. Test · Bridge 는 읽지 않는다.
 결과 → reports/06_browning/val_browning_tile_metrics.csv
@@ -124,9 +125,11 @@ def train(keys):
 
 
 def evaluate(pairs, device, relabel, v7=False):
+    """v7: False 또는 "v7" · "v8" 처럼 보정판 이름 (True 는 "v7")"""
+    ver = "v7" if v7 is True else v7
     """relabel: 보정한 Val 라벨 (34_relabel_val_v6.py) 로 채점해 다른 CSV 에 남긴다. 아니면 백업해 둔 원본 라벨.
     v7: kimchi_v7 라벨 → val_v7_metrics.csv. 타일 실행을 빼면 기본 모델만 채점한다"""
-    out = OUT.with_name("val_browning_tile_relabel_metrics.csv") if relabel else OUT.with_name("val_v7_metrics.csv") if v7 else OUT
+    out = OUT.with_name("val_browning_tile_relabel_metrics.csv") if relabel else OUT.with_name(f"val_{ver}_metrics.csv") if ver else OUT
     backup = ROOT / "data" / "label_backup" / "val_v6_original"
     from ultralytics import YOLO
     rows, imgs = [], None
@@ -135,10 +138,10 @@ def evaluate(pairs, device, relabel, v7=False):
         base = YOLO(str(registry.find_weight(base_run)))
         tile = YOLO(str(registry.find_weight(tile_run))) if tile_run else None
         imgs, lbl, names = t23.val_split()
-        if v7:
-            lbl = ROOT / "data" / "yolo_v7" / "labels" / "val"
+        if ver:
+            lbl = ROOT / "data" / f"yolo_{ver}" / "labels" / "val"
             if len(list(lbl.glob("*.txt"))) != len(imgs):
-                sys.exit("data/yolo_v7 가 없습니다. scripts/35_build_kimchi_v7.py 를 먼저 실행하세요.")
+                sys.exit(f"data/yolo_{ver} 가 없습니다. scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
         elif not relabel and backup.is_dir():
             lbl = backup
         stats = {m: [] for m in (("base", "swap", "add") if tile else ("base",))}
@@ -190,8 +193,10 @@ def main():
     ap.add_argument("items", nargs="*")
     ap.add_argument("--device", default="0")
     ap.add_argument("--relabel", action="store_true", help="보정한 Val 라벨로 채점")
-    ap.add_argument("--v7", action="store_true", help="kimchi_v7 Val 라벨로 채점")
+    ap.add_argument("--v7", action="store_true", help="kimchi_v7 Val 라벨로 채점 (--data v7 과 같음)")
+    ap.add_argument("--data", choices=["v7", "v8"], help="보정판 Val 라벨로 채점")
     a = ap.parse_args()
+    a.v7 = a.data or ("v7" if a.v7 else False)
     if a.v7 and a.relabel:
         ap.error("--v7 과 --relabel 은 함께 쓸 수 없습니다.")
     if a.cmd == "build":
