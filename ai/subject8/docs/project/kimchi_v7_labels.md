@@ -1,5 +1,7 @@
 # kimchi\_v7 Dataset 변경 안내
 
+다음 버전: [kimchi_v8_labels.md](kimchi_v8_labels.md)
+
 상태: **Train · Val 라벨 보정 완료 (2026-12-17, 지혜성 확인) · 팀 확인 필요 · Test 초안 확인 중 · v7 재학습 완료, 새 갈변 후보 140곳 확인 중 (2026-12-18)** · 이전 기준: [kimchi\_v6\_split.md](kimchi_v6_split.md)
 
 ## 1. 한 줄 요약

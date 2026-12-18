@@ -7,7 +7,7 @@
 | 분류 | 읽을 문서 |
 |---|---|
 | **실행·재현** | [실행·실험 상세 가이드](guides/training.md) — 환경·데이터 준비·학습·예측·결과 해석 |
-| **현재 분할 기준** | [분할 정책](split_policy.md) · [kimchi_v7 라벨 변경 안내](kimchi_v7_labels.md) (v6와 같은 분할, 팀 확인 필요) · [kimchi_v6 분할 기준](kimchi_v6_split.md) · [kimchi_v5 분할 기준](kimchi_v5_split.md) (공식 Final exp050) |
+| **현재 분할 기준** | [분할 정책](split_policy.md) · [kimchi_v8 라벨 변경 안내](kimchi_v8_labels.md) · [kimchi_v7 라벨 변경 안내](kimchi_v7_labels.md) (모두 v6와 같은 분할, 팀 확인 필요) · [kimchi_v6 분할 기준](kimchi_v6_split.md) · [kimchi_v5 분할 기준](kimchi_v5_split.md) (공식 Final exp050) |
 | **분할 작업·과정** | [수동 분할 가이드](manual_split_guide.md) · [데이터 점검·분할 과정](process/dataset_audit_and_split.md) |
 | **실험 운영** | [실험 인수인계·분산 실험 기록](experiment_handoff.md) |
 | **시연** | [현행 시연 절차](demo_procedure.md) — 웹 GUI·녹화 시연·후보 라벨 검수 |
