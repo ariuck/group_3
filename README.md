@@ -25,10 +25,10 @@
 | 영역 | 기술 스택 |
 | --- | --- |
 | AI 모델 | Python, Ultralytics YOLO11 (`yolo11s_cabbage`), OpenCV |
-| AI 서빙 | FastAPI 0.150, Uvicorn 0.54, Ultralytics 8.4.175, PyTorch 2.14.1, OpenCV 5.0 |
-| 백엔드 / API | Python 3.14, Django 6.1, Django REST Framework 3.18 · Simple JWT 5.5 (화면 · API: JWT Bearer / Django Admin 만 세션) |
+| AI 서빙 | Python 3.14 컨테이너 · FastAPI 0.150 · Uvicorn 0.54 · Ultralytics 8.4.175 · PyTorch 2.14.1 · OpenCV 5.0 |
+| 백엔드 / API | 로컬 개발: Python 3.14 · Django 6.1.3 · DRF 3.18.3 · Simple JWT 5.5.1 / Compose: Python 3.12 (JWT Bearer, Django Admin만 세션) |
 | 비동기 처리 | Redis 7.4 (브로커, Docker `redis:7-alpine`), Celery 5.7 (Worker), redis-py 8.2 |
-| 운영 DB | PostgreSQL 18.7 (`kimchi_db`, 드라이버 psycopg 3.3.2) — SQLite3 는 PostgreSQL 없는 PC 의 테스트용 |
+| 운영 DB | 로컬 WSL 검증: PostgreSQL 18.7 · Compose: `postgres:17-alpine` · 앱 DB `kimchi_db` · psycopg 3.3.2 (SQLite3는 로컬 테스트용) |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
 
@@ -39,7 +39,7 @@
 ```mermaid
 flowchart LR
     UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>JWT Bearer"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
-    DRF <-->|"OLTP 저장·조회"| DB[("PostgreSQL 18<br/>kimchi_db")]
+    DRF <-->|"OLTP 저장·조회"| DB[("PostgreSQL<br/>kimchi_db")]
     DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
     MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]
     WK <-->|"상태 RUNNING → SUCCESS/FAILED<br/>결과 저장"| DB
@@ -111,6 +111,10 @@ group_3/
 pg_lsclusters                      # 18 main 5432 online 이면 준비됨
 # 접속 정보: drf/.env.example 을 drf/.env 로 복사하고 비밀번호를 바꾼다 (.env 는 Git 제외)
 cp drf/.env.example drf/.env
+# 로컬 개발은 drf/.env의 DJANGO_DEBUG=1로 설정한다.
+# POSTGRES_PASSWORD는 아래 명령으로 생성한 값으로 drf/.env에 입력한다.
+python -c "import secrets; print(secrets.token_urlsafe(32))"  # POSTGRES_PASSWORD
+# 생성한 값을 drf/.env에 저장한다.
 # 전용 계정·DB 만들기 — .env 값으로 kimchi_user(LOGIN·CREATEDB) · kimchi_db 생성, 이미 있으면 건너뜀
 # (postgres 슈퍼유저는 이 스크립트 안에서 계정을 만들 때만 쓰고, 앱은 kimchi_user 로 접속한다)
 bash drf/scripts/setup_postgres.sh
@@ -150,7 +154,7 @@ python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v
 python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
-python manage.py test kimchi      # 전체 테스트 실행 (136+ tests — Celery 는 테스트에서 즉시 실행, Redis 불필요)
+python manage.py test kimchi      # 전체 Django 테스트 (Celery는 테스트에서 즉시 실행, Redis 불필요)
 python manage.py runserver        # http://127.0.0.1:8000/login/
 ```
 
@@ -170,29 +174,40 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 - **백업**: DB 를 비우거나 옮기기 전에 `pg_dump -Fc -h 127.0.0.1 -U kimchi_user -d kimchi_db -f drf/backups/<이름>.dump` 로 백업합니다. `drf/backups/` 와 `*.dump` 는 Git 에 올리지 않고 각자 PC 에 보관합니다. 복원은 `pg_restore -h 127.0.0.1 -U kimchi_user -d kimchi_db --clean <파일>`.
 - FastAPI 를 `ai/subject8/.venv` 로 띄울 때는 `python-multipart` 가 필요합니다 (`pip install -r ai-server/requirements.txt`).
 - 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 작업을 접수(`202`)합니다. Celery Worker 가 FastAPI 로 보내 판정 · 저장하고, 화면은 작업 상태를 1초마다 조회해 결과를 표시합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
-- FastAPI 가 꺼져 있거나 10초 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다.
+- FastAPI가 꺼져 있거나 `AI_SERVER_TIMEOUT` 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다. 로컬 기본값은 10초이며 Compose 예시 기본값은 30초입니다.
 
-### ④ Docker Compose 일괄 실행 (5개 컨테이너)
-PostgreSQL · Redis · FastAPI · Django · Celery Worker 5개 컨테이너를 한 번에 기동합니다.
+### ④ Docker Compose 기본 서비스 실행 (5개 컨테이너)
+모니터링을 제외한 PostgreSQL · Redis · FastAPI · Django · Celery Worker만 실행합니다. 기본 파일만 지정해야 하므로 `-f compose.yaml`을 사용합니다.
 
 ```bash
-cp .env.example .env                                   # 비밀번호 · JWT_SIGNING_KEY 수정 (.env 는 Git 제외)
-docker compose up --build -d                           # 5개 컨테이너 빌드 및 백그라운드 기동
-docker compose ps                                      # postgres · redis (healthy), django · worker · ai-server (Up) 확인
-docker compose exec django python manage.py migrate    # 최초 1회: PostgreSQL 마이그레이션 및 기준 데이터 시드
-docker compose exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
+cp .env.example .env                                   # 최초 1회 복사 (.env는 Git 제외)
+# DB 관리자·앱 계정·Grafana 비밀번호는 각각 다른 임의 값으로 설정합니다.
+python -c "import secrets; print(secrets.token_urlsafe(32))"  # POSTGRES_ADMIN_PASSWORD
+python -c "import secrets; print(secrets.token_urlsafe(32))"  # POSTGRES_PASSWORD
+python -c "import secrets; print(secrets.token_urlsafe(32))"  # GRAFANA_ADMIN_PASSWORD
+# 운영 모드(DJANGO_DEBUG=0)는 아래 두 키도 각각 50자 이상의 별도 값으로 설정합니다.
+python -c "import secrets; print(secrets.token_urlsafe(50))"  # DJANGO_SECRET_KEY
+python -c "import secrets; print(secrets.token_urlsafe(50))"  # JWT_SIGNING_KEY
+# 생성한 값을 .env에 입력하고 DJANGO_ALLOWED_HOSTS 등 실행 환경에 맞게 설정합니다.
+# 모든 하위 도메인이 HTTPS 전용일 때만 DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=1을 검토합니다.
+# HSTS preload는 preload 정책과 도메인 준비를 검증한 경우에만 DJANGO_SECURE_HSTS_PRELOAD=1로 선택합니다.
+docker compose -f compose.yaml up --build -d              # 기본 5개 서비스만 기동
+docker compose -f compose.yaml ps                         # postgres · redis (healthy), django · worker · ai-server 확인
+docker compose -f compose.yaml exec django python manage.py migrate    # 최초 1회: PostgreSQL 마이그레이션 및 기준 데이터 시드
+docker compose -f compose.yaml exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
 ```
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 
 ### ⑤ 모니터링 실행 (Prometheus · Grafana)
-`compose.override.yaml` 이 자동 병합되어 총 7개 컨테이너(`postgres` · `redis` · `ai-server` · `django` · `worker` · `prometheus` · `grafana`)로 실행됩니다.
+`docker compose up`은 `compose.override.yaml`을 자동 병합하므로 기본 5개 서비스에 Prometheus와 Grafana가 추가된 총 7개 컨테이너로 실행됩니다.
 
 ```bash
 docker compose up --build -d                                # 7개 컨테이너 일괄 기동
 python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
 ```
+- **실행 모드 구분**: 모니터링 없이 실행할 때는 `docker compose -f compose.yaml ...`, 모니터링 포함 시에는 `docker compose ...`를 사용합니다.
 - **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
 - **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
 - **지연 실험(실험 C) · 알림 검증**: `.env` 에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
@@ -206,6 +221,8 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/06 1-7](docs/06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
 
 ---
+
+> **Compose 실행 범위:** 현재 Django 컨테이너는 `runserver --insecure`를 사용하므로 로컬 통합·시연용입니다. 포트도 `127.0.0.1`에만 바인딩됩니다. 이 구성을 인터넷 공개 운영 서버로 사용하지 말고, 실제 배포 전에는 운영용 WSGI 서버, HTTPS 리버스 프록시, 정적 파일 제공 및 비밀값 관리를 별도로 구성해야 합니다.
 
 ## 8. 설계 문서 링크 (`docs/`)
 

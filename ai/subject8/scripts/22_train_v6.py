@@ -18,6 +18,13 @@
   exp105 ~ 109                   : 위와 같되 마무리에 합성 사진 50장(150장 중 앞 50장)을 남김 — 강동연
   exp110 ~ 114                   : exp105 ~ 109 와 같되 box 손실 7.5 → 10 — 강동연
   exp115 ~ 119                   : exp105 ~ 109 와 같되 갈변(Class 5) 분류 손실 가중치 3 — 강동연
+  exp182                         : B + 변형 반점 합성 절반 (합성 사진 150 → 75장), seed 123                 — 지혜성
+  exp183                         : B + 변형 반점 합성, 80 epoch (기본 50), seed 42                          — 지혜성
+  exp184 · 185                   : exp182 와 같은 조건 (합성 75장), seed 7 · 42 — 3-seed 평균용              — 지혜성
+  exp186 · 187                   : B + 변형 반점 합성, imgsz 2880 · batch 1 (기본 2240 · 2), seed 42 · 123     — 지혜성
+  exp188 · 189                   : exp183 과 같은 조건 (B + 합성, 80 epoch), seed 123 · 7 — 3-seed 평균용        — 지혜성
+  exp190 ~ 192                   : exp105 · 106 · 107 과 같되 작은 박스에 NWD 손실 (src/nwd.py), seed 123 · 7 · 42 — 지혜성
+  exp193 ~ 195                   : exp105 · 106 · 107 과 같되 정상 사진 추가 (Train 의 이물 없는 부분, src/normal_crops.py), seed 123 · 7 · 42 — 지혜성
   exp200 · 201 · 202             : B + 변형 반점 합성(배추 없는 사진 제외) + G17 이물을 배추 위에 합성, seed 123 · 7 · 42   — 석범 (번호 구간은 팀 확인 전)
 새 실험 번호는 사람별 구간을 쓴다 (PC 여러 대가 동시에 학습해도 겹치지 않게, 2026-12-15 팀 합의):
   강동연 exp100~119 · 김동훈 exp120~139 · 이후영 exp140~159 · 손상우 exp160~179 · 지혜성 exp180~199. exp079~099 는 쓰지 않는다.
@@ -43,6 +50,8 @@ if str(PROJECT_ROOT) not in sys.path:
 os.chdir(PROJECT_ROOT)
 
 from src import registry, synth_v6  # noqa: E402
+from src.normal_crops import build_normal  # noqa: E402
+from src.nwd import nwd_setting  # noqa: E402
 from src.train_detector import (  # noqa: E402
     best_epoch_metrics, check_training, copy_weight, rel, sha256_short, train_detector, write_condition_report,
 )
@@ -53,13 +62,15 @@ _spec.loader.exec_module(v5)
 
 DATASET_VERSION = "kimchi_v6"
 COUNTS = {"train": 659, "val": 104}
-YOLO_DIR = PROJECT_ROOT / "data" / "yolo_v6"
-DATA_YAML = PROJECT_ROOT / "configs" / "dataset_v6.yaml"
+# KIMCHI_DATA=v7 이면 라벨을 보정한 kimchi_v7 로 학습한다 (사진 · 분할은 v6 와 같아 manifest 도 v6 것을 쓴다)
+VER = os.environ.get("KIMCHI_DATA", "v6")
+YOLO_DIR = PROJECT_ROOT / "data" / f"yolo_{VER}"
+DATA_YAML = PROJECT_ROOT / "configs" / f"dataset_{VER}.yaml"
 MAN = PROJECT_ROOT / "manifests"
 REPORT_DIR = PROJECT_ROOT / "reports" / "06_browning"
 # v5 의 데이터 변경 도구(make_synth2 · r4_data_yaml)가 v6 Train 을 원천으로 쓰게 한다. 생성물은 data/yolo_v6_aug (Git 제외)
 v5.paths = SimpleNamespace(yolo_dir=YOLO_DIR, dataset_yaml=DATA_YAML, manifest_dir=MAN)
-v5.R4_DIR = PROJECT_ROOT / "data" / "yolo_v6_aug"
+v5.R4_DIR = PROJECT_ROOT / "data" / f"yolo_{VER}_aug"
 
 _SEEDS = [(123, "_seed123", "exp018_v5", "exp063_v5"), (7, "_seed7", "exp016_v5", "exp062_v5"), (42, "", "exp015_v5", "exp061_v5")]
 RUNS = {}
@@ -198,6 +209,52 @@ def keep_synth(files, spec):
     print(f" 합성 사진 {len(synth)}장 중 앞 {n}장만 남김 → 학습 목록 {len(real) + min(n, len(synth))}줄")
     return real + synth[:n]
 
+# 잎/종이 하락 진단(reports/06_browning/leaf_drop_diagnosis.md 4장)의 다음 제안: 합성은 유지하면서 잎 박스 학습량을 지킨다.
+# 합성 절반: 합성 양별(75 · 150 · 300장, seed 123: exp182 · exp072 · exp120) 갈변 · 잎/종이 변화를 본다.
+RUNS["exp182"] = {
+    "change": {**v5._B, "seed": 123}, "data": {"synth2": True, "synth2_images": 75}, "run_name": "exp182_v6_cp2half_seed123",
+    "title": "kimchi_v6 exp182 (B + 변형 반점 합성 절반)", "compare": "exp072_v6_cp2_seed123 (합성 150장, 같은 seed) · exp120 (합성 300장) · exp066 (v6 B)",
+    "note": "B + 변형 반점 합성, 합성 사진 75장 × 3개 (exp072 의 절반). seed 123."}
+# 합성 75장 seed 7 · 42: exp182(seed 123) 학습 중 Val mAP50-95 0.768 이 exp072(150장, 0.764) 이상이라 3-seed 평균을 낸다 (짝: exp073 · exp074).
+for _key, _seed, _sfx, _pair in [("exp184", 7, "_seed7", "exp073_v6_cp2_seed7"), ("exp185", 42, "", "exp074_v6_cp2")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "seed": _seed}, "data": {"synth2": True, "synth2_images": 75}, "run_name": f"{_key}_v6_cp2half{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성 절반)", "compare": f"{_pair} (합성 150장, 같은 seed) · exp182 (합성 75장, seed 123)",
+        "note": f"B + 변형 반점 합성, 합성 사진 75장 × 3개 (기본의 절반). seed {_seed}."}
+# 80 epoch seed 123 · 7: exp183(seed 42) Val 전체 0.782 · 갈변 0.303 (exp074 50 epoch 0.776 · 0.304). 3-seed 평균을 낸다.
+for _key, _seed, _sfx, _pair in [("exp188", 123, "_seed123", "exp072_v6_cp2_seed123"), ("exp189", 7, "_seed7", "exp073_v6_cp2_seed7")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "epochs": 80, "seed": _seed}, "data": {"synth2": True}, "run_name": f"{_key}_v6_cp2_ep80{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성, 80 epoch)", "compare": f"{_pair} (50 epoch, 같은 seed) · exp183 (80 epoch, seed 42)",
+        "note": f"B + 변형 반점 합성, 80 epoch (기본 50). seed {_seed}."}
+# imgsz 2880: 갈변은 작은 반점이라 해상도가 가장 직접적인 변수. v5 에서 imgsz 1280 → 1920 → 2240 이 0.680 → 0.724 → 0.726,
+#   n 모델 1920 → 2560 이 0.684 → 0.722 였다. 메모리 때문에 batch 1 (nbs 64 로 기울기 누적은 같음).
+for _key, _seed, _sfx, _pair in [("exp186", 42, "", "exp074_v6_cp2"), ("exp187", 123, "_seed123", "exp072_v6_cp2_seed123")]:
+    RUNS[_key] = {
+        "change": {**v5._B, "imgsz": 2880, "batch": 1, "seed": _seed}, "data": {"synth2": True},
+        "run_name": f"{_key}_v6_cp2_imgsz2880{_sfx}",
+        "title": f"kimchi_v6 {_key} (B + 변형 반점 합성, imgsz 2880)", "compare": f"{_pair} (imgsz 2240, 같은 seed)",
+        "note": f"B + 변형 반점 합성, imgsz 2880 · batch 1. seed {_seed}."}
+# 80 epoch: exp074(seed 42)는 50 epoch 마지막에서 Val mAP50-95 가 가장 높았다 (아직 오르는 중).
+RUNS["exp183"] = {
+    "change": {**v5._B, "epochs": 80, "seed": 42}, "data": {"synth2": True}, "run_name": "exp183_v6_cp2_ep80",
+    "title": "kimchi_v6 exp183 (B + 변형 반점 합성, 80 epoch)", "compare": "exp074_v6_cp2 (50 epoch, 같은 seed) · exp068 (v6 B)",
+    "note": "B + 변형 반점 합성, 80 epoch (기본 50). seed 42."}
+
+# 작은 반점용 두 실험: 강동연 exp105 ~ 107 (실제 사진 + 합성 50장 마무리) 에서 한 가지씩만 바꾼다. 같은 시작 모델 · 같은 seed 끼리 비교.
+for _j, (_src, _seed, _sfx) in enumerate([("exp072_v6_cp2_seed123", 123, "_seed123"), ("exp073_v6_cp2_seed7", 7, "_seed7"), ("exp074_v6_cp2", 42, "")]):
+    _base = {"change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v6" / f"{_src}.pt"),
+                        "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+             "finetune": True, "compare": f"exp{105 + _j} (같은 seed · 같은 시작 모델 {_src})"}
+    RUNS[f"exp{190 + _j}"] = {
+        **_base, "data": {"synth2": True, "synth2_keep": 50}, "nwd": True, "run_name": f"exp{190 + _j}_v6_cp2_ftsyn50_nwd{_sfx}",
+        "title": f"kimchi_v6 exp{190 + _j} (합성 50장 마무리 + 작은 박스 NWD)",
+        "note": f"exp{105 + _j} 조건에서 정답 박스 한 변 32px 미만이면 정답 배정과 박스 손실에 NWD 를 CIoU 와 반반 섞음 (src/nwd.py). seed {_seed}."}
+    RUNS[f"exp{193 + _j}"] = {
+        **_base, "data": {"synth2": True, "synth2_keep": 50}, "normal": True, "run_name": f"exp{193 + _j}_v6_cp2_ftsyn50_normal{_sfx}",
+        "title": f"kimchi_v6 exp{193 + _j} (합성 50장 마무리 + 정상 사진)",
+        "note": f"exp{105 + _j} 조건에 정상 사진(Train 의 이물 없는 배추 조각 6개를 이은 사진, 빈 라벨)을 추가 (src/normal_crops.py). seed {_seed}."}
+
 # ── 2026-12-16 추가: 합성 사진 보완 ──
 # exp072~076 의 합성 사진 150장 중 39장은 배추가 없는 G17 사진이라 반점이 하나도 안 붙었다 (반점 450개 계획 → 333개).
 #   ① G17 을 빼고 150장 모두에 반점 3개씩 붙인다.
@@ -247,11 +304,29 @@ def synth_setting(spec):
         yield
         return
     old = (v5.R4_DIR, v5.SYNTH2_IMAGES)
-    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_x{n // old[1]}", n
+    tag = f"x{n // old[1]}" if n % old[1] == 0 else f"n{n}"  # 300장 → yolo_v6_aug_x2 (exp120 그대로), 75장 → yolo_v6_aug_n75
+    v5.R4_DIR, v5.SYNTH2_IMAGES = PROJECT_ROOT / "data" / f"yolo_v6_aug_{tag}", n
     try:
         yield
     finally:
         v5.R4_DIR, v5.SYNTH2_IMAGES = old
+
+
+# kimchi_v7 · v8 (갈변 라벨 보정) 재학습: v6 의 exp072 ~ 074 → exp105 ~ 107 과 같은 조건, 라벨만 다르다. KIMCHI_DATA=v7 · v8 로 실행한다.
+#   v8 = v7 + v7 모델이 찾은 후보 중 사람이 맞다고 한 곳 (manifests/label_changes_v8.csv). 번호 exp240 ~ 248 은 임시.
+for _v, _n in (("v7", 230), ("v8", 240)):
+    for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+        _src = f"exp{_n + _j}_{_v}_cp2{_sfx}"
+        RUNS[f"exp{_n + _j}"] = {
+            "change": {**v5._B, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
+            "title": f"kimchi_{_v} exp{_n + _j} (B + 변형 반점 합성)", "compare": f"exp{(74, 72, 73)[_j]:03d} (v6 라벨) · exp{230 + _j} (v7 라벨), 같은 조건 · 같은 seed",
+            "note": f"라벨만 kimchi_{_v} 로 바꿈 (manifests/label_changes_{_v}.csv). 합성 원천도 {_v} Train 갈변. seed {_seed}."}
+        RUNS[f"exp{_n + 3 + _j}"] = {
+            "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / f"kimchi_{_v}" / f"{_src}.pt"),
+                       "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+            "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{_n + 3 + _j}_{_v}_cp2_ftsyn50{_sfx}", "finetune": True,
+            "title": f"kimchi_{_v} exp{_n + 3 + _j} (실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{(107, 105, 106)[_j]} (v6 라벨) · exp{233 + _j} (v7 라벨), 같은 seed",
+            "note": f"{_src} 에서 시작해 {_v} Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
 
 def precheck():
@@ -267,12 +342,20 @@ def precheck():
             raise RuntimeError(f"manifests/{split}_v6.csv: version {set(man.dataset_version)} · {len(man)}장 (기대 {COUNTS[split]})")
 
 
+def normal_files(spec):
+    """정상 사진 (Train 에서만 만든다). 교과 7 라벨에 있던 작은 갈변을 지운 사진은 뺀다."""
+    if not spec.get("normal"):
+        return []
+    return [str(p.resolve()) for p in build_normal(YOLO_DIR / "images" / "train", YOLO_DIR / "labels" / "train", v5.S7_FINAL_LABELS,
+                                                   v5.R4_DIR / "normal_train")]
+
+
 def refit_yaml(spec, run_name):
     """Train + Val 학습 목록. 데이터 변경(합성)이 있으면 같은 합성을 포함한다. val 칸은 형식상 images/val (지표는 참고하지 않음)."""
     lst = v5.R4_DIR / f"train_{run_name}.txt"
     if spec["data"]:
         make_data_yaml(run_name, spec["data"])
-        files = keep_synth(lst.read_text(encoding="utf-8").split(), spec)
+        files = keep_synth(lst.read_text(encoding="utf-8").split(), spec) + normal_files(spec)
     else:
         files = [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "train").glob("*.jpg"))]
     files += [str(p.resolve()) for p in sorted((YOLO_DIR / "images" / "val").glob("*.jpg"))]
@@ -288,7 +371,7 @@ def refit_yaml(spec, run_name):
 
 
 def train_one(key, refit=False):
-    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]):
+    with synth_setting(RUNS[key]), class_weight_setting(RUNS[key]), nwd_setting(RUNS[key].get("nwd")):
         return _train_one(key, refit)
 
 
@@ -296,13 +379,15 @@ def _train_one(key, refit=False):
     spec = RUNS[key]
     cond = dict(v5.tb.BASELINE, **spec["change"])
     run_name = spec["run_name"] + ("_refit" if refit else "")
+    if registry.run_version(run_name) != f"kimchi_{VER}":
+        raise RuntimeError(f"{run_name} 은 {registry.run_version(run_name)} 실험입니다. 지금 데이터는 kimchi_{VER} (KIMCHI_DATA 로 정합니다).")
     weight = registry.weight_path(run_name)
     if weight.exists():
         raise FileExistsError(f"이미 보관된 Weight 가 있습니다: {weight}")
     if refit and not registry.weight_path(spec["run_name"]).is_file():
         raise FileNotFoundError(f"재학습 전에 {spec['run_name']} 실험 학습 · Val 비교가 끝나 있어야 합니다.")
     print("=" * 65)
-    print(f" [kimchi_v6] {run_name}")
+    print(f" [kimchi_{VER}] {run_name}")
     print(" 조건: " + ", ".join(f"{k}={v}" for k, v in cond.items()))
     if refit:
         data_yaml = refit_yaml(spec, run_name)
@@ -310,7 +395,7 @@ def _train_one(key, refit=False):
         data_yaml = make_data_yaml(run_name, spec["data"]) if spec["data"] else DATA_YAML
         if spec["data"] and spec["data"].get("synth2_keep"):
             lst = v5.R4_DIR / f"train_{run_name}.txt"
-            lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec)) + "\n", encoding="utf-8")
+            lst.write_text("\n".join(keep_synth(lst.read_text(encoding="utf-8").split(), spec) + normal_files(spec)) + "\n", encoding="utf-8")
     result = train_detector(data_yaml=str(data_yaml), project=str(PROJECT_ROOT / "runs"), name=run_name, **cond)
     checks = check_training(result)
     ok = all(passed for passed, _ in checks.values())
@@ -318,7 +403,7 @@ def _train_one(key, refit=False):
         # 재학습은 Val 도 학습에 들어가 best 선택이 의미 없으므로 마지막 epoch Weight 를 쓴다
         copy_weight(result["last"] if refit else result["best"], weight)
         checks["Weight 별도 보관"] = (weight.is_file(), f"`{rel(weight)}` (sha256 {sha256_short(weight)})")
-    notes = ["Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 data/yolo_v6 train · val 이 manifests/*_v6.csv 와 같은지 확인했다.",
+    notes = ["Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 " f"data/yolo_{VER}" " train · val 이 manifests/*_v6.csv 와 같은지 확인했다.",
              "분할 기준: docs/project/kimchi_v6_split.md", f"비교 대상: {spec['compare']}.", spec["note"]]
     if refit:
         notes.insert(0, f"최종 재학습: {spec['run_name']} 과 같은 조건으로 Train 659 + Val 104장 학습. 보관 Weight = last.pt. "
@@ -347,7 +432,7 @@ def _train_one(key, refit=False):
         {"Model": (f"YOLO11s-p2 (`{rel(Path(cond['model_name']))}`, COCO `{cond['transfer']}` 에서 맞는 층만)" if cond.get("transfer")
                    else f"YOLO11s (`{rel(Path(cond['model_name']))}` 에서 이어 학습)" if spec.get("finetune")
                    else f"YOLO{Path(cond['model_name']).stem[4:]} (`{cond['model_name']}`, COCO 사전학습)"),
-         "Dataset Version": f"`{DATASET_VERSION}`", "Train / Val Manifest": train_desc, "Data 설정": f"`{rel(Path(data_yaml))}`",
+         "Dataset Version": f"`kimchi_{VER}`", "Train / Val Manifest": train_desc, "Data 설정": f"`{rel(Path(data_yaml))}`",
          "Epoch": cond["epochs"], "Batch": cond["batch"], "Image Size": cond["imgsz"],
          "Seed": f"{cond['seed']} (deterministic=True)", "Optimizer": cond["optimizer"], "Learning Rate (lr0)": cond["lr0"],
          "Augmentation": v5._AUG_TEXT},
@@ -366,7 +451,7 @@ def main():
     g.add_argument("--refit", choices=list(RUNS), help="최종 조건 재학습 (Train 659 + Val 104장)")
     args = ap.parse_args()
     precheck()
-    print(f" Dataset {DATASET_VERSION}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
+    print(f" Dataset kimchi_{VER}: train {COUNTS['train']}장 / val {COUNTS['val']}장 (manifest 와 폴더 일치)")
     if args.prepare:
         with synth_setting(RUNS[args.prepare]):
             print(f" 준비 완료: {rel(make_data_yaml(RUNS[args.prepare]['run_name'], RUNS[args.prepare]['data']))}")

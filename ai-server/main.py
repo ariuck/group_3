@@ -17,6 +17,7 @@ from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from metrics import STAGE
+from image_validation import ImageDimensionsTooLarge, ImageValidationError, decode_uploaded_image
 from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
@@ -33,7 +34,7 @@ CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
 SIMULATE_DELAY_SECONDS = max(0.0, min(30.0, float(os.environ.get("AI_SIMULATE_DELAY_SECONDS", "0"))))
-MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 실제 촬영본 4848×2704 약 3MB
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # HTTP 업로드 크기 제한
 # 흐림 점수는 가로 1280 으로 줄인 흑백 이미지에서 계산한다.
 # 원본(4848×2704)에서는 선명한 사진도 24~29 로 낮게 나와 Django 판정 기준(50)에 모두 걸리기 때문.
 QUALITY_WIDTH = 1280
@@ -155,10 +156,12 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="이미지 파일이 20MB를 초과합니다.")
 
-    arr = np.frombuffer(raw, dtype=np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(status_code=400, detail="유효한 이미지 파일이 아닙니다.")
+    try:
+        img = decode_uploaded_image(raw)
+    except ImageDimensionsTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except ImageValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     height, width = img.shape[:2]
     mean_brightness, blur_score = quality_metrics(img)

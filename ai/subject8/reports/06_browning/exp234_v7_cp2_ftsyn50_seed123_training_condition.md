@@ -1,0 +1,56 @@
+# kimchi_v7 exp234 (실제 사진 + 합성 50장 10 epoch 마무리) 학습 조건 (`exp234_v7_cp2_ftsyn50_seed123`)
+
+> 자동 생성: `train_detector.py` · 2026-12-17 22:06
+
+## 학습 조건
+
+| 항목 | 값 |
+|---|---|
+| Model | YOLO11s (`models/history/kimchi_v7/exp231_v7_cp2_seed123.pt` 에서 이어 학습) |
+| Dataset Version | `kimchi_v7` |
+| Train / Val Manifest | `manifests/train_v6.csv` 659장 (sha256 b73c864f6fe6) / `manifests/val_v6.csv` 104장 (sha256 20ca28dc2280) |
+| Data 설정 | `data/yolo_v7_aug/exp234_v7_cp2_ftsyn50_seed123.yaml` |
+| Epoch | 10 |
+| Batch | 2 |
+| Image Size | 2240 |
+| Seed | 123 (deterministic=True) |
+| Optimizer | AdamW |
+| Learning Rate (lr0) | 0.0002 |
+| Augmentation | 기본 + 상하반전 flipud 0.5 (기본 0) · 밝기 hsv_v 0.6 (기본 0.4) — exp007 과 같음 |
+
+## 실행 환경
+
+| 항목 | 값 |
+|---|---|
+| PC (host) | DESKTOP-761SQI1 |
+| OS | Ubuntu 26.04.1 LTS (kernel 6.18.58.1-microsoft-standard-WSL2) |
+| CPU / RAM | 12th Gen Intel(R) Core(TM) i7-12700 / 15 GB |
+| GPU | NVIDIA GeForce RTX 3060 (device 0, 드라이버 610.88) |
+| GPU 최대 사용 메모리 | 6.7 GB |
+| Python | 3.14.4 |
+| Ultralytics | 8.4.175 |
+| PyTorch / CUDA | 2.14.1+cu130 / 13.0 |
+| 학습 시작 | 2026-12-17 21:48:16 |
+| 학습 종료 | 2026-12-17 22:06:22 |
+| 걸린 시간 | 18분 6초 |
+| 실행 폴더 | `runs/exp234_v7_cp2_ftsyn50_seed123` |
+
+## 학습 점검 (가이드 17.4)
+
+| 항목 | 결과 | 내용 |
+|---|:---:|---|
+| best.pt 생성 | ✅ | `runs/exp234_v7_cp2_ftsyn50_seed123/weights/best.pt` |
+| last.pt 생성 | ✅ | `runs/exp234_v7_cp2_ftsyn50_seed123/weights/last.pt` |
+| results.csv 생성 | ✅ | 10 epoch 기록 |
+| 매 Epoch Validation 실행 | ✅ | metrics/mAP50(B) 칸이 모든 epoch 에 있음 |
+| Loss NaN/inf 없음 | ✅ | 이상 값 0칸 |
+| Weight 별도 보관 | ✅ | `models/history/kimchi_v7/exp234_v7_cp2_ftsyn50_seed123.pt` (sha256 515ea5e4a48a) |
+
+## 메모
+
+- Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 data/yolo_v7 train · val 이 manifests/*_v6.csv 와 같은지 확인했다.
+- 분할 기준: docs/project/kimchi_v6_split.md
+- 비교 대상: exp231_v7_cp2_seed123 (시작 모델) · exp105 (v6 라벨, 같은 seed).
+- exp231_v7_cp2_seed123 에서 시작해 v7 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed 123.
+- 변형 반점 합성 150장 × 3개 (seed 0, `data/yolo_v7_aug/synth2`, Git 제외) 중 앞 50장만 사용.
+- 참고: best epoch 10 학습 중 Validation P 0.843 · R 0.891 · mAP50 0.899 · mAP50-95 0.781

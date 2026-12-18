@@ -36,7 +36,7 @@ services:
     image: grafana/grafana:12.1.1-ubuntu
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-kimchigrafana}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
       # 12-6 Discord 알림 — 미설정 시 전송만 실패하는 자리표시 주소 (Grafana 기동은 유지)
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-http://127.0.0.1:9/discord-webhook-not-set}

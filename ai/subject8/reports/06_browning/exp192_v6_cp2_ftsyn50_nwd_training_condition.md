@@ -1,0 +1,56 @@
+# kimchi_v6 exp192 (합성 50장 마무리 + 작은 박스 NWD) 학습 조건 (`exp192_v6_cp2_ftsyn50_nwd`)
+
+> 자동 생성: `train_detector.py` · 2026-12-17 13:50
+
+## 학습 조건
+
+| 항목 | 값 |
+|---|---|
+| Model | YOLO11s (`models/history/kimchi_v6/exp074_v6_cp2.pt` 에서 이어 학습) |
+| Dataset Version | `kimchi_v6` |
+| Train / Val Manifest | `manifests/train_v6.csv` 659장 (sha256 b73c864f6fe6) / `manifests/val_v6.csv` 104장 (sha256 20ca28dc2280) |
+| Data 설정 | `data/yolo_v6_aug/exp192_v6_cp2_ftsyn50_nwd.yaml` |
+| Epoch | 10 |
+| Batch | 2 |
+| Image Size | 2240 |
+| Seed | 42 (deterministic=True) |
+| Optimizer | AdamW |
+| Learning Rate (lr0) | 0.0002 |
+| Augmentation | 기본 + 상하반전 flipud 0.5 (기본 0) · 밝기 hsv_v 0.6 (기본 0.4) — exp007 과 같음 |
+
+## 실행 환경
+
+| 항목 | 값 |
+|---|---|
+| PC (host) | DESKTOP-761SQI1 |
+| OS | Ubuntu 26.04.1 LTS (kernel 6.18.58.1-microsoft-standard-WSL2) |
+| CPU / RAM | 12th Gen Intel(R) Core(TM) i7-12700 / 15 GB |
+| GPU | NVIDIA GeForce RTX 3060 (device 0, 드라이버 610.88) |
+| GPU 최대 사용 메모리 | 6.9 GB |
+| Python | 3.14.4 |
+| Ultralytics | 8.4.175 |
+| PyTorch / CUDA | 2.14.1+cu130 / 13.0 |
+| 학습 시작 | 2026-12-17 13:32:47 |
+| 학습 종료 | 2026-12-17 13:50:30 |
+| 걸린 시간 | 17분 42초 |
+| 실행 폴더 | `runs/exp192_v6_cp2_ftsyn50_nwd` |
+
+## 학습 점검 (가이드 17.4)
+
+| 항목 | 결과 | 내용 |
+|---|:---:|---|
+| best.pt 생성 | ✅ | `runs/exp192_v6_cp2_ftsyn50_nwd/weights/best.pt` |
+| last.pt 생성 | ✅ | `runs/exp192_v6_cp2_ftsyn50_nwd/weights/last.pt` |
+| results.csv 생성 | ✅ | 10 epoch 기록 |
+| 매 Epoch Validation 실행 | ✅ | metrics/mAP50(B) 칸이 모든 epoch 에 있음 |
+| Loss NaN/inf 없음 | ✅ | 이상 값 0칸 |
+| Weight 별도 보관 | ✅ | `models/history/kimchi_v6/exp192_v6_cp2_ftsyn50_nwd.pt` (sha256 ba5d34a7e53d) |
+
+## 메모
+
+- Test(81장) · Bridge(56장)는 학습 · 검증에 쓰지 않았다. 학습 전 data/yolo_v6 train · val 이 manifests/*_v6.csv 와 같은지 확인했다.
+- 분할 기준: docs/project/kimchi_v6_split.md
+- 비교 대상: exp107 (같은 seed · 같은 시작 모델 exp074_v6_cp2).
+- exp107 조건에서 정답 박스 한 변 32px 미만이면 정답 배정과 박스 손실에 NWD 를 CIoU 와 반반 섞음 (src/nwd.py). seed 42.
+- 변형 반점 합성 150장 × 3개 (seed 0, `data/yolo_v6_aug/synth2`, Git 제외) 중 앞 50장만 사용.
+- 참고: best epoch 7 학습 중 Validation P 0.908 · R 0.872 · mAP50 0.890 · mAP50-95 0.777

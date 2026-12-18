@@ -1,8 +1,9 @@
 # 04. API 명세서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **문서 버전:** v1.8  
-> **최종 수정일:** 2026-12-11
+> **문서 버전:** v1.9
+>
+> **최종 수정일:** 2026-12-15
 
 ---
 
@@ -18,7 +19,7 @@
 | `L-01` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | `L-02` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | `L-03` | `F-003` | SCR-03, SCR-05 | 라인 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
-| `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 내부/로그인 | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
+| `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 로그인(담당 라인) | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
 | `I-02` | `F-004` | SCR-04 | 검사 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
 | `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
 | `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 화면 상태 조회(Polling) |
@@ -43,7 +44,7 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **API 클라이언트로 직접 호출**: [api_collection/](api_collection/README.md) 의 컬렉션을 Insomnia · Postman 에 Import 하면 위 28개 API 를 바로 실행할 수 있다 (로그인 토큰 · `job_id` · `event_id` 자동 연결).
+> **API 수:** Django 업무 API 28개(27개 URL) + 내부 AI API 2개 = 총 30개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
 > **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
 >
@@ -62,13 +63,13 @@
 - **`I-01` `POST /api/v1/inspections/`** *(비동기)*: 입력 · 권한 확인 → 이미지 저장 → `InspectionJob(status='PENDING')` 저장(커밋) → Redis 큐에 `job_id` 등록 → **`202 Accepted`** `{ "job_id", "request_id", "status": "PENDING", "status_url": "/api/v1/jobs/{job_id}/" }`. FastAPI 추론 · 판정 · `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장은 Celery Worker(`kimchi/tasks.py` `run_inspection_job` → `services.execute_inspection()`)가 한다. 결과는 `I-05` 로 상태를 조회한 뒤 `SUCCESS` 면 `event_id` 로 `I-02` 를 조회한다.
   - **큐 등록 실패(Redis 중지 등) → `503 QUEUE_UNAVAILABLE`** `{ "code", "message", "job_id" }`, Job 은 `FAILED`(`QUEUE_ERROR`). 접수 성공(`202`)으로 응답하지 않는다.
   - **동기 비교 모드**: 서버 환경변수 `INSPECTION_ASYNC=0` 이면 요청 안에서 추론 · 저장하고 `201 Created` `{ "job_id", "status", "error_message", "event" }` 를 돌려준다 (동기/비동기 시간 비교용). AI 서버 오류/타임아웃 시 `Job.status = 'FAILED'`, `event = null`.
-  - **Request**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(검사 사진 1장, 20MB 이하).
+  - **Request**: `multipart/form-data` — `device_id`, `input_ref`(원본 파일명), `file`(JPEG/PNG/WEBP 검사 사진 1장, 20MB 이하). 실제 이미지 해상도 제한은 FastAPI에서 디코딩 전에 검사한다.
   - **이미지 보관**: Django가 `MEDIA_ROOT/inspect/<device_id>_<YYYYmmdd-HHMMSS>_<난수>.<확장자>` 로 저장하고, 그 경로(`inspect/...`)를 `InspectionJob.input_ref` 에 기록한다 (사용자 파일명을 서버 경로로 쓰지 않음). 이미지 파일은 Git 에 올리지 않는다.
   - **이미지 없음 → `400 IMAGE_REQUIRED`** (Job 미생성). 20MB 초과 → `400 IMAGE_TOO_LARGE`. 이미지 없이 OK 로 저장하는 Mock 경로는 없다.
   - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`. `detections` 의 각 항목은 `class_id`·`confidence`·`bbox`(`[x1, y1, x2, y2]`, 0~1 비율)가 모두 필수이며, `bbox` 가 없으면 `400` (Job 미생성) — 서버가 좌표를 채워 넣지 않는다.
-  - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패) · `AI_TIMEOUT`(10초 초과) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인).
+  - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패) · `AI_TIMEOUT`(로컬 기본 10초, Compose 기본 30초 초과; `AI_SERVER_TIMEOUT`으로 조정) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인).
 - **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
-- **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`).
+- **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`). 각 검출 객체에는 검사 당시 저장된 `DecisionRule`과 `DetectionClass`를 기준으로 계산한 `display_status`(`NG` / `REVIEW` / `INFO`)가 포함된다. 화면은 임계값을 다시 계산하지 않고 이 값을 표시한다.
 - **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVED" | "REINSERTED" }` → `action_type`·`action_by`·`action_at` 기록 (`200 OK`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, NG가 아닌 결과 `400 NOT_NG_EVENT`.
 - **`I-07` `GET /api/v1/events/{event_id}/image/`**: `Job.input_ref` 에 저장된 검사 사진 원본을 바이트로 반환 (`200 OK`, `image/jpeg` · `png` · `webp` · `bmp`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, 사진 파일 없음 `404 IMAGE_NOT_FOUND`(데모 데이터 등).
   - `/media/` 주소로 직접 열지 않고 권한을 확인하는 이 API 로만 제공한다. 사진이 아닌 확장자로 저장된 파일은 `application/octet-stream` 으로 보낸다.
@@ -107,7 +108,7 @@
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
 - **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(토큰 없이 호출)*
-- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING", "message": "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다." }`
+- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING" }`
 - **오류 (`400`)**: 아이디 중복, 비밀번호 규칙 위반, `password != password2`
 
 ### `A-02` 로그인 (`POST /api/v1/auth/login/`)
@@ -166,7 +167,7 @@
 
 ### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
 - **참조 기능 ID**: `F-003` (AI 검사 시작)
-- **Request**: `multipart/form-data`, `file` 필드에 검사 사진 1장 (`jpg`/`jpeg`/`png`, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
+- **Request**: `multipart/form-data`, `file` 필드에 검사 사진 1장 (JPEG/PNG/WEBP, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
 - **추론 설정 (학습 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
 - **Response (`200 OK`)**:
   ```json
@@ -185,6 +186,7 @@
     }
   }
   ```
+- **이미지 입력 제한**: 압축 파일 20MB 이하, JPEG/PNG/WEBP, 가로·세로 각각 10,000px 이하, 전체 2,000만 픽셀 이하, 가로·세로 비율 최대 8:1. PIL 헤더로 크기를 확인한 뒤 OpenCV 디코딩을 수행한다. 해상도 초과는 `413`, 손상·미지원 형식·비정상 비율은 `400`으로 반환한다.
 - **데이터 기준**:
   - `confidence`: `0.0 ~ 1.0` (`conf >= 0.25` 검출 반환, 검출 없음은 정상 응답으로 `detections: []`)
   - `bbox`: 원본 이미지 대비 정규화 좌표 `[x1, y1, x2, y2]` (`0.0 ~ 1.0`)
@@ -201,8 +203,6 @@
 
 ## 7. API별 구현 위치 및 실제 호출 검증
 
-> **재검증 (2026-12-15, Docker Compose 실서버):** 업무 API 28개를 Insomnia · Postman 컬렉션([`api_collection/`](api_collection/README.md))으로 다시 호출해 모두 기대 코드를 확인했다. AI 추론 데이터 흐름(`F-02` → `F-01` → `A-02` → `I-01` → `I-05` → `I-02` → `I-07`)은 터미널 curl 실행 기록 [`api_collection/evidence/ai_inference_curl.md`](api_collection/evidence/ai_inference_curl.md) 에 요청 · 응답 원문을 남겼다 — AI 서버 직접 응답의 검출 7개와 Django 가 저장한 검출 7개가 `class_id` · `confidence` · `bbox` 까지 같다. 메서드가 틀리면 `405`, 토큰이 없으면 `401`, `/api/v1/` 밖 화면 주소에 POST 하면 CSRF `403` (컬렉션 README 8장).
->
 > 2026-12-10 로컬 서버(Django `:8000` + FastAPI `:8001`, YOLO `exp050`)에 실제로 요청을 보내 받은 응답이다. `I-01` · `I-05` · `R-03`은 비동기 구성(Django + Redis + Celery Worker + FastAPI)에서 호출한 응답이다. 비밀번호는 `********`로 가렸다. 응답이 긴 목록은 앞부분만 적었다.
 
 ### 7-1. 요구사항 · 뷰 함수 · 호출 결과 요약
@@ -473,10 +473,6 @@
 #### `I-01` `POST` `/api/v1/inspections/`
 
 - 요구사항 FR-04, FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · InspectionCreateView → tasks.enqueue_inspection_job() → (Worker) tasks.run_inspection_job() → services.execute_inspection() · 결과 **202 Accepted** · 2026-12-10 실서버 호출 (아래 `201` 응답 예시는 동기 비교 모드 `INSPECTION_ASYNC=0`)
-- 실행 증빙 (2026-12-15): [④ 검사 접수 `202`](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): I-01 `POST /api/v1/inspections/` → `202 Accepted`, `job_id` 발급 · `PENDING`
-
-  ![Insomnia I-01](api_collection/images/05_i01_accept_202.png)
 
 비동기 응답 (`202`, 기본):
 
@@ -531,10 +527,6 @@
 #### `I-02` `GET` `/api/v1/events/{event_id}/`
 
 - 요구사항 FR-06 · 기능 `F-004` · 뷰 drf/kimchi/api_views.py · EventDetailView · 결과 200 OK · 2026-12-10 로컬 호출
-- 실행 증빙 (2026-12-15): [⑥ 판정 결과 · 검출 7개](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): I-02 `GET /api/v1/events/{event_id}/` → `200`, `decision: NG` · 검출 7개 (F-01 과 같은 값)
-
-  ![Insomnia I-02](api_collection/images/07_i02_event_detections.png)
 
 요청:
 
@@ -599,10 +591,6 @@
 #### `I-05` `GET` `/api/v1/jobs/{job_id}/`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · JobDetailView · 결과 200 OK · 2026-12-10 로컬 호출
-- 실행 증빙 (2026-12-15): [⑤ 작업 상태 `SUCCESS` · `durations_ms`](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): I-05 `GET /api/v1/jobs/{job_id}/` → `200`, `SUCCESS` · `ai_http` 1595ms · `event_id`
-
-  ![Insomnia I-05](api_collection/images/06_i05_job_success.png)
 - 비고: `SCR-03` `inspection.js` `pollJob()` 이 `I-01` `202` 뒤 1초 간격으로 호출 (최대 60초). `SUCCESS` 면 `event_id` 로 `I-02` 조회. 담당 라인이 아니면 `403 NOT_ASSIGNED_LINE`.
 - 응답 `durations_ms`: Worker 가 기록한 구간 시간 — `queue_wait`(큐 대기) · `ai_http`(FastAPI 왕복) · `db_save`(결과 저장) · `total`
 
@@ -671,10 +659,6 @@
 #### `I-07` `GET` `/api/v1/events/{event_id}/image/`
 
 - 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 6개 (2026-12-11)
-- 실행 증빙 (2026-12-15): [⑦ 사진 `200 image/jpeg`](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): I-07 `GET /api/v1/events/{event_id}/image/` → `200 OK` 2.9MB, 저장된 사진 미리보기
-
-  ![Insomnia I-07](api_collection/images/08_i07_image.png)
 
 요청:
 
@@ -1189,10 +1173,6 @@
 #### `F-01` `POST` `FastAPI :8001 /predict`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · predict() · 결과 200 OK · 2026-12-10 로컬 호출
-- 실행 증빙 (2026-12-15): [② AI 서버 직접 추론 JSON (Jetson 이 받을 요청과 같음)](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): F-01 `POST :8001/predict` (배추 사진) → `200 OK` 1.75s, `detections` 7개 JSON, Tests 3/3
-
-  ![Insomnia F-01](api_collection/images/02_f01_predict_json.png)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
@@ -1231,10 +1211,6 @@
 #### `F-02` `GET` `FastAPI :8001 /health`
 
 - 요구사항 FR-04 · 기능 `F-003` · 뷰 ai-server/main.py · health() · 결과 200 OK · 2026-12-10 로컬 호출
-- 실행 증빙 (2026-12-15): [① 상태 `model_ready=true`](api_collection/evidence/ai_inference_curl.md)
-- Insomnia 화면 (2026-12-15): F-02 `GET :8001/health` → `200 OK`, `model_ready: true` · `exp050`, Tests 2/2
-
-  ![Insomnia F-02](api_collection/images/01_f02_health.png)
 - 비고: API ID가 기능 ID(F-001)와 헷갈림
 
 요청:
