@@ -198,6 +198,11 @@
           "refId": "C"
         },
         {
+          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_lock_wait\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_lock_wait\"}[1m]), 1e-9)",
+          "legendFormat": "M05 ai_lock_wait (AI 추론 순서 대기)",
+          "refId": "E"
+        },
+        {
           "expr": "rate(lab_stage_duration_seconds_sum{stage=\"end_to_end\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"end_to_end\"}[1m]), 1e-9)",
           "legendFormat": "M06 end_to_end (전체 완료)",
           "refId": "D"

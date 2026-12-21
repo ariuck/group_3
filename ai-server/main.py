@@ -222,15 +222,20 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
         time.sleep(SIMULATE_DELAY_SECONDS)
         STAGE.labels("ai_delay").observe(time.perf_counter() - d0)
 
-    t0 = time.perf_counter()
+    # M05 는 lock 을 얻은 뒤의 순수 추론시간만 잰다. lock 을 기다린 시간은 ai_lock_wait 로 따로 기록한다.
+    # (요청이 몰리면 추론이 한 건씩 줄을 서므로, 둘을 섞으면 모델이 느려진 것처럼 보인다)
+    t_wait = time.perf_counter()
     try:
         with state.lock:
+            t0 = time.perf_counter()
+            STAGE.labels("ai_lock_wait").observe(t0 - t_wait)
             found = state.detect(img)
+            inference_s = time.perf_counter() - t0
     except Exception as exc:
         logger.exception("YOLO 추론 오류")
         raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
 
-    inference_s = time.perf_counter() - t0
+    lock_wait_ms = round((t0 - t_wait) * 1000.0, 2)
     STAGE.labels("ai_pipeline").observe(inference_s)
     inference_ms = round(inference_s * 1000.0, 2)
 
@@ -245,11 +250,12 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     ]
 
     logger.info(
-        "event=predict.done job_id=%s size=%dx%d detections=%d inference_ms=%.1f predict_ms=%.1f",
+        "event=predict.done job_id=%s size=%dx%d detections=%d lock_wait_ms=%.1f inference_ms=%.1f predict_ms=%.1f",
         job_id,
         width,
         height,
         len(detections),
+        lock_wait_ms,
         inference_ms,
         (time.perf_counter() - t_recv) * 1000.0,
     )
