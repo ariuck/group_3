@@ -141,7 +141,7 @@ def evaluate(pairs, device, relabel, v7=False):
         if ver:
             lbl = ROOT / "data" / f"yolo_{ver}" / "labels" / "val"
             if len(list(lbl.glob("*.txt"))) != len(imgs):
-                sys.exit(f"data/yolo_{ver} 가 없습니다. scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
+                sys.exit(f"data/yolo_{ver} 가 없습니다. scripts/50_build_kimchi_v10.py 를 먼저 실행하세요.")
         elif not relabel and backup.is_dir():
             lbl = backup
         stats = {m: [] for m in (("base", "swap", "add") if tile else ("base",))}
