@@ -391,6 +391,18 @@ for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_se
         "note": f"{_src} 에서 시작해 v9 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
 
+# kimchi_v10 (최종 라벨, scripts/50): 석범 조합의 기본 모델 soup3_v6_cp3 (seed 123 · 7 · 42) 을 v10 라벨로 10 epoch 이어 학습.
+#   KIMCHI_DATA=v10 로 실행. exp287 과 같은 마무리 방법 (실제 사진 + 합성 50장, lr0 0.0002). 번호 exp296~298 임시.
+#   soup3 Weight 는 석범 브랜치에만 있어 SOUP3_DIR 로 가리킨다.
+SOUP3_DIR = Path(os.environ.get("SOUP3_DIR", "/tmp/claude-1000/s/429191555669/scratchpad/sb/ai/subject8/models/history/kimchi_v6"))
+for _j, _seed in enumerate((123, 7, 42)):
+    RUNS[f"exp{296 + _j}"] = {
+        "change": {**v5._B, "model_name": str(SOUP3_DIR / f"soup3_v6_cp3_seed{_seed}.pt"), "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{296 + _j}_v10_soup3cp3_ftsyn50_seed{_seed}", "finetune": True,
+        "title": f"kimchi_v10 exp{296 + _j} (석범 soup3_v6_cp3 를 v10 라벨로 10 epoch 이어 학습)", "compare": f"soup3_v6_cp3_seed{_seed} (시작 모델)",
+        "note": f"soup3_v6_cp3_seed{_seed} 에서 v10 Train 실제 사진 + 합성 50장으로 10 epoch (lr0 0.0002). seed {_seed}."}
+
+
 def precheck():
     """data/yolo_v6 의 train · val 이 manifests/<split>_v6.csv 와 정확히 같은지 확인한다."""
     for split in ("train", "val"):
