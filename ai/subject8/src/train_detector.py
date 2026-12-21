@@ -31,7 +31,10 @@ def rel(path) -> str:
 
 
 def pick_device() -> str:
-    return "0" if torch.cuda.is_available() else "cpu"
+    # CPU 학습은 수십 배 느려 실험이 사실상 멈추므로, GPU 가 안 보이면 CPU 로 넘어가지 않고 바로 멈춘다
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU 를 찾지 못했습니다. nvidia-smi 로 GPU 상태를 확인하세요 (CPU 학습은 하지 않습니다).")
+    return "0"
 
 
 def train_detector(
@@ -45,7 +48,7 @@ def train_detector(
     name: str,
     optimizer: str = "AdamW",
     lr0: float = 0.001,
-    workers: int = 8,
+    workers: int = 4,   # 8 이면 2240px 증강 워커가 WSL RAM(15GB)을 다 써서 스왑 → 학습이 느려진다
     patience: int = 100,
     **extra,
 ) -> Dict:

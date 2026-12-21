@@ -61,7 +61,11 @@ RUNS = {"exp220": ("exp220_v6_megasynth_seed42", "exp074_v6_cp2", 42),
         # kimchi_v81 (임시 초안, Train 갈변 +121): KIMCHI_DATA=v81 로 실행. exp269~271 과 같은 조건 (번호 임시)
         "exp281": ("exp281_v81_cp2ep80_megasynth_seed42", "exp275_v81_cp2_ep80_seed42", 42),
         "exp282": ("exp282_v81_cp2ep80_megasynth_seed123", "exp276_v81_cp2_ep80_seed123", 123),
-        "exp283": ("exp283_v81_cp2ep80_megasynth_seed7", "exp277_v81_cp2_ep80_seed7", 7)}
+        "exp283": ("exp283_v81_cp2ep80_megasynth_seed7", "exp277_v81_cp2_ep80_seed7", 7),
+        # kimchi_v10 (최종 라벨, scripts/50): KIMCHI_DATA=v10 로 실행. exp269~271 과 시작 모델 · 방법이 같고 조각 라벨만 v10 (번호 임시)
+        "exp293": ("exp293_v10_cp2ep80_megasynth_seed42", "exp263_v8_cp2_ep80_seed42", 42),
+        "exp294": ("exp294_v10_cp2ep80_megasynth_seed123", "exp264_v8_cp2_ep80_seed123", 123),
+        "exp295": ("exp295_v10_cp2ep80_megasynth_seed7", "exp265_v8_cp2_ep80_seed7", 7)}
 S1_EPOCHS = {"exp260": 20, "exp261": 20, "exp262": 20}   # 없으면 10
 MIX = {"exp272": 0.3, "exp273": 0.3, "exp274": 0.3}      # 없으면 0 (src/mega_spots.py 의 mix 꺼짐)
 
