@@ -3,7 +3,7 @@
     .venv/bin/python scripts/39_build_kimchi_v8.py
 
 고친 내용: manifests/label_changes_v8.csv (원본 픽셀 좌표). 후보와 판정: reports/06_browning/label_candidates_v7.csv
-결과: data/yolo_v8 (Git 제외, 사진은 하드링크) · configs/dataset_v8.yaml · 바뀐 라벨 파일 data/label_fixes/kimchi_v8/
+결과: data/yolo_v8 (Git 제외, 사진은 하드링크) · configs/dataset_v8.yaml · 바뀐 라벨 파일 data/label_fixes/kimchi_v8/{train,val}/
 data/yolo_v7 이 먼저 있어야 한다 (scripts/35_build_kimchi_v7.py). v7 폴더는 바꾸지 않는다. Test · Bridge 는 넣지 않는다.
 """
 import csv
@@ -34,12 +34,13 @@ def main():
     with CHANGES.open(encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             todo[(r["split"], r["stem"])].append(r)
-    shutil.rmtree(FIXES, ignore_errors=True)
     for split, n in (("train", 659), ("val", 104)):
         files = sorted((V7 / "labels" / split).glob("*.txt"))
         assert len(files) == n, (split, len(files))
         for d in ("images", "labels"):
             (OUT / d / split).mkdir(parents=True)
+        # FIXES 전체를 지우면 안 된다: FIXES/test 는 scripts/42 가 만든 Test 라벨 (Git 에 있음)
+        shutil.rmtree(FIXES / split, ignore_errors=True)
         (FIXES / split).mkdir(parents=True)
         old, new = Counter(), Counter()
         for f in files:
