@@ -3,9 +3,13 @@
 실행:
     cd ai-server
     uvicorn main:app --host 127.0.0.1 --port 8001
+
+최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
+    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 """
 import logging
 import os
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -13,6 +17,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import yaml
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -32,6 +37,9 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
+# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v8.yaml). 비어 있으면 위 단일 모델.
+# 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
+ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
 SIMULATE_DELAY_SECONDS = max(0.0, min(30.0, float(os.environ.get("AI_SIMULATE_DELAY_SECONDS", "0"))))
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # HTTP 업로드 크기 제한
@@ -65,12 +73,17 @@ CLASS_NAMES = {
 class ModelState:
     def __init__(self):
         self.model = None
+        self.ensemble = False
         self.weight_path = None
+        self.version, self.imgsz, self.conf = MODEL_VERSION, IMGSZ, CONF_THRESHOLD
         self.ready = False
         self.error = ""
         self.lock = threading.Lock()
 
     def load(self):
+        if ENSEMBLE_CONFIG:
+            self.load_ensemble(Path(ENSEMBLE_CONFIG).resolve())
+            return
         env_path = os.environ.get("AI_WEIGHT_PATH")
         candidates = [Path(env_path)] if env_path else [DEFAULT_WEIGHT, FALLBACK_WEIGHT]
         chosen = next((p for p in candidates if p and p.exists()), None)
@@ -92,6 +105,44 @@ class ModelState:
             self.ready = False
             self.error = str(exc)
             logger.exception("YOLO 모델 로딩 실패")
+
+    def load_ensemble(self, path):
+        """여러 모델을 합친 검출기 로딩. 실패하면 단일 모델로 몰래 바꾸지 않고 503 으로 남긴다."""
+        try:
+            logger.info("조합 검출기 로딩 시작: %s", path)
+            cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+            root = str(path.parents[1])   # ai/subject8 (src/ensemble.py 와 models/ 가 있는 폴더)
+            if root not in sys.path:
+                sys.path.append(root)
+            from src.ensemble import EnsembleDetector
+
+            detector = EnsembleDetector.from_config(path)
+            if dict(detector.names) != CLASS_NAMES:
+                raise ValueError(f"모델 Class 가 서비스 기준과 다릅니다: {detector.names}")
+            if detector.device.type != "cuda":
+                logger.warning("GPU 가 없어 CPU 로 추론합니다. 사진 한 장에 수십 초가 걸려 Django timeout 을 넘을 수 있습니다.")
+            detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
+            self.model, self.ensemble, self.weight_path = detector, True, str(path)
+            self.version, self.imgsz, self.conf = str(cfg["version"]), detector.imgsz, detector.conf
+            self.ready, self.error = True, ""
+            logger.info("조합 검출기 로딩 완료 (%s %s)", MODEL_KEY, self.version)
+        except Exception as exc:
+            self.ready = False
+            self.error = f"조합 검출기를 불러오지 못했습니다: {exc}"
+            logger.exception("조합 검출기 로딩 실패")
+
+    def detect(self, img):
+        """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
+        if self.ensemble:
+            h, w = img.shape[:2]
+            found = [(d["class_id"], d["confidence"], [d["box"][0] / w, d["box"][1] / h, d["box"][2] / w, d["box"][3] / h])
+                     for d in self.model.predict(img)]
+            return sorted(found, key=lambda f: -f[1])
+        results = self.model.predict(source=img, imgsz=self.imgsz, conf=self.conf, verbose=False)
+        boxes = results[0].boxes if results else None
+        if boxes is None:
+            return []
+        return [(int(b.cls.item()), float(b.conf.item()), b.xyxyn[0].tolist()) for b in boxes]
 
 
 state = ModelState()
@@ -130,10 +181,10 @@ def health():
         "status": "ok",
         "model_ready": True,
         "model_key": MODEL_KEY,
-        "model_version": MODEL_VERSION,
+        "model_version": state.version,
         "weight_path": state.weight_path,
-        "imgsz": IMGSZ,
-        "conf": CONF_THRESHOLD,
+        "imgsz": state.imgsz,
+        "conf": state.conf,
         "classes": {str(k): v for k, v in CLASS_NAMES.items()},
     }
 
@@ -174,12 +225,7 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     t0 = time.perf_counter()
     try:
         with state.lock:
-            results = state.model.predict(
-                source=img,
-                imgsz=IMGSZ,
-                conf=CONF_THRESHOLD,
-                verbose=False,
-            )
+            found = state.detect(img)
     except Exception as exc:
         logger.exception("YOLO 추론 오류")
         raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
@@ -188,27 +234,15 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     STAGE.labels("ai_pipeline").observe(inference_s)
     inference_ms = round(inference_s * 1000.0, 2)
 
-    detections = []
-    if results:
-        boxes = results[0].boxes
-        if boxes is not None and len(boxes) > 0:
-            for box in boxes:
-                cls_id = int(box.cls.item())
-                conf = round(float(box.conf.item()), 4)
-                x1, y1, x2, y2 = box.xyxyn[0].tolist()
-                detections.append(
-                    {
-                        "class_id": cls_id,
-                        "class_name": CLASS_NAMES.get(cls_id, str(cls_id)),
-                        "confidence": conf,
-                        "bbox": [
-                            round(max(0.0, min(1.0, float(x1))), 4),
-                            round(max(0.0, min(1.0, float(y1))), 4),
-                            round(max(0.0, min(1.0, float(x2))), 4),
-                            round(max(0.0, min(1.0, float(y2))), 4),
-                        ],
-                    }
-                )
+    detections = [
+        {
+            "class_id": cls_id,
+            "class_name": CLASS_NAMES.get(cls_id, str(cls_id)),
+            "confidence": round(conf, 4),
+            "bbox": [round(max(0.0, min(1.0, float(v))), 4) for v in bbox],
+        }
+        for cls_id, conf, bbox in found
+    ]
 
     logger.info(
         "event=predict.done job_id=%s size=%dx%d detections=%d inference_ms=%.1f predict_ms=%.1f",
@@ -222,7 +256,7 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
 
     return {
         "model_key": MODEL_KEY,
-        "model_version": MODEL_VERSION,
+        "model_version": state.version,
         "detections": detections,
         "details": {
             "image_width": width,
