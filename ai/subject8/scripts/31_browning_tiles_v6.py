@@ -141,7 +141,7 @@ def evaluate(pairs, device, relabel, v7=False):
         if ver:
             lbl = ROOT / "data" / f"yolo_{ver}" / "labels" / "val"
             if len(list(lbl.glob("*.txt"))) != len(imgs):
-                sys.exit(f"data/yolo_{ver} 가 없습니다. scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
+                sys.exit(f"data/yolo_{ver} 가 없습니다. scripts/50_build_kimchi_v10.py 를 먼저 실행하세요.")
         elif not relabel and backup.is_dir():
             lbl = backup
         stats = {m: [] for m in (("base", "swap", "add") if tile else ("base",))}
@@ -194,7 +194,7 @@ def main():
     ap.add_argument("--device", default="0")
     ap.add_argument("--relabel", action="store_true", help="보정한 Val 라벨로 채점")
     ap.add_argument("--v7", action="store_true", help="kimchi_v7 Val 라벨로 채점 (--data v7 과 같음)")
-    ap.add_argument("--data", choices=["v7", "v8", "v81p"], help="보정판 Val 라벨로 채점")
+    ap.add_argument("--data", choices=["v7", "v8", "v81p", "v9"], help="보정판 Val 라벨로 채점")
     a = ap.parse_args()
     a.v7 = a.data or ("v7" if a.v7 else False)
     if a.v7 and a.relabel:

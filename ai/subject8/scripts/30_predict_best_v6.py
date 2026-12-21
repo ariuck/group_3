@@ -41,7 +41,7 @@ def read_labels(path: Path, w: int, h: int):
 def check_val(det: EnsembleDetector):
     images = sorted((VAL_DIR / "images" / "val").glob("*.jpg"))
     if not images:
-        sys.exit(f"{VAL_DIR.relative_to(PROJECT_ROOT)} 가 없습니다. v8 은 scripts/35_build_kimchi_v7.py · 39_build_kimchi_v8.py 를 먼저 실행하세요.")
+        sys.exit(f"{VAL_DIR.relative_to(PROJECT_ROOT)} 가 없습니다. v10 은 scripts/50_build_kimchi_v10.py 를 먼저 실행하세요.")
     iouv = torch.linspace(0.5, 0.95, 10)
     matcher = type("M", (), {"iouv": iouv})()
     tp, conf, cls, gts, per_image, seconds = [], [], [], [], [], 0.0

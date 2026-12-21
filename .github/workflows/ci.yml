@@ -1,0 +1,63 @@
+# 자동 검사 (CI): PR 과 main 에 올라올 때마다 테스트를 돌린다.
+# GPU · 회사 사진 · 모델 Weight 가 없는 GitHub 서버에서 도는 테스트만 넣는다 (학습 · 사진 평가는 제외).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drf:
+    name: Django (drf)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: drf
+    env:
+      DJANGO_DEBUG: "1"   # 테스트용 개발 모드 (운영 키 없이 SQLite 로 돈다. Celery 는 테스트에서 즉시 실행)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: drf/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: 설정 점검
+        run: python manage.py check
+      - name: 마이그레이션 누락 확인
+        run: python manage.py makemigrations --check --dry-run
+      - name: 테스트
+        run: python manage.py test kimchi --noinput
+
+  ai:
+    name: AI 서버 · 모델 코드 (ai-server · ai/subject8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            ai-server/requirements.txt
+            ai/subject8/requirements.txt
+      - name: OpenCV 가 쓰는 시스템 라이브러리
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+      - name: PyTorch (CPU 판)
+        run: pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: 나머지 패키지
+        run: pip install -r ai-server/requirements.txt -r ai/subject8/requirements.txt
+      - name: ai-server 테스트
+        working-directory: ai-server
+        run: |
+          python -m unittest test_ensemble_mode test_image_validation
+          python test_server.py
+      - name: ai/subject8 테스트
+        working-directory: ai/subject8
+        run: python -m unittest discover -s tests -p "test_*.py"
