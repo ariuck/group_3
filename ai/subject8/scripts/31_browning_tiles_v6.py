@@ -194,7 +194,7 @@ def main():
     ap.add_argument("--device", default="0")
     ap.add_argument("--relabel", action="store_true", help="보정한 Val 라벨로 채점")
     ap.add_argument("--v7", action="store_true", help="kimchi_v7 Val 라벨로 채점 (--data v7 과 같음)")
-    ap.add_argument("--data", choices=["v7", "v8", "v81p"], help="보정판 Val 라벨로 채점")
+    ap.add_argument("--data", choices=["v7", "v8", "v81p", "v9"], help="보정판 Val 라벨로 채점")
     a = ap.parse_args()
     a.v7 = a.data or ("v7" if a.v7 else False)
     if a.v7 and a.relabel:

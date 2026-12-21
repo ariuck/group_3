@@ -375,6 +375,22 @@ for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_se
         "note": f"{_src} 에서 시작해 v81 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
 
+# kimchi_v9 (scripts/46): v8 + 갈변 후보 판정(decision) 반영 — Train 갈변 +95 · Val 갈변 +26. exp275~280 과 같은 조건, 라벨만 다르다.
+#   KIMCHI_DATA=v9 로 실행, 채점은 v9 Val (v8 Val 도 함께). 번호 exp284~292 임시. 갈변 전담은 33번 exp290~292.
+for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+    _src = f"exp{284 + _j}_v9_cp2_ep80{_sfx}"
+    RUNS[f"exp{284 + _j}"] = {
+        "change": {**v5._B, "epochs": 80, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
+        "title": f"kimchi_v9 exp{284 + _j} (B + 변형 반점 합성, 80 epoch)", "compare": f"exp{263 + _j} (kimchi_v8 같은 조건), 같은 seed",
+        "note": f"exp{263 + _j} 와 같고 라벨만 v9 (Train 갈변 +95). seed {_seed}."}
+    RUNS[f"exp{287 + _j}"] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v9" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{287 + _j}_v9_cp2_ep80_ftsyn50{_sfx}", "finetune": True,
+        "title": f"kimchi_v9 exp{287 + _j} (80 epoch 모델에서 실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{266 + _j}, 같은 seed",
+        "note": f"{_src} 에서 시작해 v9 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
+
+
 def precheck():
     """data/yolo_v6 의 train · val 이 manifests/<split>_v6.csv 와 정확히 같은지 확인한다."""
     for split in ("train", "val"):
