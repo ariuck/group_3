@@ -1,10 +1,10 @@
 # kimchi\_v8 Dataset 변경 안내
 
-상태: **Train · Val 라벨 보정 완료 (2026-12-18, 지혜성 판정) · 팀 확인 필요** · 이전 버전: [kimchi\_v7\_labels.md](kimchi_v7_labels.md)
+상태: **Train · Val · Test 라벨 보정 완료 (2026-12-18, 지혜성 판정) · 팀 확인 필요** · 이전 버전: [kimchi\_v7\_labels.md](kimchi_v7_labels.md)
 
 ## 1. 한 줄 요약
 
-**kimchi\_v7에, v7 모델이 찾은 후보 중 사람이 맞다고 한 갈변과 나뭇가지를 더했다.** 사진과 분할은 v6 · v7과 같다. 사진 수를 늘리는 증강은 하지 않았다.
+**kimchi\_v7에, v7 모델이 찾은 후보 중 사람이 맞다고 한 갈변과 나뭇가지를 더했다. Test는 팀원이 눈으로 검수한 갈변을 더했다.** 사진과 분할은 v6 · v7과 같다. 사진 수를 늘리는 증강은 하지 않았다.
 
 ## 2. 바뀐 내용 (v7 대비)
 
@@ -12,12 +12,13 @@
 |---|---:|---:|---:|---:|
 | Train | 659 | 78 | 322 → **403** (+81) | 627 → 631 (+4) |
 | Val | 104 | 19 | 41 → **61** (+20) | 그대로 |
-| Test | 81 | – | v7과 같이 넣지 않음 (초안 확인 중) | – |
+| Test | 81 | 66 | 6 → **229** (+223, 사람 검수) | 그대로 |
 | Bridge | 56 | – | 넣지 않음 | – |
 
 - 추가한 박스 105개 목록: [`manifests/label_changes_v8.csv`](../../manifests/label_changes_v8.csv)
 - 후보 140곳과 판정: [`reports/06_browning/label_candidates_v7.csv`](../../reports/06_browning/label_candidates_v7.csv) (`decision` 열)
-- 바뀐 사진의 라벨 파일: `data/label_fixes/kimchi_v8/`
+- Test 추가 223개 목록: [`manifests/label_changes_v8_test.csv`](../../manifests/label_changes_v8_test.csv) · 검수 기록: [`reports/06_browning/test_review_v8/`](../../reports/06_browning/test_review_v8/README.md)
+- 바뀐 사진의 라벨 파일: `data/label_fixes/kimchi_v8/` (train · val · test)
 
 ### 후보는 어떻게 찾았나
 
@@ -35,9 +36,10 @@ cd ai/subject8
 git pull                                          # feat/hyesung (또는 main 에 합쳐진 뒤 main)
 .venv/bin/python scripts/35_build_kimchi_v7.py   # data/yolo_v7 이 이미 있으면 건너뛴다
 .venv/bin/python scripts/39_build_kimchi_v8.py   # 마지막에 V8_BUILD_OK
+.venv/bin/python scripts/42_build_kimchi_v8_test.py   # Test 라벨. 마지막에 V8_TEST_BUILD_OK
 ```
 
-결과는 `data/yolo_v8`, 설정 파일은 `configs/dataset_v8.yaml`이다.
+결과는 `data/yolo_v8`, 설정 파일은 `configs/dataset_v8.yaml`(학습용, Test 없음)과 `configs/dataset_v8_test.yaml`(마지막 Test 채점용)이다.
 
 ### 학습할 때
 
@@ -70,14 +72,25 @@ v8 Val(갈변 61개)로 채점. 숫자는 3-seed 평균, "전체 / 갈변" mAP50
 - v7 전담(exp236~238)은 v6 전담(exp196~198)보다 +0.021 · +0.111, 세 seed 모두 높아 채택 기준(+0.02)을 넘는다.
 - 단 v8 후보를 exp236~238이 찾았으므로 유리할 수 있고, 같은 방식의 exp220(v6 라벨)도 0.820 · 0.582라 라벨 효과만으로 보긴 어렵다. 최종 판단은 v8 재학습(exp240~248) 결과로 한다.
 
-## 6. 한계
+## 6. Test 라벨 (사람 검수 확정)
+
+- 팀원들이 Test 81장을 사람 눈으로 보고 갈변이 있는 칸을 메모했다. 그 메모를 보고 상자 313곳을 그렸다(`manifests/label_changes_v7_test_draft.csv`). 모델 예측은 쓰지 않았다.
+- 검수 기록(팀원 메모 원본 · 313곳 판정표): [`reports/06_browning/test_review_v8/`](../../reports/06_browning/test_review_v8/README.md)
+- 2026-12-18 판정: 빨강("갈변으로 그릴 것") **223곳만 넣고**, 파랑("애매") **90곳은 모두 뺐다**. 확정 목록은 `manifests/label_changes_v8_test.csv`.
+- 결과: Test 갈변 6 → **229개** (66장 바뀜). 다른 Class는 그대로다. v6 Test(`data/yolo_v6`)는 바꾸지 않았다.
+- 만드는 법: `.venv/bin/python scripts/42_build_kimchi_v8_test.py` → `data/yolo_v8/{images,labels}/test`, `configs/dataset_v8_test.yaml`. 학습용 `dataset_v8.yaml`에는 Test가 없다.
+- **Test 점수는 모든 실험이 끝난 뒤 최종 모델로 한 번만 낸다.** Test 결과를 보고 학습을 바꾸지 않는다.
+- 남은 확인: 메모가 없던 T01~03 · T11 · T12 · T15를 사람이 봤는지, 위치를 못 찾은 칸(`확인용_갈변박스/00_먼저_읽어주세요.txt`)은 갈변 없이 두었다.
+
+## 7. 한계
 
 - 후보를 모델로 찾았으므로 모델이 놓친 갈변은 아직 빠져 있을 수 있다. Val 104장을 모델 결과 없이 사람이 훑는 일은 아직 하지 않았다.
 - v6 모델(exp196~198)과 v7 모델(exp236~238)이 찾은 후보를 모두 판정했으므로, v7 때보다는 두 모델 사이의 비교가 공정하다. 다만 후보를 찾은 전담 모델 쪽이 기본 모델보다 유리할 수 있다.
 
-## 7. 변경 기록
+## 8. 변경 기록
 
 | 날짜 | 내용 |
 |---|---|
 | 2026-12-18 | v7 후보 140곳 판정 → kimchi\_v8 (갈변 +101 · 나뭇가지 +4). v8 3-seed 재학습 시작 (exp240~248, 임시 번호) |
 | 2026-12-18 | 기존 모델 v8 Val 재채점 결과 추가. 구글 시트 실험일지를 날짜순으로 정렬 |
+| 2026-12-18 | Test 검수 확정: 빨강 223곳 넣고 파랑(애매) 90곳 제외 → Test 갈변 6 → 229 (scripts/42) |
