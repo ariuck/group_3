@@ -1,7 +1,7 @@
-"""최고 성능 조합(여러 모델 × 네 방향 뒤집기 → WBF, 갈변은 전담 모델)으로 사진을 검사한다. 설정은 configs/best_model_v8.yaml.
+"""최고 성능 조합(여러 모델 × 네 방향 뒤집기 → WBF, 갈변은 전담 모델)으로 사진을 검사한다. 설정은 configs/best_model_v10.yaml (최종 후보).
 
-    .venv/bin/python scripts/30_predict_best_v6.py [--config configs/best_model_v8.yaml] predict 사진1.jpg 사진2.jpg
-    .venv/bin/python scripts/30_predict_best_v6.py check-val     # kimchi_v8 Val 104장으로 채점 · Class 별 판정 기준 확인
+    .venv/bin/python scripts/30_predict_best_v6.py [--config configs/best_model_v10.yaml] predict 사진1.jpg 사진2.jpg
+    .venv/bin/python scripts/30_predict_best_v6.py check-val     # kimchi_v10 Val 104장으로 채점 · Class 별 판정 기준 확인
     .venv/bin/python scripts/30_predict_best_v6.py --config configs/best_model_v6.yaml --data v6 check-val     # 갈변 교체 전 조합 · 이전 라벨
 
 갈변 전담 모델이 없는 설정(best_model_v6.yaml)은 29_fuse_models_v6.py eval --flip 과 같은 점수가 나와야 한다 (좌표만 원본 크기).
@@ -27,8 +27,8 @@ from ultralytics.utils.metrics import ap_per_class, box_iou  # noqa: E402
 
 from src.ensemble import EnsembleDetector  # noqa: E402
 
-DEFAULT_CONFIG = "configs/best_model_v8.yaml"
-VAL_DIR = PROJECT_ROOT / "data" / "yolo_v8"   # --data v6 이면 data/yolo_v6
+DEFAULT_CONFIG = "configs/best_model_v10.yaml"
+VAL_DIR = PROJECT_ROOT / "data" / "yolo_v10"
 
 
 def read_labels(path: Path, w: int, h: int):
@@ -83,7 +83,7 @@ def check_val(det: EnsembleDetector):
 def main():
     ap = argparse.ArgumentParser(description="최고 성능 조합으로 검사")
     ap.add_argument("--config", default=DEFAULT_CONFIG)
-    ap.add_argument("--data", choices=["v6", "v8"], default="v8", help="check-val 에 쓸 Val 라벨")
+    ap.add_argument("--data", default="v10", help="check-val 에 쓸 Val 라벨 (data/yolo_<data>)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     pr = sub.add_parser("predict", help="사진 검사 → JSON")
     pr.add_argument("images", nargs="+")
