@@ -74,7 +74,7 @@ group_3/
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │       └── static/kimchi/               # css/common.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
-│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25 + OpenCV)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 조합 ens_v8 + OpenCV)
 │   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
@@ -142,6 +142,14 @@ pip install -r requirements.txt
 uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
+
+**조합 검출기(`ens_v8`)로 실행 — GPU 필요, 갈변까지 찾는 최고 성능 조합**
+```bash
+cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+```
+- 사진 한 장 약 1.6초(RTX 3060), 동시 4장이면 마지막 사진이 약 6초다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v8` 이면 켜진 것이다.
+- 결과에 모델 이름이 남으려면 `python manage.py migrate` 로 `0005_register_ens_v8` 을 적용한다. 관리자 화면에서 `ens_v8` 을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 기본값은 그대로 `exp050` 이다. Docker Compose 는 CPU 추론이고 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
 ```bash
