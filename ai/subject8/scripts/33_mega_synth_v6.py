@@ -62,10 +62,6 @@ RUNS = {"exp220": ("exp220_v6_megasynth_seed42", "exp074_v6_cp2", 42),
         "exp281": ("exp281_v81_cp2ep80_megasynth_seed42", "exp275_v81_cp2_ep80_seed42", 42),
         "exp282": ("exp282_v81_cp2ep80_megasynth_seed123", "exp276_v81_cp2_ep80_seed123", 123),
         "exp283": ("exp283_v81_cp2ep80_megasynth_seed7", "exp277_v81_cp2_ep80_seed7", 7),
-        # kimchi_v9 (갈변 후보 판정 반영): KIMCHI_DATA=v9 로 실행. exp269~271 과 같은 조건 (번호 임시)
-        "exp290": ("exp290_v9_cp2ep80_megasynth_seed42", "exp284_v9_cp2_ep80_seed42", 42),
-        "exp291": ("exp291_v9_cp2ep80_megasynth_seed123", "exp285_v9_cp2_ep80_seed123", 123),
-        "exp292": ("exp292_v9_cp2ep80_megasynth_seed7", "exp286_v9_cp2_ep80_seed7", 7),
         # kimchi_v10 (최종 라벨, scripts/50): KIMCHI_DATA=v10 로 실행. exp269~271 과 시작 모델 · 방법이 같고 조각 라벨만 v10 (번호 임시)
         "exp293": ("exp293_v10_cp2ep80_megasynth_seed42", "exp263_v8_cp2_ep80_seed42", 42),
         "exp294": ("exp294_v10_cp2ep80_megasynth_seed123", "exp264_v8_cp2_ep80_seed123", 123),
