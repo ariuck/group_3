@@ -1,0 +1,17 @@
+# 최고 성능 조합 (scripts/30_predict_best_v6.py · src/ensemble.py 가 읽는다). Val 채점은 scripts/29_fuse_models_v6.py eval ... --flip
+# 평균 모델 8개 × 네 방향 뒤집기(원본 · 좌우 · 상하 · 둘 다) = 32번 추론을 WBF 로 합친다. 묶음은 "평균 모델 전부" (Val 을 보고 고르지 않음)
+models:
+  - soup3_v6_seed123
+  - soup3_v6_seed7
+  - soup3_v6_seed42
+  - soup3_v6_seed1
+  - soup3_v6_seed2
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none, h, v, hv]
+wbf_iou: 0.7
+conf: 0.25          # 판정 기준 (WBF 는 신뢰도를 낮추므로 단일 모델 기준과 다르다)
+class_conf:
+  5: 0.10           # 갈변만 낮춰 놓침을 줄인다. 대신 갈변 없는 사진에도 표시가 늘어 판정보류로 보낸다

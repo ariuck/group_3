@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2601" viewBox="0 0 1600 2601">
+<rect id="12 Docker 배포 구성 (컨테이너 7개) — v1.3" width="1600" height="2601" fill="#FFFFFF"/>
+<text x="80.0" y="91.4" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">12 · 서비스 배포 및 운영 — 3조 김치워리어 v1.3 (2026-12-21)</text>
+<text x="80.0" y="130.6" font-family="Noto Sans KR" font-size="28" font-weight="700" fill="#1F2328">Docker Compose 배포 구성 — 컨테이너 7개</text>
+<text x="80.0" y="165.6" font-family="Noto Sans KR" font-size="13" fill="#6B7280">compose.yaml(기본 5개)에 compose.override.yaml(모니터링 2개)이 자동으로 합쳐져 docker compose up 한 번에 7개가 뜬다. 외부 포트는 모두 127.0.0.1 에만 열린 로컬 통합 · 시연 환경이다. 2026-12-14 7개 모두 정상 기동, E2E 통과.</text>
+<text x="80.0" y="243.4" font-family="Roboto Mono" font-size="13" fill="#9CA3AF">01</text>
+<text x="110.0" y="245.6" font-family="Noto Sans KR" font-size="20" font-weight="700" fill="#1F2328">구성도 — 컨테이너 · 포트 · 볼륨</text>
+<text x="1520.0" y="244.4" font-family="Noto Sans KR" font-size="13" fill="#9CA3AF" text-anchor="end">docker compose up --build -d</text>
+<rect id="Docker 호스트" x="260.0" y="272.0" width="1080.0" height="650.0" rx="14" fill="#FAFAFA" stroke="#9CA3AF" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="276.0" y="290.6" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#6B7280">Docker 호스트 (로컬 · WSL) — 외부 포트는 모두 127.0.0.1 에만 열림</text>
+<rect id="compose.yaml" x="280.0" y="302.0" width="700.0" height="490.0" rx="14" fill="none" stroke="#93C5FD" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect id="compose.override.yaml" x="1000.0" y="302.0" width="320.0" height="490.0" rx="14" fill="none" stroke="#FDBA74" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="540.0" y="778.6" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#2563EB">compose.yaml · 기본 5개</text>
+<text x="1014.0" y="778.6" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#C2410C">compose.override.yaml · 모니터링 2개</text>
+<rect id="브라우저" x="80.0" y="332.0" width="150.0" height="110.0" rx="10" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1.5"/>
+<text x="94.0" y="372.2" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">브라우저</text>
+<text x="94.0" y="394.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">작업자 · 관리자 화면</text>
+<text x="94.0" y="411.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">:8000 · Grafana :3000</text>
+<rect id="django" x="310.0" y="332.0" width="200.0" height="110.0" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+<text x="324.0" y="360.2" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">django</text>
+<text x="324.0" y="382.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">kimchi-backend:1.0 · Django +</text>
+<text x="324.0" y="399.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">DRF</text>
+<rect x="324.0" y="410.0" width="108.4" height="19.0" rx="10" fill="#DBEAFE"/>
+<text x="332.0" y="422.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#1D4ED8">127.0.0.1:8000</text>
+<rect id="redis" x="310.0" y="482.0" width="200.0" height="110.0" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+<text x="324.0" y="518.7" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">redis</text>
+<text x="324.0" y="541.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">redis:7-alpine · Celery 작업 큐</text>
+<rect x="324.0" y="551.5" width="101.8" height="19.0" rx="10" fill="#F3F4F6"/>
+<text x="332.0" y="564.2" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#6B7280">internal 6379</text>
+<rect id="worker" x="310.0" y="632.0" width="200.0" height="110.0" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+<text x="324.0" y="668.7" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">worker</text>
+<text x="324.0" y="691.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">kimchi-backend:1.0 · Celery -c 4</text>
+<rect x="324.0" y="701.5" width="101.8" height="19.0" rx="10" fill="#F3F4F6"/>
+<text x="332.0" y="714.2" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#6B7280">internal 9101</text>
+<rect id="postgres" x="550.0" y="332.0" width="200.0" height="110.0" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+<text x="564.0" y="368.7" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">postgres</text>
+<text x="564.0" y="391.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">postgres:17-alpine · kimchi_db</text>
+<rect x="564.0" y="401.5" width="101.8" height="19.0" rx="10" fill="#F3F4F6"/>
+<text x="572.0" y="414.2" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#6B7280">internal 5432</text>
+<rect id="ai-server" x="770.0" y="632.0" width="200.0" height="110.0" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+<text x="784.0" y="660.2" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">ai-server</text>
+<text x="784.0" y="682.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">kimchi-ai:1.0 · FastAPI +</text>
+<text x="784.0" y="699.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">YOLO11s exp050</text>
+<rect x="784.0" y="710.0" width="108.4" height="19.0" rx="10" fill="#DBEAFE"/>
+<text x="792.0" y="722.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#1D4ED8">127.0.0.1:8001</text>
+<rect id="볼륨 postgres_data" x="770.0" y="360.0" width="200.0" height="54.0" rx="8" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="782.0" y="381.4" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#374151">postgres_data</text>
+<text x="782.0" y="398.7" font-family="Noto Sans KR" font-size="11" fill="#6B7280">DB 데이터 보존</text>
+<rect id="prometheus" x="1030.0" y="332.0" width="230.0" height="120.0" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.5"/>
+<text x="1044.0" y="365.2" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">prometheus</text>
+<text x="1044.0" y="387.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">prom/prometheus:v3.5.0 · 5초 수집 ·</text>
+<text x="1044.0" y="404.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">2일 보존</text>
+<rect x="1044.0" y="415.0" width="108.4" height="19.0" rx="10" fill="#DBEAFE"/>
+<text x="1052.0" y="427.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#1D4ED8">127.0.0.1:9090</text>
+<rect id="grafana" x="1030.0" y="562.0" width="230.0" height="120.0" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.5"/>
+<text x="1044.0" y="595.2" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">grafana</text>
+<text x="1044.0" y="617.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">grafana/grafana:12.1.1 · 대시보드 ·</text>
+<text x="1044.0" y="634.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">알림</text>
+<rect x="1044.0" y="645.0" width="108.4" height="19.0" rx="10" fill="#DBEAFE"/>
+<text x="1052.0" y="657.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#1D4ED8">127.0.0.1:3000</text>
+<rect id="Discord" x="1370.0" y="587.0" width="150.0" height="80.0" rx="10" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1384.0" y="620.7" font-family="Noto Sans KR" font-size="15" font-weight="700" fill="#1F2328">Discord</text>
+<text x="1384.0" y="643.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">kimchi-discord 채널</text>
+<text x="280.0" y="816.6" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#9CA3AF">볼륨 · 바인드 마운트</text>
+<rect id="볼륨 media_data · lakehouse_data" x="310.0" y="832.0" width="236.0" height="64.0" rx="8" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="322.0" y="858.4" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#374151">media_data · lakehouse_data</text>
+<text x="322.0" y="875.7" font-family="Noto Sans KR" font-size="11" fill="#6B7280">검사 사진 · Mart 파일 (공용)</text>
+<rect id="볼륨 final_best.pt (읽기 전용)" x="770.0" y="832.0" width="200.0" height="64.0" rx="8" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="782.0" y="858.4" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#374151">final_best.pt (읽기 전용)</text>
+<text x="782.0" y="875.7" font-family="Noto Sans KR" font-size="11" fill="#6B7280">→ /app/models/best.pt</text>
+<path d="M230.0 387.0 L301.0 387.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="310,387 301,392 301,382" fill="#374151"/>
+<path d="M510.0 387.0 L541.0 387.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="550,387 541,392 541,382" fill="#374151"/>
+<text x="514.0" y="401.7" font-family="Noto Sans KR" font-size="11" fill="#6B7280">ORM</text>
+<path d="M410.0 442.0 L410.0 473.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="410,482 405,473 415,473" fill="#374151"/>
+<text x="420.0" y="464.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">작업 등록 (job_id)</text>
+<path d="M410.0 592.0 L410.0 623.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="410,632 405,623 415,623" fill="#374151"/>
+<text x="420.0" y="614.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">작업 꺼냄</text>
+<path d="M510.0 662.0 L650.0 662.0 L650.0 451.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="650,442 655,451 645,451" fill="#374151"/>
+<text x="660.0" y="544.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">결과 저장</text>
+<path d="M510.0 712.0 L761.0 712.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="770,712 761,717 761,707" fill="#374151"/>
+<text x="640.0" y="727.7" font-family="Roboto Mono" font-size="11" fill="#6B7280">POST /predict</text>
+<path d="M750.0 387.0 L770.0 387.0" fill="none" stroke="#9CA3AF" stroke-width="1.2"/>
+<path d="M410.0 742.0 L410.0 832.0" fill="none" stroke="#9CA3AF" stroke-width="1.2"/>
+<path d="M310.0 422.0 L292.0 422.0 L292.0 864.0 L310.0 864.0" fill="none" stroke="#9CA3AF" stroke-width="1.2"/>
+<path d="M870.0 742.0 L870.0 832.0" fill="none" stroke="#9CA3AF" stroke-width="1.2"/>
+<path d="M1030.0 437.0 L991.0 437.0" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="5 4"/>
+<polygon points="982,437 991,432 991,442" fill="#EA580C"/>
+<text x="1030.0" y="473.4" font-family="Noto Sans KR" font-size="12" fill="#EA580C">← 5초마다 /metrics 수집 (django ·</text>
+<text x="1030.0" y="489.4" font-family="Noto Sans KR" font-size="12" fill="#EA580C">worker · ai-server ·</text>
+<text x="1030.0" y="505.4" font-family="Noto Sans KR" font-size="12" fill="#EA580C">/pipeline-metrics)</text>
+<path d="M1230.0 562.0 L1230.0 461.0" fill="none" stroke="#EA580C" stroke-width="1.5"/>
+<polygon points="1230,452 1235,461 1225,461" fill="#EA580C"/>
+<text x="1238.0" y="509.7" font-family="Noto Sans KR" font-size="11" fill="#EA580C">PromQL</text>
+<path d="M1260.0 627.0 L1361.0 627.0" fill="none" stroke="#7C3AED" stroke-width="1.5"/>
+<polygon points="1370,627 1361,632 1361,622" fill="#7C3AED"/>
+<text x="1270.0" y="617.7" font-family="Noto Sans KR" font-size="11" fill="#7C3AED">Webhook</text>
+<rect x="80.0" y="949.0" width="108.4" height="19.0" rx="10" fill="#DBEAFE"/>
+<text x="88.0" y="961.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#1D4ED8">127.0.0.1:8000</text>
+<text x="196.4" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">호스트에 열린 포트</text>
+<rect x="315.5" y="949.0" width="101.8" height="19.0" rx="10" fill="#F3F4F6"/>
+<text x="323.5" y="961.7" font-family="Roboto Mono" font-size="11" font-weight="700" fill="#6B7280">internal 6379</text>
+<text x="425.3" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">컨테이너끼리만 쓰는 포트</text>
+<path d="M577.5 958.0 L606.5 958.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<polygon points="615.528125,958 606.528125,963 606.528125,953" fill="#374151"/>
+<text x="623.5" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">호출</text>
+<path d="M669.6 958.0 L698.6 958.0" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="5 4"/>
+<polygon points="707.621875,958 698.621875,963 698.621875,953" fill="#EA580C"/>
+<text x="715.6" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">지표 수집</text>
+<path d="M787.2 958.0 L825.2 958.0" fill="none" stroke="#9CA3AF" stroke-width="1.5"/>
+<text x="833.2" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">볼륨 연결</text>
+<rect x="904.7" y="951.0" width="18.0" height="14.0" rx="4" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="930.7" y="960.6" font-family="Noto Sans KR" font-size="12" fill="#6B7280">볼륨 · 바인드 마운트</text>
+<text x="80.0" y="1040.4" font-family="Roboto Mono" font-size="13" fill="#9CA3AF">02</text>
+<text x="110.0" y="1042.6" font-family="Noto Sans KR" font-size="20" font-weight="700" fill="#1F2328">컨테이너 7개</text>
+<text x="1520.0" y="1041.4" font-family="Noto Sans KR" font-size="13" fill="#9CA3AF" text-anchor="end">기본 5개 + 모니터링 2개 · 모두 restart: unless-stopped</text>
+<text x="80.0" y="1079.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">서비스</text>
+<text x="220.0" y="1079.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">이미지 · 빌드</text>
+<text x="580.0" y="1079.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">포트</text>
+<text x="750.0" y="1079.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">역할</text>
+<text x="1200.0" y="1079.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">헬스체크 · 시작 순서</text>
+<line x1="80.0" y1="1097.0" x2="1520.0" y2="1097.0" stroke="#384152" stroke-width="1"/>
+<text x="80.0" y="1124.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">postgres</text>
+<text x="220.0" y="1124.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">postgres:17-alpine</text>
+<text x="580.0" y="1124.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">internal 5432</text>
+<text x="750.0" y="1124.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">운영 DB kimchi_db · 업무 계정 kimchi_user 자동 생성 (슈퍼유저와 분리)</text>
+<text x="1200.0" y="1124.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">pg_isready (5초)</text>
+<line x1="80.0" y1="1145.0" x2="1520.0" y2="1145.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1172.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">redis</text>
+<text x="220.0" y="1172.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">redis:7-alpine</text>
+<text x="580.0" y="1172.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">internal 6379</text>
+<text x="750.0" y="1172.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">Celery 작업 큐 (job_id 만 전달)</text>
+<text x="1200.0" y="1172.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">redis-cli ping (5초)</text>
+<line x1="80.0" y1="1193.0" x2="1520.0" y2="1193.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1220.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">ai-server</text>
+<text x="220.0" y="1220.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">kimchi-ai:1.0 · ai-server/Dockerfile (python:3.14-slim)</text>
+<text x="580.0" y="1220.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">127.0.0.1:8001</text>
+<text x="750.0" y="1220.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">FastAPI + YOLO11s exp050 · imgsz 2240 · CPU · /metrics</text>
+<text x="1200.0" y="1220.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">GET /health (10초, 시작 30초 유예)</text>
+<line x1="80.0" y1="1241.0" x2="1520.0" y2="1241.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1268.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">django</text>
+<text x="220.0" y="1268.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">kimchi-backend:1.0 · drf/Dockerfile (python:3.12-slim)</text>
+<text x="580.0" y="1268.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">127.0.0.1:8000</text>
+<text x="750.0" y="1268.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">DRF API · JWT · 웹 화면 · /metrics · /pipeline-metrics</text>
+<text x="1200.0" y="1268.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">GET /login/ · postgres · redis 가 healthy 된 뒤 시작</text>
+<line x1="80.0" y1="1289.0" x2="1520.0" y2="1289.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1316.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">worker</text>
+<text x="220.0" y="1316.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">kimchi-backend:1.0 (django 와 같은 이미지)</text>
+<text x="580.0" y="1316.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">internal 9101</text>
+<text x="750.0" y="1316.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">Celery Worker 4개 · 비동기 추론 · 지표 /metrics</text>
+<text x="1200.0" y="1316.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">postgres · redis · ai-server 가 healthy 된 뒤 시작</text>
+<line x1="80.0" y1="1337.0" x2="1520.0" y2="1337.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1364.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">prometheus</text>
+<text x="220.0" y="1364.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">prom/prometheus:v3.5.0</text>
+<text x="580.0" y="1364.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">127.0.0.1:9090</text>
+<text x="750.0" y="1364.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">수집 대상 5개를 5초마다 수집 · 2일 보존</text>
+<text x="1200.0" y="1364.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">—</text>
+<line x1="80.0" y1="1385.0" x2="1520.0" y2="1385.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1412.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">grafana</text>
+<text x="220.0" y="1412.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">grafana/grafana:12.1.1-ubuntu</text>
+<text x="580.0" y="1412.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">127.0.0.1:3000</text>
+<text x="750.0" y="1412.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">대시보드 · Discord 알림 (파일로 자동 등록)</text>
+<text x="1200.0" y="1412.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">prometheus 뒤 시작</text>
+<line x1="80.0" y1="1433.0" x2="1520.0" y2="1433.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1504.4" font-family="Roboto Mono" font-size="13" fill="#9CA3AF">03</text>
+<text x="110.0" y="1506.6" font-family="Noto Sans KR" font-size="20" font-weight="700" fill="#1F2328">볼륨 · 비밀값</text>
+<text x="1520.0" y="1505.4" font-family="Noto Sans KR" font-size="13" fill="#9CA3AF" text-anchor="end">이미지에는 사진 · 가중치 · 비밀값을 넣지 않음</text>
+<text x="80.0" y="1543.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">이름</text>
+<text x="380.0" y="1543.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">연결</text>
+<text x="820.0" y="1543.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">용도</text>
+<line x1="80.0" y1="1561.0" x2="1520.0" y2="1561.0" stroke="#384152" stroke-width="1"/>
+<text x="80.0" y="1588.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">postgres_data</text>
+<text x="380.0" y="1588.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">postgres → /var/lib/postgresql/data</text>
+<text x="820.0" y="1588.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">DB 데이터 보존</text>
+<line x1="80.0" y1="1609.0" x2="1520.0" y2="1609.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1636.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">media_data</text>
+<text x="380.0" y="1636.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">django · worker → /app/media</text>
+<text x="820.0" y="1636.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">django 가 저장한 검사 사진을 worker 가 읽어 FastAPI 로 보냄 (두 컨테이너 공용)</text>
+<line x1="80.0" y1="1657.0" x2="1520.0" y2="1657.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1684.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">lakehouse_data</text>
+<text x="380.0" y="1684.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">django · worker → /app/lakehouse</text>
+<text x="820.0" y="1684.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">Bronze · Silver · Gold Mart 스냅샷 보존</text>
+<line x1="80.0" y1="1705.0" x2="1520.0" y2="1705.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1732.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">final_best.pt (바인드)</text>
+<text x="380.0" y="1732.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">ai-server → /app/models/best.pt (읽기 전용)</text>
+<text x="820.0" y="1732.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">가중치를 이미지에 굽지 않음 (ai-server/.dockerignore 의 *.pt)</text>
+<line x1="80.0" y1="1753.0" x2="1520.0" y2="1753.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1780.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">prometheus_data · grafana_data</text>
+<text x="380.0" y="1780.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">prometheus · grafana</text>
+<text x="820.0" y="1780.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">지표 시계열 · 대시보드 상태 보존</text>
+<line x1="80.0" y1="1801.0" x2="1520.0" y2="1801.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1828.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#2563EB">.env (Git 제외)</text>
+<text x="380.0" y="1828.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">모든 컨테이너의 환경변수</text>
+<text x="820.0" y="1828.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">DB 비밀번호 2개 · DJANGO_SECRET_KEY · JWT_SIGNING_KEY · GRAFANA_ADMIN_PASSWORD ·</text>
+<text x="820.0" y="1848.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">DISCORD_WEBHOOK_URL — 저장소에는 .env.example 만 올림</text>
+<line x1="80.0" y1="1869.0" x2="1520.0" y2="1869.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="1940.4" font-family="Roboto Mono" font-size="13" fill="#9CA3AF">04</text>
+<text x="110.0" y="1942.6" font-family="Noto Sans KR" font-size="20" font-weight="700" fill="#1F2328">실행 순서</text>
+<text x="1520.0" y="1941.4" font-family="Noto Sans KR" font-size="13" fill="#9CA3AF" text-anchor="end">저장소 루트에서</text>
+<text x="80.0" y="1979.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">단계</text>
+<text x="160.0" y="1979.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">명령</text>
+<text x="800.0" y="1979.6" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">설명</text>
+<line x1="80.0" y1="1997.0" x2="1520.0" y2="1997.0" stroke="#384152" stroke-width="1"/>
+<text x="80.0" y="2024.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">1</text>
+<text x="160.0" y="2024.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">cp .env.example .env</text>
+<text x="800.0" y="2024.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">비밀번호 3개 · 운영 키 2개를 각각 다른 임의 값으로 채움</text>
+<line x1="80.0" y1="2045.0" x2="1520.0" y2="2045.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="2072.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">2</text>
+<text x="160.0" y="2072.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">docker compose up --build -d</text>
+<text x="800.0" y="2072.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">compose.override.yaml 까지 합쳐 7개 기동 (기본 5개만: -f compose.yaml)</text>
+<line x1="80.0" y1="2093.0" x2="1520.0" y2="2093.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="2120.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">3</text>
+<text x="160.0" y="2120.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">docker compose exec django python manage.py migrate</text>
+<text x="800.0" y="2120.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">최초 1회 · 0001 ~ 0005 (ens_v8 등록 포함) + token_blacklist</text>
+<line x1="80.0" y1="2141.0" x2="1520.0" y2="2141.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="2168.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">4</text>
+<text x="160.0" y="2168.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">docker compose exec django python manage.py createsuperuser</text>
+<text x="800.0" y="2168.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">관리자 계정 만들기</text>
+<line x1="80.0" y1="2189.0" x2="1520.0" y2="2189.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="2216.6" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">5</text>
+<text x="160.0" y="2216.4" font-family="Roboto Mono" font-size="12" fill="#4B5563">docker compose stop | start | down</text>
+<text x="800.0" y="2216.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">중지 · 재개 · 정리 — 볼륨은 남음 (지우려면 down -v)</text>
+<line x1="80.0" y1="2237.0" x2="1520.0" y2="2237.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="80.0" y="2308.4" font-family="Roboto Mono" font-size="13" fill="#9CA3AF">05</text>
+<text x="110.0" y="2310.6" font-family="Noto Sans KR" font-size="20" font-weight="700" fill="#1F2328">검증 결과 · 배포 범위</text>
+<text x="1520.0" y="2309.4" font-family="Noto Sans KR" font-size="13" fill="#9CA3AF" text-anchor="end">2026-12-14 실기동</text>
+<text x="80.0" y="2351.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· docker compose config --quiet 오류 없음 · docker compose ps 7개 모두 정상 기동 (postgres · redis healthy)</text>
+<text x="80.0" y="2373.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· E2E: JWT 로그인 200 → I-01 사진 업로드 202 → Celery 비동기 추론 약 2초 SUCCESS → I-07 사진 조회 200 → D-01 Mart 생성 201</text>
+<text x="80.0" y="2395.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· 모니터링: Prometheus 수집 대상 5개 모두 UP · Grafana 데이터소스 · 대시보드 · 알림 자동 등록</text>
+<text x="80.0" y="2417.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· 배포 범위: 로컬 통합 · 시연용. django 가 개발 서버(runserver --insecure)이고 포트가 127.0.0.1 에만 열려 있어 인터넷 공개 운영 서버로 쓰지 않는다.</text>
+<text x="80.0" y="2439.6" font-family="Noto Sans KR" font-size="13" fill="#B45309">· 예정: 운영 배포 전 Gunicorn · HTTPS 리버스 프록시 · 정적 파일 제공 · 비밀값 회전 · 백업 복구 절차, ens_v8 용 ai-server GPU 설정과 AI_ENSEMBLE_CONFIG (지금 compose 에는 없음)</text>
+<text x="80.0" y="2515.4" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/12_서비스배포및운영보고서.md (2026-12-21 코드 기준)</text>
+</svg>
