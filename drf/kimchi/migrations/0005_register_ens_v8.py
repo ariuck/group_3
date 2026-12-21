@@ -9,7 +9,7 @@ KEY, VERSION = "yolo11s_cabbage", "ens_v8"
 
 def register(apps, schema_editor):
     apps.get_model("kimchi", "AIModel").objects.get_or_create(
-        model_key=KEY, version=VERSION, defaults=dict(name="배추 이물검출 YOLO11s 조합 (8개 + 갈변 전담 3개)", is_active=False),
+        model_key=KEY, version=VERSION, defaults=dict(name="배추 이물검출 YOLO11s 조합 ens_v8 (평균 모델 + 갈변 전담)", is_active=False),
     )
 
 
