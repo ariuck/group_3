@@ -441,6 +441,22 @@ for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_se
         "title": f"kimchi_v8 exp{266 + _j} (80 epoch 모델에서 실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{243 + _j}, 같은 seed",
         "note": f"{_src} 에서 시작해 v8 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
 
+# kimchi_v81 (임시 초안, scripts/44): v8 + Train 갈변 후보 121곳(Claude 1차 판정). exp263~268 과 같은 조건, Train 라벨만 다르다.
+#   KIMCHI_DATA=v81 로 실행, 채점은 v8 Val. 번호 exp275~283 임시. 갈변 전담은 33번 exp281~283.
+for _j, (_seed, _sfx) in enumerate([(42, "_seed42"), (123, "_seed123"), (7, "_seed7")]):
+    _src = f"exp{275 + _j}_v81_cp2_ep80{_sfx}"
+    RUNS[f"exp{275 + _j}"] = {
+        "change": {**v5._B, "epochs": 80, "seed": _seed}, "data": {"synth2": True}, "run_name": _src,
+        "title": f"kimchi_v81 exp{275 + _j} (B + 변형 반점 합성, 80 epoch, Train 갈변 후보 추가 초안)", "compare": f"exp{263 + _j} (kimchi_v8 같은 조건), 같은 seed",
+        "note": f"exp{263 + _j} 와 같고 Train 라벨만 v81 (갈변 +121). seed {_seed}."}
+    RUNS[f"exp{278 + _j}"] = {
+        "change": {**v5._B, "model_name": str(PROJECT_ROOT / "models" / "history" / "kimchi_v81" / f"{_src}.pt"),
+                   "epochs": 10, "lr0": 0.0002, "warmup_epochs": 0, "seed": _seed},
+        "data": {"synth2": True, "synth2_keep": 50}, "run_name": f"exp{278 + _j}_v81_cp2_ep80_ftsyn50{_sfx}", "finetune": True,
+        "title": f"kimchi_v81 exp{278 + _j} (80 epoch 모델에서 실제 사진 + 합성 50장 10 epoch 마무리)", "compare": f"{_src} (시작 모델) · exp{266 + _j}, 같은 seed",
+        "note": f"{_src} 에서 시작해 v81 Train 실제 사진 + 합성 50장으로 10 epoch 이어 학습 (lr0 0.0002). seed {_seed}."}
+
+
 def precheck():
     """data/yolo_v6 의 train · val 이 manifests/<split>_v6.csv 와 정확히 같은지 확인한다."""
     for split in ("train", "val"):

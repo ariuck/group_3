@@ -1,10 +1,11 @@
-"""v7 갈변 전담 모델 3개(exp236 ~ 238)가 함께 찾았는데 v7 라벨에 갈변이 없는 곳을 사람 확인용 후보로 모은다.
+"""갈변 전담 모델 3개가 함께 찾았는데 라벨에 갈변이 없는 곳을 사람 확인용 후보로 모은다.
 
-    .venv/bin/python scripts/38_browning_candidates_v7.py val train
+    .venv/bin/python scripts/38_browning_candidates_v7.py val train              # v7 라벨 · exp236~238 → label_candidates_v7.csv
+    .venv/bin/python scripts/38_browning_candidates_v7.py --data v8 val train    # v8 라벨 · exp269~271 → label_candidates_v8.csv (v9 후보)
 
 후보: 2개 이상 seed 가 확신도 0.50 이상으로 찾고(IoU 0.3 이상이면 같은 곳), 기존 갈변 라벨과 겹치지 않는 곳.
-라벨은 바꾸지 않는다. 이미 사람이 판정한 곳(label_candidates_v6.csv)은 earlier 열에 적는다. Test · Bridge 는 읽지 않는다.
-결과 → reports/06_browning/label_candidates_v7.csv (claude · reason 열은 사진을 보고 나중에 적은 의견, decision 은 사람 판정)
+라벨은 바꾸지 않는다. 이미 사람이 판정한 곳(label_candidates_v6.csv, v8 이면 v7.csv 도)은 earlier 열에 적는다. Test · Bridge 는 읽지 않는다.
+결과 → reports/06_browning/label_candidates_<data>.csv (claude · reason 열은 사진을 보고 나중에 적은 의견, decision 은 사람 판정)
 """
 import argparse
 import csv
@@ -20,7 +21,8 @@ t31 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(t31)
 t23, B5, W, H = t31.t23, t31.B5, t31.W, t31.H
 REPORT = ROOT / "reports" / "06_browning"
-RUNS = ("exp236_v7_megasynth_seed42", "exp237_v7_megasynth_seed123", "exp238_v7_megasynth_seed7")
+RUNS = {"v7": ("exp236_v7_megasynth_seed42", "exp237_v7_megasynth_seed123", "exp238_v7_megasynth_seed7"),
+        "v8": ("exp269_v8_cp2ep80_megasynth_seed42", "exp270_v8_cp2ep80_megasynth_seed123", "exp271_v8_cp2ep80_megasynth_seed7")}
 
 
 def overlap(a, b):
@@ -43,23 +45,28 @@ def group(found):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="v7 갈변 라벨 후보")
+    ap = argparse.ArgumentParser(description="갈변 라벨 후보")
     ap.add_argument("splits", nargs="+", choices=["train", "val"])
     ap.add_argument("--device", default="0")
+    ap.add_argument("--data", choices=sorted(RUNS), default="v7")
     a = ap.parse_args()
-    out = REPORT / "label_candidates_v7.csv"
+    out = REPORT / f"label_candidates_{a.data}.csv"
     if out.exists():   # 사람 판정을 덮어쓰지 않는다
         raise SystemExit(f"이미 있습니다: {out}")
     from src import registry
     from ultralytics import YOLO
-    models = [YOLO(str(registry.find_weight(r))) for r in RUNS]
+    models = [YOLO(str(registry.find_weight(r))) for r in RUNS[a.data]]
     with (REPORT / "label_candidates_v6.csv").open(encoding="utf-8-sig") as f:
         judged = [(r["사진"], [float(r[k]) for k in ("x1", "y1", "x2", "y2")], r["판정(갈변/아님/애매)"]) for r in csv.DictReader(f)]
+    if a.data != "v7":   # v7 후보 판정도 (갈변으로 넣은 곳은 이미 라벨이라 후보가 되지 않는다)
+        with (REPORT / "label_candidates_v7.csv").open(encoding="utf-8-sig") as f:
+            judged += [(r["stem"], [float(r[k]) for k in ("x1", "y1", "x2", "y2")], r["decision"]) for r in csv.DictReader(f)]
+    y = ROOT / "data" / f"yolo_{a.data}"
     rows = []
     for split in a.splits:
-        for ip in sorted((ROOT / "data" / "yolo_v7" / "images" / split).glob("*.jpg")):
+        for ip in sorted((y / "images" / split).glob("*.jpg")):
             img = cv2.imread(str(ip))
-            gb, gc = t23.read_gt(ROOT / "data" / "yolo_v7" / "labels" / split, ip, W, H)
+            gb, gc = t23.read_gt(y / "labels" / split, ip, W, H)
             found = []
             for s, m in enumerate(models):
                 parts = []
@@ -75,7 +82,7 @@ def main():
                 other = sorted({t23.val_split()[2][int(c)] for g, c in zip(gb, gc) if c != B5 and overlap(b, g)[1] >= 0.5})
                 rows.append({"no": len(rows) + 1, "split": split, "stem": ip.stem, **dict(zip(("x1", "y1", "x2", "y2"), (round(v) for v in b))),
                              "seeds": len(conf), "mean_conf": f"{np.mean(list(conf.values())):.3f}", "other_label": "·".join(other),
-                             "earlier": next((v for n, j, v in judged if n == ip.stem and overlap(b, j)[1] >= 0.3), ""), "decision": ""})
+                             "earlier": next((v for n, j, v in reversed(judged) if n == ip.stem and overlap(b, j)[1] >= 0.3), ""), "decision": ""})
         print(split, len(rows), flush=True)
     with out.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["no", "split", "stem", "x1", "y1", "x2", "y2", "seeds", "mean_conf", "other_label", "earlier", "decision"])
