@@ -1,4 +1,4 @@
-"""kimchi_v10 (최종 데이터) 만들기: 사진(data/yolo_v6/images) + 최종 라벨(data/labels_v10, Git 에 있음) → data/yolo_v10.
+"""kimchi_v10 (최종 데이터) 만들기: 원본 사진(data/yolo · data/bridge_holdout) + 최종 라벨(data/labels_v10, Git 에 있음) → data/yolo_v10.
 
     .venv/bin/python scripts/50_build_kimchi_v10.py
 
@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IMG, LBL, OUT = ROOT / "data" / "yolo_v6" / "images", ROOT / "data" / "labels_v10", ROOT / "data" / "yolo_v10"
+LBL, OUT = ROOT / "data" / "labels_v10", ROOT / "data" / "yolo_v10"
+PHOTOS = {p.stem: p for d in ("yolo/images/train", "yolo/images/val", "yolo/images/test", "bridge_holdout/images")
+          for p in (ROOT / "data" / d).glob("*.jpg")}   # 원본 사진 (kimchi_v5) — v6 이후는 사진은 같고 나눔 · 라벨만 바뀜
 COUNTS = {"train": 659, "val": 104, "test": 81}
 
 
@@ -20,10 +22,11 @@ def main():
     if OUT.exists():
         sys.exit(f"{OUT} 가 이미 있습니다. 다시 만들려면 먼저 지우세요.")
     for split, n in COUNTS.items():
-        imgs = sorted((IMG / split).glob("*.jpg"))
-        lbls = {p.stem for p in (LBL / split).glob("*.txt")}
-        if len(imgs) != n or {p.stem for p in imgs} != lbls:
-            sys.exit(f"{split}: 사진 {len(imgs)}장 · 라벨 {len(lbls)}개 (기대 {n}, 이름이 같아야 함)")
+        lbls = sorted(p.stem for p in (LBL / split).glob("*.txt"))
+        missing = [s for s in lbls if s not in PHOTOS]
+        if len(lbls) != n or missing:
+            sys.exit(f"{split}: 라벨 {len(lbls)}개 (기대 {n}) · 원본 사진 없음 {len(missing)}장")
+        imgs = [PHOTOS[s] for s in lbls]
         for d in ("images", "labels"):
             (OUT / d / split).mkdir(parents=True)
         for p in imgs:
