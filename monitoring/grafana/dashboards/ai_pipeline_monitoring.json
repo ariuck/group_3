@@ -1,6 +1,7 @@
 {
   "uid": "kimchi-ai-pipeline",
   "title": "AI Pipeline Monitoring (김치워리어)",
+  "description": "12-5 실험용 대시보드. 기본 패널 2개(Prometheus 수집 상태 · 메모리) + 실험용 패널 5개(M01~M06).",
   "tags": [
     "kimchi",
     "ai-serving",
@@ -13,17 +14,49 @@
     "to": "now"
   },
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "panels": [
     {
       "id": 1,
-      "type": "stat",
-      "title": "서비스 수집 상태 (up)",
+      "type": "timeseries",
+      "title": "Prometheus 메모리 사용량",
+      "description": "Prometheus 프로세스가 사용 중인 물리 메모리(RSS).",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 12,
-        "h": 5
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes{job=\"prometheus\"}",
+          "legendFormat": "prometheus",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Prometheus 수집 상태",
+      "description": "수집 대상 5개(prometheus · django · pipeline · worker · ai-server). 1 = UP, 0 = DOWN.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -33,11 +66,25 @@
         {
           "expr": "up",
           "legendFormat": "{{job}}",
+          "instant": true,
           "refId": "A"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
       "fieldConfig": {
         "defaults": {
+          "unit": "none",
           "mappings": [
             {
               "type": "value",
@@ -66,53 +113,18 @@
               }
             ]
           }
-        }
+        },
+        "overrides": []
       }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "M01 · M02 · M03 누적 현황",
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 5
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "sum(lab_http_requests_total{status=\"202\"})",
-          "legendFormat": "접수(202)",
-          "refId": "A"
-        },
-        {
-          "expr": "sum(lab_worker_jobs_finished_total{outcome=\"success\"})",
-          "legendFormat": "완료(성공)",
-          "refId": "B"
-        },
-        {
-          "expr": "sum(lab_worker_jobs_finished_total{outcome=\"failure\"})",
-          "legendFormat": "완료(실패)",
-          "refId": "C"
-        },
-        {
-          "expr": "lab_redis_queue_depth",
-          "legendFormat": "Redis 큐",
-          "refId": "D"
-        }
-      ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "M03. Redis 대기 큐 길이 (lab_redis_queue_depth)",
+      "title": "검사 접수·완료율 (M01 · M02)",
+      "description": "초당 검사 접수(202) 건수와 Worker 완료 건수. 접수보다 완료가 계속 낮으면 작업이 쌓인다.",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 8
       },
@@ -122,25 +134,34 @@
       },
       "targets": [
         {
-          "expr": "lab_redis_queue_depth",
-          "legendFormat": "queue_depth",
+          "expr": "sum(rate(lab_http_requests_total{job=\"django\",route=\"/api/v1/inspections/\",method=\"POST\",status=\"202\"}[1m]))",
+          "legendFormat": "접수",
+          "range": true,
           "refId": "A"
+        },
+        {
+          "expr": "sum(rate(lab_worker_jobs_finished_total{job=\"worker\"}[1m]))",
+          "legendFormat": "완료",
+          "range": true,
+          "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "reqps",
           "min": 0
-        }
+        },
+        "overrides": []
       }
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "M02. Worker 작업 완료 속도 & 실패율 (최근 1분)",
+      "title": "Redis 큐 길이 (M03)",
+      "description": "Redis 에 아직 Worker 가 가져가지 않은 작업 수. 10초마다 수집.",
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 7,
         "w": 12,
         "h": 8
       },
@@ -150,32 +171,30 @@
       },
       "targets": [
         {
-          "expr": "rate(lab_worker_jobs_finished_total{outcome=\"success\"}[1m]) * 60",
-          "legendFormat": "성공/분",
+          "expr": "lab_redis_queue_depth{job=\"pipeline\"}",
+          "legendFormat": "대기 작업 수",
+          "range": true,
           "refId": "A"
-        },
-        {
-          "expr": "rate(lab_worker_jobs_finished_total{outcome=\"failure\"}[1m]) * 60",
-          "legendFormat": "실패/분",
-          "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "min": 0
-        }
+        },
+        "overrides": []
       }
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "M04 · M05 · M06. 구간별 최근 1분 평균 소요시간 (초)",
+      "title": "Worker 대기·전체 완료시간 (M04 · M06)",
+      "description": "queue_wait: 작업 생성 → Worker 작업 시작 / end_to_end: 작업 생성 → 결과 DB 저장. 최근 1분 평균.",
       "gridPos": {
         "x": 0,
-        "y": 13,
-        "w": 24,
-        "h": 9
+        "y": 15,
+        "w": 12,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -183,36 +202,81 @@
       },
       "targets": [
         {
-          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"queue_wait\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"queue_wait\"}[1m]), 1e-9)",
-          "legendFormat": "M04 queue_wait (대기)",
+          "expr": "sum by (stage) (rate(lab_stage_duration_seconds_sum{job=\"worker\",stage=~\"queue_wait|end_to_end\"}[1m]))\n/\nsum by (stage) (rate(lab_stage_duration_seconds_count{job=\"worker\",stage=~\"queue_wait|end_to_end\"}[1m]))",
+          "legendFormat": "{{stage}}",
+          "range": true,
           "refId": "A"
-        },
-        {
-          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_pipeline\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_pipeline\"}[1m]), 1e-9)",
-          "legendFormat": "M05 ai_pipeline (추론)",
-          "refId": "B"
-        },
-        {
-          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_delay\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_delay\"}[1m]), 1e-9)",
-          "legendFormat": "M05 ai_delay (추가 지연)",
-          "refId": "C"
-        },
-        {
-          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"ai_lock_wait\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"ai_lock_wait\"}[1m]), 1e-9)",
-          "legendFormat": "M05 ai_lock_wait (AI 추론 순서 대기)",
-          "refId": "E"
-        },
-        {
-          "expr": "rate(lab_stage_duration_seconds_sum{stage=\"end_to_end\"}[1m]) / clamp_min(rate(lab_stage_duration_seconds_count{stage=\"end_to_end\"}[1m]), 1e-9)",
-          "legendFormat": "M06 end_to_end (전체 완료)",
-          "refId": "D"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
           "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "AI 처리·추가 지연시간 (M05)",
+      "description": "ai_pipeline: 실제 추론 / ai_delay: 실험용 인위 지연 / ai_lock_wait: 추론 순서 대기(요청이 몰릴 때 한 건씩 줄 서는 시간). 최근 1분 평균.",
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (stage) (rate(lab_stage_duration_seconds_sum{job=\"ai-server\",stage=~\"ai_pipeline|ai_delay|ai_lock_wait\"}[1m]))\n/\nsum by (stage) (rate(lab_stage_duration_seconds_count{job=\"ai-server\",stage=~\"ai_pipeline|ai_delay|ai_lock_wait\"}[1m]))",
+          "legendFormat": "{{stage}}",
+          "range": true,
+          "refId": "A"
         }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "작업 실패율 (M02)",
+      "description": "최근 1분 동안 완료된 작업 중 실패 비율. 실패가 없으면 0%.",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "100 * sum(rate(lab_worker_jobs_finished_total{job=\"worker\",outcome=\"failure\"}[1m]))\n/\nsum(rate(lab_worker_jobs_finished_total{job=\"worker\"}[1m]))",
+          "legendFormat": "실패율",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
       }
     }
   ]
