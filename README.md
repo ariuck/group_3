@@ -249,3 +249,4 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
 - [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
 - [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
+- [15_이물검출성능정리.md](docs/15_이물검출성능정리.md) — 이물 5종 검출 성능 · 모델 선택 근거 · 한계
