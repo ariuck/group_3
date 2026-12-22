@@ -10,8 +10,11 @@ import logging
 import time
 
 
-def log_event(logger, event, level=logging.INFO, **fields):
-    """event=<이름> key=value ... 형식으로 한 줄 기록한다. 값이 None 인 항목은 뺀다."""
+def log_event(logger, event, level=logging.INFO, *, exc_info=False, **fields):
+    """event=<이름> key=value ... 형식으로 한 줄 기록한다. 값이 None 인 항목은 뺀다.
+
+    exc_info=True 면 예상하지 못한 예외의 Traceback 을 함께 남긴다 (except 블록 안에서만 의미가 있다).
+    """
     parts = [f"event={event}"]
     for key, value in fields.items():
         if value is None:
@@ -19,7 +22,7 @@ def log_event(logger, event, level=logging.INFO, **fields):
         if isinstance(value, float):
             value = f"{value:.1f}"
         parts.append(f"{key}={value}")
-    logger.log(level, " ".join(parts))
+    logger.log(level, " ".join(parts), exc_info=exc_info)
 
 
 def ms_since(t0):
