@@ -1,0 +1,25 @@
+# 이물 5종 개선 조합 (2026-12-22, Test 채점 전에 고정). 갈변은 판정하지 않는다. 공식 최종 모델은 best_model_v10_2.yaml 그대로
+# 지금 기본 모델 3개 + 작은 이물 조각을 합성해 이어 학습한 3개 (scripts/71_small_fragments_v10.py)
+# Val: 합성 작은 조각 찾음 85 → 120/312, 이물 mAP50-95 0.9076 → 0.9049, 틀린 표시 11 → 4
+version: fo_v10
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+  - exp312_v10_fragments_seed123
+  - exp313_v10_fragments_seed7
+  - exp314_v10_fragments_seed42
+imgsz: 2240
+flips: [none]
+wbf_iou: 0.7
+conf: 0.37          # Val 에서 F1 이 가장 높은 값
+class_conf:
+  5: 1.01           # 갈변은 이 조합으로 판정하지 않는다
+box_shift: [-0.46, -0.84, -0.75, -0.95]
+helper:
+  class_id: 0
+  models:
+    - exp266_v8_cp2_ep80_ftsyn50_seed42
+    - exp267_v8_cp2_ep80_ftsyn50_seed123
+    - exp268_v8_cp2_ep80_ftsyn50_seed7
+  wbf_iou: 0.8
