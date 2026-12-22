@@ -5,7 +5,7 @@
     uvicorn main:app --host 127.0.0.1 --port 8001
 
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
-    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 """
 import logging
 import os
@@ -37,7 +37,7 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
-# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v8.yaml). 비어 있으면 위 단일 모델.
+# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v10_2.yaml). 비어 있으면 위 단일 모델.
 # 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
