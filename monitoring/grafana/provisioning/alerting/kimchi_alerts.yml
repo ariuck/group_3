@@ -12,7 +12,7 @@ contactPoints:
         type: discord
         settings:
           url: ${DISCORD_WEBHOOK_URL}
-          use_discord_username: false
+          use_discord_username: true
         disableResolveMessage: false
 
 policies:
