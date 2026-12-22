@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>갈변 판정</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 "Malgun Gothic",sans-serif;background:#f3f3ef;color:#222}
+main{max-width:1320px;margin:auto;padding:14px 20px}
+#top{display:flex;gap:16px;align-items:center;margin-bottom:10px}#bar{flex:1;height:10px;background:#ddd;border-radius:5px}#fill{height:100%;background:#3b7a57;border-radius:5px;width:0}
+#pics{display:flex;gap:14px;justify-content:center}figure{margin:0;flex:0 1 620px}figcaption{color:#555}
+.p{position:relative}.p img{width:100%;display:block;border-radius:6px}.m{position:absolute;border:2px solid #1565c0;border-radius:3px;pointer-events:none}.hide .m{display:none}
+#btn{display:flex;gap:12px;justify-content:center;margin:14px 0 8px}button{font:inherit;padding:12px 26px;border:2px solid #999;border-radius:8px;background:#fff;cursor:pointer}button.on{background:#222;color:#fff;border-color:#222}
+.big{font-size:21px;font-weight:bold}#help{color:#555;text-align:center}#start{max-width:760px;margin:40px auto;background:#fff;padding:26px 34px;border-radius:12px}input{font:inherit;padding:10px;width:220px}[hidden]{display:none!important}
+</style></head><body><main>
+<section id="start"><h1>갈변 판정</h1>
+<p>파란 네모 안이 갈변인지 골라 주세요. 모두 <b id="n"></b>곳입니다.</p>
+<ul><li><b>1 갈변</b>: 배추 자체가 갈색이나 검은색으로 변한 게 뚜렷한 곳</li>
+<li><b>2 아님</b>: 나뭇가지·나뭇잎 부스러기, 그림자·틈, 접히거나 시든 잎, 진한 초록 잎</li>
+<li><b>3 애매</b>: 옅어서 확신이 안 드는 곳</li></ul>
+<p>다른 사람과 상의하지 말고 혼자 판단해 주세요. 중간에 닫아도 같은 컴퓨터에서 같은 이름으로 열면 이어집니다.</p>
+<p><input id="name" placeholder="이름"> <button id="go" class="big">시작</button></p></section>
+<section id="work" hidden><div id="top"><b id="cnt"></b><div id="bar"><div id="fill"></div></div><button id="save">결과 저장</button></div>
+<div id="pics"><figure><div class="p"><img id="a" alt="확대"><div class="m" id="ma"></div></div><figcaption>확대</figcaption></figure>
+<figure><div class="p"><img id="b" alt="주변"><div class="m" id="mb"></div></div><figcaption>주변</figcaption></figure></div>
+<div id="btn"><button class="big" data-v="갈변">1 갈변</button><button class="big" data-v="아님">2 아님</button><button class="big" data-v="애매">3 애매</button></div>
+<p id="help">← 이전 · → 다음 · 스페이스를 누르고 있으면 네모가 사라집니다</p></section></main>
+<script>
+const D=/*DATA*/[];const $=i=>document.getElementById(i);let i=0,A={},key='',who='';
+$('n').textContent=D.length;
+const left=()=>D.findIndex((_,j)=>!A[j]);
+function mark(e,r){const p=.012;e.style.left=(r[0]-p)*100+'%';e.style.top=(r[1]-p)*100+'%';e.style.width=(r[2]-r[0]+2*p)*100+'%';e.style.height=(r[3]-r[1]+2*p)*100+'%'}
+function show(){const d=D[i];$('a').src=d[0];mark($('ma'),d[1]);$('b').src=d[2];mark($('mb'),d[3]);const n=Object.keys(A).length;$('cnt').textContent=`${i+1}번 · ${n}/${D.length} 완료`;$('fill').style.width=n/D.length*100+'%';document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',A[i]===b.dataset.v))}
+function pick(v){const was=left()<0;A[i]=v;try{localStorage.setItem(key,JSON.stringify(A))}catch(e){}if(!was&&left()<0){show();save();alert('모두 끝났습니다! 다운로드 폴더의 결과 파일을 보내 주세요.');return}if(i<D.length-1)i++;else if(left()>=0)i=left();show()}
+function save(){const t='\ufeffno,answer,reviewer\r\n'+D.map((_,j)=>`${j+1},${A[j]||''},"${who.replace(/"/g,'""')}"`).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=`갈변판정_${who.replace(/[\\/:*?"<>|]/g,'_')}.csv`;a.click()}
+$('go').onclick=()=>{who=$('name').value.trim();if(!who){$('name').focus();return}key='browning_v10_'+who;try{A=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){A={}}i=Math.max(0,left());$('start').hidden=true;$('work').hidden=false;$('go').blur();show()};
+$('name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};$('save').onclick=save;
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{pick(b.dataset.v);b.blur()});
+onkeydown=e=>{if($('work').hidden||e.repeat&&e.key!=='ArrowLeft'&&e.key!=='ArrowRight'){if(!$('work').hidden)e.preventDefault();return}const v={'1':'갈변','2':'아님','3':'애매'}[e.key];if(v){e.preventDefault();pick(v)}else if(e.key==='ArrowLeft'&&i>0){i--;show()}else if(e.key==='ArrowRight'&&i<D.length-1){i++;show()}else if(e.key===' '){e.preventDefault();$('pics').classList.add('hide')}};
+onkeyup=e=>{if(e.key===' ')$('pics').classList.remove('hide')};
+</script></body></html>
