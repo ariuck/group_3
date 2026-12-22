@@ -143,11 +143,11 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
 
-**조합 검출기(`ens_v8`)로 실행 — GPU 필요, 갈변까지 찾는 최고 성능 조합**
+**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (작은 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
 ```bash
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
-- 사진 한 장 약 1.6초(RTX 3060), 동시 4장이면 마지막 사진이 약 6초다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v8` 이면 켜진 것이다.
+- 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v10_2` 이면 켜진 것이다.
 - 결과에 모델 이름이 남으려면 `python manage.py migrate` 로 `0005_register_ens_v8` 을 적용한다. 관리자 화면에서 `ens_v8` 을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 기본값은 그대로 `exp050` 이다. Docker Compose 는 CPU 추론이고 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
