@@ -6,6 +6,7 @@
 - Service(services.py): FastAPI 호출 · 판정 · 결과 저장 (동기 처리와 같은 함수, 저장은 여기 한 곳에서만)
 
 큐(Redis)에는 job_id 문자열만 보낸다. 이미지 · 요청 객체는 보내지 않고, Worker 가 DB 에서 다시 읽는다.
+(모니터링 실험 요청만 지연 · 강제 오류 값을 함께 보낸다 — experiment.py)
 """
 
 import logging
@@ -23,7 +24,7 @@ logger = logging.getLogger("kimchi.tasks")
 
 
 @shared_task(name="kimchi.run_inspection_job", ignore_result=True)
-def run_inspection_job(job_id):
+def run_inspection_job(job_id, experiment=None):
     """Worker: 대기(PENDING) 중인 검사 Job 하나를 실행한다.
 
     중복 실행 방지: PENDING → RUNNING 변경을 조건부 UPDATE 한 번으로 한다. 같은 job_id 가 두 번 전달돼도
@@ -53,6 +54,7 @@ def run_inspection_job(job_id):
             user=job.user,
             job=job,
             timings={"queue_wait": queue_wait_ms},
+            experiment=experiment,
         )
     except Exception as exc:
         # execute_inspection 이 저장 오류를 FAILED 로 남긴다. 그 밖의 예외로 RUNNING 에 멈추지 않게 한 번 더 확인.
@@ -73,7 +75,7 @@ def run_inspection_job(job_id):
               task_ms=ms_since(t0), queue_wait_ms=queue_wait_ms)
 
 
-def enqueue_inspection_job(job):
+def enqueue_inspection_job(job, experiment=None):
     """View: DB 에 저장(커밋)된 PENDING Job 을 Redis 큐에 등록한다. 성공하면 True.
 
     등록에 실패하면(Redis 중지 등) Job 을 FAILED(QUEUE_ERROR)로 남기고 False — 접수 성공으로 응답하지 않는다.
@@ -84,6 +86,7 @@ def enqueue_inspection_job(job):
     try:
         run_inspection_job.apply_async(
             args=[str(job.id)],
+            kwargs={"experiment": experiment} if experiment else {},
             task_id=str(job.id),
             retry=True,
             retry_policy={"max_retries": 2, "interval_start": 0, "interval_step": 0.5, "interval_max": 1},

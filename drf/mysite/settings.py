@@ -122,6 +122,8 @@ AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
 # 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
 AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') == '1'
+# 모니터링 실험용 요청별 지연 · 강제 오류 허용 여부 (운영 기본값 False, kimchi/experiment.py)
+AI_ALLOW_EXPERIMENT_OPTIONS = os.environ.get('AI_ALLOW_EXPERIMENT_OPTIONS', '0') == '1'
 
 # manage.py test 실행 여부 (테스트에서는 Celery 작업을 큐 없이 바로 실행하고, 로그를 줄인다)
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'

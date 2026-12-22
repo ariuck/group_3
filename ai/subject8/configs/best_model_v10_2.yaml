@@ -1,0 +1,35 @@
+# 최종 모델 (2026-12-22 확정, Test 채점 전. kimchi_v10 Val 전체 0.8649 → 0.8767, 2026-12-22): best_model_v10.yaml + 박스 치우침 보정 + 잎/종이 도우미 모델. 새 학습 없음
+# box_shift: 사람 라벨이 모델 박스보다 왼쪽 위로 약 1px 치우친 것을 맞춘다. Train 사진 90장에서만 잰 값 (scripts/60_box_shift_v10.py)
+# 기본: 평균 모델 3개, 뒤집기 없음 (네 방향 뒤집기와 점수 차이 0.005 이내, 약 3배 빠름)
+# 갈변(Class 5): 전담 모델 6개(두 계열)가 원본 1408 조각을 보고 → WBF
+version: ens_v10_2
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none]
+wbf_iou: 0.7
+specialist:
+  class_id: 5
+  models:
+    - exp236_v7_megasynth_seed42
+    - exp237_v7_megasynth_seed123
+    - exp238_v7_megasynth_seed7
+    - exp269_v8_cp2ep80_megasynth_seed42
+    - exp270_v8_cp2ep80_megasynth_seed123
+    - exp271_v8_cp2ep80_megasynth_seed7
+  tile: 1408
+  merge_iou: 0.6
+  wbf_iou: 0.7
+conf: 0.25
+class_conf:
+  5: 0.35
+box_shift: [-0.46, -0.84, -0.75, -0.95]
+helper:              # 잎/종이(Class 0)만 v8 라벨 모델 3개를 더해 합친다
+  class_id: 0
+  models:
+    - exp266_v8_cp2_ep80_ftsyn50_seed42
+    - exp267_v8_cp2_ep80_ftsyn50_seed123
+    - exp268_v8_cp2_ep80_ftsyn50_seed7
+  wbf_iou: 0.8

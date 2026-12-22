@@ -143,11 +143,11 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
 
-**조합 검출기(`ens_v8`)로 실행 — GPU 필요, 갈변까지 찾는 최고 성능 조합**
+**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (작은 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
 ```bash
-cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
-- 사진 한 장 약 1.6초(RTX 3060), 동시 4장이면 마지막 사진이 약 6초다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v8` 이면 켜진 것이다.
+- 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v10_2` 이면 켜진 것이다.
 - 결과에 모델 이름이 남으려면 `python manage.py migrate` 로 `0005_register_ens_v8` 을 적용한다. 관리자 화면에서 `ens_v8` 을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 기본값은 그대로 `exp050` 이다. Docker Compose 는 CPU 추론이고 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
@@ -219,6 +219,16 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
 - **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
 - **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
 - **지연 실험(실험 C) · 알림 검증**: `.env` 에 `AI_SIMULATE_DELAY_SECONDS=2` 설정 시 `lab_stage_duration_seconds{stage="ai_delay"}`가 기록됩니다.
+- **부하 실험 A~D**: `.env` 에 `AI_ALLOW_EXPERIMENT_OPTIONS=1` 을 넣고 `docker compose up -d` 로 다시 띄운 뒤 아래 옵션으로 실행합니다. 실험이 끝나면 `0` 으로 되돌립니다 (`0` 이면 지연 · 오류 옵션이 있는 요청을 `400` 으로 거절).
+
+  | 실험 | 옵션 (`--username` · `--password` 외) |
+  |---|---|
+  | A 정상 | `--count 1 --wait-seconds 180` |
+  | B 연속 | `--count 30 --concurrency 4 --wait-seconds 180` |
+  | C 지연 | `--count 30 --concurrency 4 --wait-seconds 180 --delay-ms 2000` |
+  | D 오류 | `--count 30 --concurrency 4 --wait-seconds 180 --error-rate 0.3` |
+
+  실제 사진으로 보내려면 `--image <사진 파일 또는 폴더>` 를 붙입니다. 없으면 무늬 이미지를 보냅니다.
 - **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
 
 ### ⑥ API 확인 (Insomnia · Postman)

@@ -65,5 +65,41 @@ class SpecialistTests(unittest.TestCase):
         self.assertEqual((cls.tolist(), conf.tolist(), box[1].tolist()), ([0, 5], [0.9, 0.4], [7, 7, 8, 8]))
 
 
+def fixed_model(*rows):
+    """늘 같은 박스를 내는 가짜 모델. rows = (x1, y1, x2, y2, 신뢰도, Class)"""
+    def model(x):
+        out = torch.zeros(1, 4 + 7, 8)
+        for i, (x1, y1, x2, y2, conf, c) in enumerate(rows):
+            out[0, :4, i] = torch.tensor([(x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1])
+            out[0, 4 + c, i] = conf
+        return out
+    return model
+
+
+class HelperAndShiftTests(unittest.TestCase):
+    def detector(self, helper=False, shift=None):
+        d = EnsembleDetector.__new__(EnsembleDetector)
+        d.device, d.imgsz, d.flips, d.wbf_iou = torch.device("cpu"), 320, ["none"], 0.7
+        d.models = [fixed_model((40, 40, 80, 80, 0.8, 0), (200, 200, 240, 240, 0.8, 1))]
+        d.helpers = [fixed_model((40, 40, 84, 80, 0.8, 0), (100, 200, 140, 240, 0.8, 1))]
+        d.helper = {"class_id": 0, "wbf_iou": 0.7} if helper else None
+        d.specialist, d.specialists, d.box_shift = None, [], shift
+        return d
+
+    def run_on_blank(self, **kw):
+        box, _, cls = self.detector(**kw).predict_raw(np.zeros((320, 320, 3), np.uint8))
+        return {int(c): b for b, c in zip(box, cls)}, len(cls)
+
+    def test_helper_changes_only_its_class(self):
+        got, n = self.run_on_blank(helper=True)
+        self.assertEqual(n, 2)                                    # 도우미의 Class 1 박스는 버린다
+        np.testing.assert_allclose(got[0], [40, 40, 82, 80], atol=0.1)
+        np.testing.assert_allclose(got[1], [200, 200, 240, 240], atol=0.1)
+
+    def test_shift_moves_boxes_in_original_pixels(self):
+        got, _ = self.run_on_blank(shift=[-1, -2, 3, 4])
+        np.testing.assert_allclose(got[1], [199, 198, 243, 244], atol=0.1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,12 @@ services:
   ai-server:
     environment:
       AI_SIMULATE_DELAY_SECONDS: ${AI_SIMULATE_DELAY_SECONDS:-0}
+      AI_ALLOW_EXPERIMENT_OPTIONS: ${AI_ALLOW_EXPERIMENT_OPTIONS:-0}
+
+  # 부하 테스트의 요청별 지연 · 강제 오류 옵션 (기본 0 = 거절)
+  django:
+    environment:
+      AI_ALLOW_EXPERIMENT_OPTIONS: ${AI_ALLOW_EXPERIMENT_OPTIONS:-0}
 
   worker:
     environment:

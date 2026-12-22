@@ -8,6 +8,7 @@ import uuid
 
 from django.conf import settings
 
+from .experiment import experiment_headers
 from .pipeline_log import log_event, ms_since
 
 logger = logging.getLogger("kimchi.ai_client")
@@ -99,6 +100,7 @@ def call_fastapi_predict(
     filename: str = "image.jpg",
     content_type: str = "image/jpeg",
     job_id: str = "",
+    experiment: dict | None = None,
 ):
     """FastAPI POST /predict 를 동기 호출하여 (detections, details, ai_http_ms, model_ref)를 반환한다."""
     base_url = getattr(settings, "AI_SERVER_URL", "http://127.0.0.1:8001").rstrip("/")
@@ -111,7 +113,11 @@ def call_fastapi_predict(
         data=body,
         method="POST",
         # FastAPI 로그에도 같은 job_id 가 찍히도록 헤더로 넘긴다 (추론 결과에는 영향 없음)
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-Job-ID": str(job_id)},
+        headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "X-Job-ID": str(job_id),
+            **experiment_headers(experiment),
+        },
     )
 
     log_event(logger, "fastapi.request", job_id=job_id, url=url, bytes=len(file_bytes))

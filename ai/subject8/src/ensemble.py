@@ -39,8 +39,11 @@ def replace_class(base, special, class_id: int):
 
 class EnsembleDetector:
     def __init__(self, weights: Sequence, imgsz: int = 2240, flips: Sequence[str] = tuple(FLIPS), wbf_iou: float = 0.7,
-                 conf: float = 0.25, class_conf: Dict[int, float] = None, device: str = None, specialist: dict = None):
-        """specialist: {"class_id", "weights", "tile", "merge_iou", "wbf_iou"} — 이 Class 는 전담 모델 결과만 쓴다 (없으면 안 씀)"""
+                 conf: float = 0.25, class_conf: Dict[int, float] = None, device: str = None, specialist: dict = None,
+                 helper: dict = None, box_shift: Sequence[float] = None):
+        """specialist: {"class_id", "weights", "tile", "merge_iou", "wbf_iou"} — 이 Class 는 전담 모델 결과만 쓴다 (없으면 안 씀)
+        helper: {"class_id", "weights", "wbf_iou"} — 이 Class 만 기본 모델에 도우미 모델을 더해 합친다
+        box_shift: 기본 모델 박스에 더하는 보정 [왼쪽, 위, 오른쪽, 아래] (원본 px). 전담 Class 에는 쓰지 않는다"""
         if not weights:
             raise ValueError("Weight 가 1개 이상 필요합니다.")
         if not flips or set(flips) - set(FLIPS):
@@ -62,16 +65,21 @@ class EnsembleDetector:
             self.specialists, c = [load(w) for w in self.specialist["weights"]], self.specialist["class_id"]
             if any(m.names.get(c) != self.names.get(c) for m in self.specialists):
                 raise ValueError(f"전담 모델의 Class {c} 이름이 다릅니다.")
+        self.helper = dict(helper) if helper else None
+        self.helpers = [load(w) for w in self.helper["weights"]] if self.helper else []
+        if any(m.names != self.names for m in self.helpers):
+            raise ValueError("도우미 모델의 Class 이름이 다릅니다.")
+        if box_shift is not None and len(box_shift) != 4:
+            raise ValueError("box_shift 는 숫자 4개입니다: [왼쪽, 위, 오른쪽, 아래]")
+        self.box_shift = box_shift
 
     @classmethod
     def from_config(cls, path, device: str = None):
         path = Path(path)
         cfg = yaml.safe_load((path if path.is_absolute() else PROJECT_ROOT / path).read_text(encoding="utf-8"))
-        sp = cfg.get("specialist")
-        if sp:
-            sp = {**{k: v for k, v in sp.items() if k != "models"}, "weights": [registry.find_weight(r) for r in sp["models"]]}
+        find = lambda d: {**{k: v for k, v in d.items() if k != "models"}, "weights": [registry.find_weight(r) for r in d["models"]]} if d else None  # noqa: E731
         return cls([registry.find_weight(r) for r in cfg["models"]], cfg["imgsz"], cfg["flips"], cfg["wbf_iou"], cfg["conf"],
-                   cfg.get("class_conf"), device, sp)
+                   cfg.get("class_conf"), device, find(cfg.get("specialist")), find(cfg.get("helper")), cfg.get("box_shift"))
 
     def _prepare(self, image: np.ndarray):
         h0, w0 = image.shape[:2]
@@ -85,17 +93,29 @@ class EnsembleDetector:
         x = torch.from_numpy(np.ascontiguousarray(image[..., ::-1].transpose(2, 0, 1)))[None].to(self.device).float() / 255
         return x, pad, (w / w0, h / h0)
 
+    def _look(self, models, x):
+        """모델 × 뒤집기마다 (박스 imgsz 좌표, 신뢰도, Class)"""
+        preds = []
+        for m in models:
+            for f in self.flips:
+                o = non_max_suppression(m(flip_images(x, f)), NMS_CONF, NMS_IOU, multi_label=True, max_det=MAX_DET)[0].cpu()
+                preds.append((unflip_boxes(o[:, :4], f, self.imgsz, self.imgsz).numpy(), o[:, 4].numpy(), o[:, 5].numpy()))
+        return preds
+
     @torch.inference_mode()
     def predict_raw(self, image: np.ndarray):
         """BGR 사진 → 합친 (박스 xyxy 원본 좌표, 신뢰도, Class). 판정 기준을 적용하지 않은 값"""
         x, (px, py), (rx, ry) = self._prepare(image)
-        preds = []
-        for m in self.models:
-            for f in self.flips:
-                o = non_max_suppression(m(flip_images(x, f)), NMS_CONF, NMS_IOU, multi_label=True, max_det=MAX_DET)[0].cpu()
-                preds.append((unflip_boxes(o[:, :4], f, self.imgsz, self.imgsz).numpy(), o[:, 4].numpy(), o[:, 5].numpy()))
-        box, conf, cls = weighted_box_fusion(preds, self.wbf_iou, MAX_DET) if len(preds) > 1 else preds[0]
+        preds = self._look(self.models, x)
+        out = weighted_box_fusion(preds, self.wbf_iou, MAX_DET) if len(preds) > 1 else preds[0]
+        if self.helper:
+            c = self.helper["class_id"]
+            only = [tuple(v[p[2] == c] for v in p) for p in preds + self._look(self.helpers, x)]
+            out = replace_class(out, weighted_box_fusion(only, self.helper["wbf_iou"], MAX_DET), c)
+        box, conf, cls = out
         box = (np.asarray(box, np.float32).reshape(-1, 4) - [px, py, px, py]) / [rx, ry, rx, ry]
+        if self.box_shift is not None:
+            box = box + np.asarray(self.box_shift)
         h0, w0 = image.shape[:2]
         out = np.clip(box, 0, [w0, h0, w0, h0]), np.asarray(conf), np.asarray(cls).astype(int)
         return replace_class(out, self._predict_specialist(image), self.specialist["class_id"]) if self.specialist else out
