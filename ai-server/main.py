@@ -232,7 +232,7 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
             found = state.detect(img)
             inference_s = time.perf_counter() - t0
     except Exception as exc:
-        logger.exception("YOLO 추론 오류")
+        logger.exception("event=predict.error job_id=%s error=%s", job_id, type(exc).__name__)
         raise HTTPException(status_code=500, detail=f"추론 실행 중 오류 발생: {exc}")
 
     lock_wait_ms = round((t0 - t_wait) * 1000.0, 2)

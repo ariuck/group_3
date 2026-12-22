@@ -320,3 +320,39 @@ class AIServingIntegrationTest(APITestCase):
         from .services import read_inspection_image
         self.assertIsNone(read_inspection_image("../../mysite/settings.py"))
         self.assertIsNone(read_inspection_image("/etc/passwd"))
+
+
+class FastAPIErrorLogTest(APITestCase):
+    """FastAPI 호출 실패도 다른 파이프라인 로그처럼 event=fastapi.error 한 줄로 남는다 (job_id · error_code 로 검색)."""
+
+    def _call(self, side_effect):
+        import urllib.error  # noqa: F401  (side_effect 생성용)
+        from .ai_client import call_fastapi_predict
+        with patch("kimchi.ai_client.urllib.request.urlopen", side_effect=side_effect), \
+                self.assertLogs("kimchi.ai_client", level="WARNING") as logs, \
+                self.assertRaises(AIServerError) as ctx:
+            call_fastapi_predict(b"\xff\xd8img", job_id="job-err-1")
+        line = logs.output[-1]
+        return ctx.exception.code, line
+
+    def test_each_failure_is_logged_as_fastapi_error_with_same_code(self):
+        import urllib.error
+        cases = [
+            (TimeoutError(), "AI_TIMEOUT", "timeout_s="),
+            (urllib.error.URLError(TimeoutError()), "AI_TIMEOUT", "timeout_s="),
+            (urllib.error.URLError("Connection refused"), "AI_SERVER_UNAVAILABLE", "reason=Connection refused"),
+            (urllib.error.HTTPError("http://ai/predict", 503, "x", {}, io.BytesIO(b'{"detail": "model\\nnot ready"}')),
+             "AI_MODEL_NOT_READY", "http_status=503"),
+            (RuntimeError("boom"), "AI_SERVER_ERROR", "detail=RuntimeError: boom"),
+        ]
+        for side_effect, code, field in cases:
+            raised, line = self._call(side_effect)
+            self.assertEqual(raised, code)
+            self.assertIn("event=fastapi.error job_id=job-err-1", line)
+            self.assertIn(f"code={code}", line)
+            self.assertIn(field, line)
+            self.assertIn("ai_http_ms=", line)
+        # 서버가 준 detail 의 줄바꿈은 한 줄로 합쳐져 key=value 형식이 깨지지 않는다
+        _, line = self._call(urllib.error.HTTPError("http://ai/predict", 503, "x", {},
+                                                    io.BytesIO(b'{"detail": "model\\nnot ready"}')))
+        self.assertIn("detail=model not ready", line.splitlines()[0])
