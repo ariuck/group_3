@@ -1,4 +1,7 @@
-# 12-6 이상 감지 알림 — Grafana Alerting → Discord Webhook (파일 프로비저닝)
+# 이상 감지 알림 — Grafana Alerting → Discord Webhook (파일 프로비저닝)
+# 12-6: AI 추론 지연(ai_delay) 1개 / 2026-12-22: 운영 감시 규칙 5개 추가 (docs/10 2-1절 표 참고)
+#   긴급(critical): 수집 대상 DOWN · 검사 실패율 / 경고(warning): 큐 적체 · 결과 지연 · 실제 AI 추론 지연
+#   기준값은 docs/10 실측 기준선(정상 1건 · 실험 A~C 최대값)을 보고 정한 초기값이며, 오탐이 나면 조정한다.
 # Webhook URL 은 .env 의 DISCORD_WEBHOOK_URL 로만 주입한다 (Git 에 올리지 않음).
 # 재현: .env 에 AI_SIMULATE_DELAY_SECONDS=2 → docker compose up -d ai-server grafana
 #       → python3 scripts/load_test_monitoring.py ... --count 30 --interval 1
@@ -40,8 +43,8 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              # M05: 최근 1분 ai_delay 평균 소요시간(초)
-              expr: sum(rate(lab_stage_duration_seconds_sum{stage="ai_delay"}[1m])) / sum(rate(lab_stage_duration_seconds_count{stage="ai_delay"}[1m]))
+              # M05: 최근 1분 ai_delay 평균 소요시간(초). 요청 0건이면 0 (clamp_min 으로 0÷0 방지)
+              expr: sum(rate(lab_stage_duration_seconds_sum{job="ai-server",stage="ai_delay"}[1m])) / clamp_min(sum(rate(lab_stage_duration_seconds_count{job="ai-server",stage="ai_delay"}[1m])), 0.000001)
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
@@ -71,3 +74,219 @@ groups:
         annotations:
           summary: AI 추론 구간(ai_delay) 최근 1분 평균이 1초를 넘었습니다.
           description: "M05 lab_stage_duration_seconds{stage=\"ai_delay\"} 1분 평균 > 1s — ai-server 지연/과부하 점검 필요"
+      - uid: kimchi-queue-backlog
+        title: "[김치워리어] 검사 큐 적체 (대기 10건 초과)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # M03: Redis celery 큐 대기 작업 수. 2분 넘게 10건 초과면 Worker 가 처리량을 못 따라가는 것
+              expr: max(lab_redis_queue_depth{job="pipeline"})
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [10]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: worker
+        annotations:
+          summary: 검사 대기 작업이 2분 넘게 10건을 넘었습니다.
+          description: "M03 lab_redis_queue_depth > 10 (2분 지속) — Worker 수 · AI 처리 속도 점검"
+      - uid: kimchi-end-to-end-slow
+        title: "[김치워리어] 검사 결과 지연 (평균 10초 초과)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # M06: 최근 1분 검사 1건의 전체 완료시간 평균(초). 요청 0건이면 0
+              expr: sum(rate(lab_stage_duration_seconds_sum{job="worker",stage="end_to_end"}[1m])) / clamp_min(sum(rate(lab_stage_duration_seconds_count{job="worker",stage="end_to_end"}[1m])), 0.000001)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [10]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: worker
+        annotations:
+          summary: 검사 결과가 나오기까지 최근 1분 평균 10초를 넘었습니다.
+          description: "M06 end_to_end 1분 평균 > 10s (1분 지속) — 큐 대기(M04)와 AI 시간(M05) 중 어디가 늘었는지 대시보드에서 확인"
+      - uid: kimchi-ai-inference-slow
+        title: "[김치워리어] 실제 AI 추론 느림 (평균 3초 초과)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # M05: lock 획득 후 순수 추론시간(ai_pipeline) 최근 1분 평균(초). 실험용 ai_delay 와 순서 대기(ai_lock_wait)는 제외
+              expr: sum(rate(lab_stage_duration_seconds_sum{job="ai-server",stage="ai_pipeline"}[1m])) / clamp_min(sum(rate(lab_stage_duration_seconds_count{job="ai-server",stage="ai_pipeline"}[1m])), 0.000001)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [3]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: ai-server
+        annotations:
+          summary: AI 모델의 실제 추론시간이 최근 1분 평균 3초를 넘었습니다.
+          description: "M05 ai_pipeline 1분 평균 > 3s (1분 지속) — GPU 사용 여부 · 모델 크기 · 이미지 해상도 점검"
+
+  - orgId: 1
+    name: kimchi-service-health
+    folder: Kimchi Alerts
+    interval: 20s
+    rules:
+      - uid: kimchi-target-down
+        title: "[김치워리어] 서비스 수집 끊김 (DOWN)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # Prometheus 수집 대상 5개(django · pipeline · worker · ai-server · prometheus)별 up. 0 이 1분 지속되면 서버가 죽었거나 /metrics 응답 없음
+              expr: up
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          service: monitoring
+        annotations:
+          summary: Prometheus 가 서비스를 1분 넘게 수집하지 못했습니다 (서버 중지 또는 응답 없음).
+          description: "up == 0 (1분 지속) — 해당 job 컨테이너 상태(docker compose ps)와 로그 확인. 라벨 job 에 어느 서버인지 표시됨"
+      - uid: kimchi-job-failure-rate
+        title: "[김치워리어] 검사 실패율 20% 초과"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # M02: 최근 5분 Worker 처리 중 실패 비율(%). 처리 0건이면 0
+              expr: 100 * sum(rate(lab_worker_jobs_finished_total{job="worker",outcome="failure"}[5m])) / clamp_min(sum(rate(lab_worker_jobs_finished_total{job="worker"}[5m])), 0.000001)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [20]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          service: worker
+        annotations:
+          summary: 최근 5분 검사 중 20% 넘게 실패했습니다.
+          description: "M02 실패율 > 20% (1분 지속) — Worker 로그에서 event=inspection.failed / event=fastapi.error 의 code 로 원인 확인"
