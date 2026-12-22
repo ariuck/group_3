@@ -143,7 +143,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
 
-**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (작은 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
+**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (처음 보는 사진의 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
 ```bash
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
