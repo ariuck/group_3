@@ -42,6 +42,8 @@ IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
 SIMULATE_DELAY_SECONDS = max(0.0, min(30.0, float(os.environ.get("AI_SIMULATE_DELAY_SECONDS", "0"))))
+# 요청별 실험 옵션(X-Experiment-* 헤더) 허용 여부. 평소 0 — 꺼져 있을 때 옵션이 오면 403 으로 거절한다.
+ALLOW_EXPERIMENT_OPTIONS = os.environ.get("AI_ALLOW_EXPERIMENT_OPTIONS", "0") == "1"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # HTTP 업로드 크기 제한
 # 흐림 점수는 가로 1280 으로 줄인 흑백 이미지에서 계산한다.
 # 원본(4848×2704)에서는 선명한 사진도 24~29 로 낮게 나와 Django 판정 기준(50)에 모두 걸리기 때문.
@@ -190,7 +192,12 @@ def health():
 
 
 @app.post("/predict")
-def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=None)):
+def predict(
+    file: UploadFile = File(...),
+    x_job_id: str | None = Header(default=None),
+    x_experiment_delay_ms: int | None = Header(default=None, ge=0, le=5000),
+    x_experiment_force_error: bool = Header(default=False),
+):
     # async def 가 아닌 일반 def: FastAPI 가 스레드풀에서 실행한다.
     # 이미지 디코딩·YOLO 추론은 수 초 동안 CPU/GPU 를 붙잡는 동기 작업이라, async def 안에서 돌리면
     # 이벤트 루프가 멈춰 그동안 /health 등 다른 요청이 전혀 처리되지 않는다. 추론 동시 실행은 state.lock 이 막는다.
@@ -200,6 +207,9 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     logger.info("event=predict.received job_id=%s", job_id)
     if not state.ready or state.model is None:
         raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
+
+    if (x_experiment_delay_ms is not None or x_experiment_force_error) and not ALLOW_EXPERIMENT_OPTIONS:
+        raise HTTPException(status_code=403, detail="실험 옵션이 꺼져 있습니다 (AI_ALLOW_EXPERIMENT_OPTIONS=0).")
 
     raw = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
@@ -217,10 +227,15 @@ def predict(file: UploadFile = File(...), x_job_id: str | None = Header(default=
     height, width = img.shape[:2]
     mean_brightness, blur_score = quality_metrics(img)
 
-    if SIMULATE_DELAY_SECONDS > 0:
+    # 요청에 지연값이 있으면 그 값을, 없으면 서버 전체 설정값을 쓴다.
+    delay_s = SIMULATE_DELAY_SECONDS if x_experiment_delay_ms is None else x_experiment_delay_ms / 1000.0
+    if delay_s > 0:
         d0 = time.perf_counter()
-        time.sleep(SIMULATE_DELAY_SECONDS)
+        time.sleep(delay_s)
         STAGE.labels("ai_delay").observe(time.perf_counter() - d0)
+    if x_experiment_force_error:
+        logger.warning("event=predict.forced_error job_id=%s", job_id)
+        raise HTTPException(status_code=500, detail="실험용 강제 오류")
 
     # M05 는 lock 을 얻은 뒤의 순수 추론시간만 잰다. lock 을 기다린 시간은 ai_lock_wait 로 따로 기록한다.
     # (요청이 몰리면 추론이 한 건씩 줄을 서므로, 둘을 섞으면 모델이 느려진 것처럼 보인다)
