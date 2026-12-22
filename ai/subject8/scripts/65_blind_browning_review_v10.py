@@ -62,9 +62,12 @@ def main(folder):
 
     def work(a):
         im = cv2.imread(str(ROOT / f"data/yolo_v10/images/test/{a[0]}.jpg"))
-        return [(i, crop(im, x, max(100, 2.8 * max(x[2] - x[0], x[3] - x[1]))), crop(im, x, max(500, 5 * max(x[2] - x[0], x[3] - x[1])))) for i, x in a[1]]
+        full = "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", cv2.resize(im, (2000, round(2000 * im.shape[0] / im.shape[1])), interpolation=cv2.INTER_AREA), [1, 80])[1]).decode()
+        hw = np.array([im.shape[1], im.shape[0]] * 2)
+        return full, [(i, crop(im, x, max(100, 2.8 * max(x[2] - x[0], x[3] - x[1]))), crop(im, x, max(500, 5 * max(x[2] - x[0], x[3] - x[1]))), [round(float(v), 5) for v in x / hw]) for i, x in a[1]]
     with ThreadPoolExecutor(6) as ex:
-        D = sorted((r for q in ex.map(work, by.items()) for r in q), key=lambda r: r[0])
+        W = list(ex.map(work, by.items()))
+    D = sorted(((*r, n) for n, (_, q) in enumerate(W) for r in q), key=lambda r: r[0])
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "items.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
@@ -73,7 +76,7 @@ def main(folder):
     html = (ROOT / "scripts/65_blind_browning_review_v10.html").read_text(encoding="utf-8")
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "갈변판정_열기.html").write_text(html.replace("/*DATA*/[]", json.dumps([[a[0], a[1], b[0], b[1]] for _, a, b in D])), encoding="utf-8")
+    (folder / "갈변판정_열기.html").write_text(html.replace("/*DATA*/[]", json.dumps([[a[0], a[1], b[0], b[1], x, n] for _, a, b, x, n in D])).replace("/*FULL*/[]", json.dumps([f for f, _ in W])), encoding="utf-8")
     print(len(L), "곳", {s: sum(o[1] == s for o in L) for s in ("label", "ambiguous", "model")})
 
 
