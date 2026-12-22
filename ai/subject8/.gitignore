@@ -58,3 +58,6 @@ runs/predict/
 __pycache__/
 .venv
 .venv/
+
+# 학습 로그 (PC 마다 다름)
+logs/
