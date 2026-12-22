@@ -59,7 +59,7 @@ group_3/
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
-│   ├── 00_전체연결가이드.md ~ 12_서비스배포및운영보고서.md
+│   ├── 00_전체연결가이드.md ~ 14_스마트팩토리운영시나리오.md
 │   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
 │   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
