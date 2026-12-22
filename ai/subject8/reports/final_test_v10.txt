@@ -1,0 +1,32 @@
+최종 모델 configs/best_model_v10_2.yaml · kimchi_v10 Test · 한 번만 채점
+Test 전체 81장
+ 전체 mAP50-95 0.7366 · mAP50 0.7904
+  leaf_paper             mAP50-95 0.9250 · mAP50 0.9552
+  plastic_stone_metal    mAP50-95 0.9385 · mAP50 0.9905
+  branch                 mAP50-95 0.6519 · mAP50 0.6929
+  insect                 mAP50-95 0.9190 · mAP50 0.9950
+  disease_browning       mAP50-95 0.0559 · mAP50 0.1139
+  green_onion_pepper     mAP50-95 0.9294 · mAP50 0.9950
+ 사진 단위 정확도 (Class 평균) 0.8745 · leaf_paper 0.975 · plastic_stone_metal 0.889 · branch 0.778 · insect 1.000 · disease_browning 0.617 · green_onion_pepper 0.988
+ 판정 기준 적용 (Class 별 기준 = class_conf, 없으면 conf)
+  leaf_paper             기준 0.25 · 박스 181/196 · 오검출 8 · 사진 59/61 · 없는데 표시된 사진 0/20
+  plastic_stone_metal    기준 0.25 · 박스 151/153 · 오검출 25 · 사진 50/50 · 없는데 표시된 사진 9/31
+  branch                 기준 0.25 · 박스 22/33 · 오검출 16 · 사진 17/24 · 없는데 표시된 사진 12/57
+  insect                 기준 0.25 · 박스 19/19 · 오검출 0 · 사진 19/19 · 없는데 표시된 사진 0/62
+  disease_browning       기준 0.35 · 박스 19/229 · 오검출 59 · 사진 21/67 · 없는데 표시된 사진 7/14
+  green_onion_pepper     기준 0.25 · 박스 30/30 · 오검출 2 · 사진 6/6 · 없는데 표시된 사진 1/75
+
+독립 Test (Train 과 같은 촬영 묶음인 파/고추 6장 제외) 75장
+ 전체 mAP50-95 0.6993 · mAP50 0.7518
+  leaf_paper             mAP50-95 0.9251 · mAP50 0.9553
+  plastic_stone_metal    mAP50-95 0.9385 · mAP50 0.9905
+  branch                 mAP50-95 0.6520 · mAP50 0.6931
+  insect                 mAP50-95 0.9190 · mAP50 0.9950
+  disease_browning       mAP50-95 0.0618 · mAP50 0.1248
+ 사진 단위 정확도 (Class 평균) 0.8453 · leaf_paper 0.973 · plastic_stone_metal 0.880 · branch 0.760 · insect 1.000 · disease_browning 0.613
+ 판정 기준 적용 (Class 별 기준 = class_conf, 없으면 conf)
+  leaf_paper             기준 0.25 · 박스 181/196 · 오검출 8 · 사진 59/61 · 없는데 표시된 사진 0/14
+  plastic_stone_metal    기준 0.25 · 박스 151/153 · 오검출 25 · 사진 50/50 · 없는데 표시된 사진 9/25
+  branch                 기준 0.25 · 박스 22/33 · 오검출 16 · 사진 17/24 · 없는데 표시된 사진 12/51
+  insect                 기준 0.25 · 박스 19/19 · 오검출 0 · 사진 19/19 · 없는데 표시된 사진 0/56
+  disease_browning       기준 0.35 · 박스 19/224 · 오검출 51 · 사진 19/64 · 없는데 표시된 사진 5/11

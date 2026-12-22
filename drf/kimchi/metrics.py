@@ -38,7 +38,14 @@ class HttpMetricsMiddleware:
         return response
 
 
+# 알림 · 패널이 rate() 로 보는 상태는 0 으로 미리 만들어 둔다.
+# 카운터가 첫 요청 때 1 로 처음 생기면 Prometheus 는 그 첫 증가를 rate() 에 넣지 못한다
+# (예: Redis 장애로 처음 생긴 503 이 검사 실패율 알림에 잡히지 않음).
+PRECREATED_INSPECTION_STATUSES = ("202", "503")
+
+
 def metrics_view(request):
     """Django /metrics 엔드포인트."""
-    HTTP_COUNT.labels("/api/v1/inspections/", "POST", "202")
+    for status_code in PRECREATED_INSPECTION_STATUSES:
+        HTTP_COUNT.labels("/api/v1/inspections/", "POST", status_code)
     return HttpResponse(generate_latest(), content_type=CONTENT_TYPE_LATEST)

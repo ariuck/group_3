@@ -145,7 +145,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 
 **조합 검출기(`ens_v8`)로 실행 — GPU 필요, 갈변까지 찾는 최고 성능 조합**
 ```bash
-cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 1.6초(RTX 3060), 동시 4장이면 마지막 사진이 약 6초다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v8` 이면 켜진 것이다.
 - 결과에 모델 이름이 남으려면 `python manage.py migrate` 로 `0005_register_ens_v8` 을 적용한다. 관리자 화면에서 `ens_v8` 을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
