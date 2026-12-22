@@ -11,6 +11,14 @@ class MonitoringMetricsTest(TestCase):
         self.assertIn("text/plain", res["Content-Type"])
         self.assertIn("lab_http_requests_total", res.content.decode("utf-8"))
 
+    def test_metrics_precreates_accepted_and_rejected_counters(self):
+        # 접수(202) · 접수 거절(503) 카운터는 요청 전에도 노출돼야 첫 503 도 검사 실패율 알림의 rate() 에 잡힌다
+        body = self.client.get("/metrics").content.decode("utf-8")
+        for status_code in ("202", "503"):
+            self.assertIn(
+                f'lab_http_requests_total{{method="POST",route="/api/v1/inspections/",status="{status_code}"}}', body
+            )
+
     def test_pipeline_metrics_returns_redis_queue_depth(self):
         fake_redis = MagicMock()
         fake_redis.__enter__.return_value = fake_redis
