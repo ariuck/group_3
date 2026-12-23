@@ -10,6 +10,7 @@ from ultralytics.models.yolo.detect import DetectionTrainer
 from src.mega_spots import Sources, decorate
 
 YOLO_DIR = Path(__file__).resolve().parents[1] / "data" / f"yolo_{os.environ.get('KIMCHI_DATA', 'v6')}"
+YOLO_DIR = Path(os.environ.get("MEGA_SPOTS", YOLO_DIR))   # 갈변 재료를 가져올 사진 · 라벨 폴더 (라벨을 채운 판을 쓸 때 지정)
 BROWNING = 5
 _sources = None   # 작업 프로세스마다 한 번만 읽는다
 
