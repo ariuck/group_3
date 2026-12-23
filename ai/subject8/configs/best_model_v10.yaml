@@ -1,0 +1,26 @@
+# 최종 후보 (kimchi_v10 Val, 2026-12-21). scripts/30_predict_best_v6.py · src/ensemble.py · ai-server 가 읽는다
+# 기본: 평균 모델 3개, 뒤집기 없음 (네 방향 뒤집기와 점수 차이 0.005 이내, 약 3배 빠름)
+# 갈변(Class 5): 전담 모델 6개(두 계열)가 원본 1408 조각을 보고 → WBF
+version: ens_v10
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none]
+wbf_iou: 0.7
+specialist:
+  class_id: 5
+  models:
+    - exp236_v7_megasynth_seed42
+    - exp237_v7_megasynth_seed123
+    - exp238_v7_megasynth_seed7
+    - exp269_v8_cp2ep80_megasynth_seed42
+    - exp270_v8_cp2ep80_megasynth_seed123
+    - exp271_v8_cp2ep80_megasynth_seed7
+  tile: 1408
+  merge_iou: 0.6
+  wbf_iou: 0.7
+conf: 0.25
+class_conf:
+  5: 0.35

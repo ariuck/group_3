@@ -4,7 +4,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 from unittest.mock import patch
 
-from main import app
+from main import app, state
 from image_validation import ImageDimensionsTooLarge
 
 
@@ -54,6 +54,18 @@ def run_tests():
             r_dimensions = client.post("/predict", files={"file": ("large.png", png_bytes, "image/png")})
         assert r_dimensions.status_code == 413, f"expected 413 for excessive dimensions, got {r_dimensions.status_code}"
         print("[PASS] POST /predict (excessive dimensions) -> HTTP 413")
+
+        # 실험 옵션: 꺼져 있으면 403, 켜면 지연은 ai_delay 에 기록되고 강제 오류는 추론 없이 500
+        exp = {"X-Experiment-Delay-Ms": "50", "X-Experiment-Force-Error": "1"}
+        png_file = {"file": ("test_cabbage.png", png_bytes, "image/png")}
+        assert client.post("/predict", files=png_file, headers=exp).status_code == 403
+        with patch("main.ALLOW_EXPERIMENT_OPTIONS", True), patch("main.time.sleep") as mock_sleep, \
+                patch.object(state, "detect", side_effect=AssertionError("추론하면 안 됨")):
+            assert client.post("/predict", files=png_file, headers=exp).status_code == 500
+            mock_sleep.assert_called_once_with(0.05)
+            too_long = client.post("/predict", files=png_file, headers={"X-Experiment-Delay-Ms": "5001"})
+            assert too_long.status_code == 422
+        print("[PASS] POST /predict (experiment options) -> 403 / 500 / 422")
 
         # 6. 12-5: /metrics (M05 ai_pipeline) 노출 확인
         r_met = client.get("/metrics")

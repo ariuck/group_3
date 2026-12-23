@@ -153,12 +153,14 @@ def execute_inspection(
     image_filename=None,
     image_content_type=None,
     timings=None,
+    experiment=None,
 ):
     """InspectionJob 생성/갱신 및 추론 결과(InferenceEvent · DetectionResult) 저장.
 
     동기 모드에서는 View 가 직접 호출하고, 비동기 모드에서는 Celery Task(kimchi.tasks.run_inspection_job)가
     호출한다. 이 함수의 FastAPI 호출 · 판정 · 저장 규칙은 그대로 재사용한다.
     timings: 호출한 쪽이 잰 구간 시간(ms) — 예: {"queue_wait": 35.2}. 끝나면 Job.durations_ms 에 함께 저장한다.
+    experiment: 모니터링 실험용 지연 · 강제 오류 (kimchi/experiment.py). 평소 None.
 
     raw_detections 가 None 이면 실제 AI 경로: 이미지(image_bytes, 없으면 input_ref 의 저장 파일)를
     FastAPI 로 보내 검출 결과를 받는다. 이미지가 없거나 AI 호출이 실패하면 Job 을 FAILED 로 남기고
@@ -201,6 +203,7 @@ def execute_inspection(
                 filename=filename,
                 content_type=content_type,
                 job_id=str(job.id),
+                experiment=experiment,
             )
         except AIServerError as exc:
             return _fail_job(job, f"{exc.code}: {exc.message}", {**timings, "run": ms_since(t_run)})

@@ -41,7 +41,7 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | [`presentation/serve_deck.py`](presentation/serve_deck.md) | **발표 서버** (8765) — 교과 7·8 통합 발표자료를 LAN 에 열고 `/demo/` 를 시연 프로그램(8010)으로 전달 |
 | [`scripts/17_evaluate_bridge.py`](scripts/17_evaluate_bridge.md) | 보존 Bridge 156장 평가용 기존 도구 (`--subject14` 보호 플래그 · 교과 8에서는 미사용 · 후속 모델·방향 미정) |
 | [`scripts/29_fuse_models_v6.py`](scripts/29_fuse_models_v6.md) | 학습 없이 모델 합치기 (가중치 평균 · WBF 앙상블 · 네 방향 뒤집기) → `kimchi_v6` Validation 채점 |
-| [`scripts/30_predict_best_v6.py`](scripts/30_predict_best_v6.md) | 최고 성능 조합(`configs/best_model_v8.yaml`)으로 사진 검사 · Val 채점 · Class 별 판정 기준 확인 |
+| [`scripts/30_predict_best_v6.py`](scripts/30_predict_best_v6.md) | 최종 모델(`configs/best_model_v10_2.yaml`)로 사진 검사 · Val 채점 · Test 최종 채점 · Class 별 판정 기준 확인 |
 | [`scripts/31_find_missing_labels_v6.py`](scripts/31_find_missing_labels_v6.md) | 라벨이 빠졌을 수 있는 이물 후보 찾기 → 확인한 것만 Train 라벨에 추가 |
 | [`scripts/plot_v5_vs_v4.py`](scripts/plot_v5_vs_v4.md) | `kimchi_v4` → `v5` 달라진 점 그림·CSV (누수 · Class 박스 · Val 점수) |
 | [`scripts/make_split_worksheet.py`](scripts/make_split_worksheet.md) | 수동 분할 준비: 담당자별 작업 시트(CSV) 6개 · 촬영 순서 사진판(JPG) |
