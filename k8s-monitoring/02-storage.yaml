@@ -1,0 +1,60 @@
+# 저장공간 요청 5개 (compose.yaml 의 volumes 에 해당). Docker 의 기존 데이터와는 따로다.
+# 검사 이력 DB
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: kimchi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# 검사 사진. Django 가 저장하고 Worker 가 읽으므로 두 Pod 가 같은 PVC 를 연결한다 (노드 1개라 ReadWriteOnce 로 가능)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-data
+  namespace: kimchi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Bronze · Silver · Gold 집계
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lakehouse-data
+  namespace: kimchi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 수집한 지표 (2일 보관)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+  namespace: kimchi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# Grafana 상태
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: kimchi
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

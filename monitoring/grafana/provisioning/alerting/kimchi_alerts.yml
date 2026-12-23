@@ -1,8 +1,8 @@
 # 이상 감지 알림 — Grafana Alerting → Discord Webhook (파일 프로비저닝)
 # 12-6: AI 추론 지연(ai_delay) 1개 (교본 실습)
 # 2026-12-22: 검사 버튼 1번의 파이프라인(접수 → Redis 큐 → Worker → AI 추론 → DB 저장)에서 생길 수 있는 상황 3개
-#   검사 실패(접수 거절 503 포함) · 결과 지연 · 큐 적체 — 서버 상태 일반 감시는 범위 밖 (docs/10 2-2절)
-#   기준값은 docs/10 실측 기준선(정상 1건 · 실험 A~D)을 보고 정한 초기값이며, 오탐이 나면 조정한다.
+#   검사 실패(접수 거절 503 포함) · 결과 지연 · 큐 적체 — 서버 상태 일반 감시는 범위 밖 (docs/08 2-2절)
+#   기준값은 docs/08 실측 기준선(정상 1건 · 실험 A~D)을 보고 정한 초기값이며, 오탐이 나면 조정한다.
 # Webhook URL 은 .env 의 DISCORD_WEBHOOK_URL 로만 주입한다 (Git 에 올리지 않음).
 # 재현: .env 에 AI_SIMULATE_DELAY_SECONDS=2 → docker compose up -d ai-server grafana
 #       → python3 scripts/load_test_monitoring.py ... --count 30 --interval 1
@@ -125,6 +125,49 @@ groups:
         annotations:
           summary: 최근 5분 검사 중 20% 넘게 실패했습니다 (접수 거절 포함).
           description: "검사 실패율 > 20% (1분 지속) — 접수 거절(503)이면 Redis, Worker 실패면 로그 event=fastapi.error / event=inspection.failed 의 code 로 원인 확인"
+      - uid: kimchi-ai-server-retry
+        title: "[김치워리어] AI 서버 연결 실패 (검사 재시도 중)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # AI 서버가 꺼지면 검사는 바로 실패하지 않고 3분쯤 다시 시도한다. 실패율 알림은 그만큼 늦으므로 재시도를 먼저 본다.
+              # 몇 초 만에 되살아난 경우는 30초 창에서 곧 0 이 되어 울리지 않는다
+              expr: sum(increase(lab_worker_ai_retries_total{job="worker"}[30s])) or vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          service: inspection-pipeline
+        annotations:
+          summary: AI 서버에 연결하지 못해 검사를 다시 시도하고 있습니다.
+          description: "재시도가 1분 넘게 이어짐 — ai-server 컨테이너 상태 확인. 약 3분 안에 살아나면 검사는 자동으로 처리되고, 넘으면 FAILED 로 남는다"
       - uid: kimchi-end-to-end-slow
         title: "[김치워리어] 검사 결과 지연 (평균 10초 초과)"
         condition: C

@@ -2,7 +2,7 @@
 // 2026-12-21 작성 · Figma MCP 한도(Starter, 월 약 20회)에 걸려 아직 실행하지 못함
 // 실행: Figma MCP use_figma (fileKey l6y6xXDBbAqLZx05B7PQYF) 에 이 내용을 code 로 그대로 넘긴다.
 // 위치: Page 1, 모니터링 프레임(664:2) 아래 160px. 겹치면 오른쪽 빈 곳으로 옮긴다.
-// 출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/12_서비스배포및운영보고서.md
+// 출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/10_서비스배포및운영보고서.md
 
 const page = await figma.getNodeByIdAsync('0:1');
 if (!page || page.type !== 'PAGE') return { pageNotFound: '0:1' };
@@ -198,7 +198,7 @@ const s5 = section('05', '검증 결과 · 배포 범위', '2026-12-14 실기동
   '· 예정: 운영 배포 전 Gunicorn · HTTPS 리버스 프록시 · 정적 파일 제공 · 비밀값 회전 · 백업 복구 절차, ens_v8 용 ai-server GPU 설정과 AI_ENSEMBLE_CONFIG (지금 compose 에는 없음)',
 ].forEach((s, i) => s5.appendChild(T(s, { size: 13, color: i === 4 ? '#B45309' : '#4B5563', w: 1440, lh: 22 })));
 
-root.appendChild(T('출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/12_서비스배포및운영보고서.md (2026-12-21 코드 기준)', { size: 12, color: '#9CA3AF', w: 1440, lh: 18 }));
+root.appendChild(T('출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/10_서비스배포및운영보고서.md (2026-12-21 코드 기준)', { size: 12, color: '#9CA3AF', w: 1440, lh: 18 }));
 
 // 배치: 모니터링 프레임(664:2) 아래
 const mon = await figma.getNodeByIdAsync('664:2');

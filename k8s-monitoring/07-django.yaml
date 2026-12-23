@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: django
+  namespace: kimchi
+spec:
+  selector:
+    app: django
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: django
+  namespace: kimchi
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: django
+  template:
+    metadata:
+      labels:
+        app: django
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: django
+          image: kimchi-backend:1.0
+          imagePullPolicy: Never
+          # Compose 와 같은 명령 (로컬 시연용 개발 서버)
+          command: [python, manage.py, runserver, --insecure, 0.0.0.0:8000]
+          envFrom:
+            - configMapRef: {name: kimchi-config}
+            - secretRef: {name: kimchi-secret}
+          env:
+            # 개발 서버는 HTTP 연결마다 스레드를 만든다. 포트포워딩에서 닫히지 않은 연결이 DB 연결을 계속 쥐어
+            # PostgreSQL 100개를 다 쓰고 500 이 났으므로, 요청이 끝나면 DB 연결을 바로 돌려준다.
+            - name: POSTGRES_CONN_MAX_AGE
+              value: "0"
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          startupProbe:
+            tcpSocket: {port: 8000}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /login/
+              port: 8000
+              httpHeaders:
+                - {name: Host, value: localhost}   # DJANGO_ALLOWED_HOSTS 에 있는 이름이어야 한다
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: 8000}
+            periodSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+            - name: lakehouse
+              mountPath: /app/lakehouse
+      volumes:
+        - name: media
+          persistentVolumeClaim: {claimName: media-data}
+        - name: lakehouse
+          persistentVolumeClaim: {claimName: lakehouse-data}

@@ -1,4 +1,4 @@
-/* 공통 API 요청 함수 (07_공통개발규약.md 준수)
+/* 공통 API 요청 함수 (공통개발규약.md 준수)
  * - /api/v1/ 은 JWT: localStorage 의 Access 를 Authorization: Bearer 헤더로 보낸다.
  * - Access 가 만료돼 401 이 오면 Refresh 로 한 번만 재발급받고 같은 요청을 다시 보낸다.
  * - 재발급도 실패하면 토큰을 지우고 로그인 화면(/login/?expired=1)으로 보낸다.

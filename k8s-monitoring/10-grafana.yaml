@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: kimchi
+spec:
+  selector:
+    app: grafana
+  ports:
+    - port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: kimchi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.1.1-ubuntu
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: grafana-secret, key: GRAFANA_ADMIN_PASSWORD}}
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            # 알림 규칙은 돌지만 Discord 로 보내지 않는다 (자리표시 주소). Compose 와 함께 켜면 같은 알림이 두 번 가기 때문이다.
+            - name: DISCORD_WEBHOOK_URL
+              value: http://127.0.0.1:9/discord-webhook-not-set
+          ports:
+            - containerPort: 3000
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+            - name: alerting
+              mountPath: /etc/grafana/provisioning/alerting
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: grafana-data}
+        # 아래 4개는 monitoring/grafana/ 의 파일 그대로다 (start_k8s.sh 가 ConfigMap 으로 넣는다)
+        - name: datasources
+          configMap: {name: grafana-datasources}
+        - name: dashboard-provider
+          configMap: {name: grafana-dashboard-provider}
+        - name: alerting
+          configMap: {name: grafana-alerting}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}

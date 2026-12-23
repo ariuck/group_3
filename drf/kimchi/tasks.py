@@ -13,9 +13,12 @@ import logging
 import time
 
 from celery import shared_task
+from django.conf import settings
+from django.db import OperationalError
 from django.utils import timezone
 
-from .metrics import FINISHED, STAGE
+from .ai_client import AIServerError
+from .metrics import FINISHED, RETRIED, STAGE
 from .models import InspectionJob
 from .pipeline_log import log_event, ms_since
 from .services import execute_inspection
@@ -23,12 +26,15 @@ from .services import execute_inspection
 logger = logging.getLogger("kimchi.tasks")
 
 
-@shared_task(name="kimchi.run_inspection_job", ignore_result=True)
-def run_inspection_job(job_id, experiment=None):
+# DB 에 연결하지 못하면 Job 을 읽지도 못한 채 큐의 메시지만 사라져 PENDING 에 멈춘다. 최대 2 · 4 · 8 … 초씩 쉬며 6번까지 다시 시도한다.
+@shared_task(name="kimchi.run_inspection_job", ignore_result=True,
+             autoretry_for=(OperationalError,), retry_backoff=2, retry_backoff_max=30, max_retries=6)
+def run_inspection_job(job_id, experiment=None, attempt=0):
     """Worker: 대기(PENDING) 중인 검사 Job 하나를 실행한다.
 
     중복 실행 방지: PENDING → RUNNING 변경을 조건부 UPDATE 한 번으로 한다. 같은 job_id 가 두 번 전달돼도
     먼저 가져간 쪽만 실행하고, 나머지는 건너뛴다 (결과 · 검출 상세가 두 번 저장되지 않음).
+    attempt: 지금까지 자동으로 다시 시도한 횟수. AI 서버가 꺼져 있으면 settings.AI_RETRY_DELAYS 만큼 기다렸다 다시 시도한다.
     """
     t0 = time.perf_counter()
     claimed = InspectionJob.objects.filter(id=job_id, status=InspectionJob.Status.PENDING).update(
@@ -43,19 +49,36 @@ def run_inspection_job(job_id, experiment=None):
     job = InspectionJob.objects.select_related("device", "user").get(id=job_id)
     queue_wait_s = max(0.0, (timezone.now() - job.created_at).total_seconds())
     queue_wait_ms = round(queue_wait_s * 1000.0, 1)
-    STAGE.labels("queue_wait").observe(queue_wait_s)
+    if attempt == 0:   # 다시 시도할 때는 AI 서버를 기다린 시간이 섞이므로 처음 한 번만 잰다
+        STAGE.labels("queue_wait").observe(queue_wait_s)
+        timings = {"queue_wait": queue_wait_ms}
+    else:
+        timings = {}
     log_event(logger, "task.start", job_id=job_id, task_id=run_inspection_job.request.id,
-              status=job.status, queue_wait_ms=queue_wait_ms)
+              status=job.status, queue_wait_ms=queue_wait_ms, attempt=attempt)
 
+    delays = settings.AI_RETRY_DELAYS
     try:
         job, event = execute_inspection(
             device=job.device,
             input_ref=job.input_ref,
             user=job.user,
             job=job,
-            timings={"queue_wait": queue_wait_ms},
+            timings=timings,
             experiment=experiment,
+            raise_retryable=attempt < len(delays),
         )
+    except AIServerError as exc:   # AI 서버가 꺼졌거나 준비 중 — FAILED 로 끝내지 않고 대기로 되돌린다
+        job.status = InspectionJob.Status.PENDING
+        job.durations_ms = {**(job.durations_ms or {}), **timings}
+        job.save(update_fields=["status", "durations_ms"])
+        RETRIED.inc()
+        log_event(logger, "task.retry", logging.WARNING, job_id=job_id, status=job.status, error=exc.code,
+                  attempt=attempt + 1, delay_s=delays[attempt], task_ms=ms_since(t0))
+        if not enqueue_inspection_job(job, experiment=experiment, attempt=attempt + 1):
+            FINISHED.labels("failure").inc()
+            STAGE.labels("end_to_end").observe(max(0.0, (timezone.now() - job.created_at).total_seconds()))
+        return
     except Exception as exc:
         # execute_inspection 이 저장 오류를 FAILED 로 남긴다. 그 밖의 예외로 RUNNING 에 멈추지 않게 한 번 더 확인.
         InspectionJob.objects.filter(id=job_id, status=InspectionJob.Status.RUNNING).update(
@@ -75,21 +98,28 @@ def run_inspection_job(job_id, experiment=None):
               task_ms=ms_since(t0), queue_wait_ms=queue_wait_ms)
 
 
-def enqueue_inspection_job(job, experiment=None):
+def enqueue_inspection_job(job, experiment=None, attempt=0):
     """View: DB 에 저장(커밋)된 PENDING Job 을 Redis 큐에 등록한다. 성공하면 True.
 
     등록에 실패하면(Redis 중지 등) Job 을 FAILED(QUEUE_ERROR)로 남기고 False — 접수 성공으로 응답하지 않는다.
     Celery task_id 는 job_id 와 같게 해서 로그 · Redis 메시지를 같은 값으로 찾을 수 있게 한다.
+    attempt 가 1 이상이면 자동 재시도다. AI_RETRY_DELAYS 만큼 기다린 뒤 실행되도록 등록한다.
     """
     t0 = time.perf_counter()
+    kwargs = {"experiment": experiment} if experiment else {}
+    options = {}
+    if attempt:
+        kwargs["attempt"] = attempt
+        options["countdown"] = settings.AI_RETRY_DELAYS[attempt - 1]
     log_event(logger, "queue.publish.start", job_id=job.id, request_id=job.request_id)
     try:
         run_inspection_job.apply_async(
             args=[str(job.id)],
-            kwargs={"experiment": experiment} if experiment else {},
+            kwargs=kwargs,
             task_id=str(job.id),
             retry=True,
             retry_policy={"max_retries": 2, "interval_start": 0, "interval_step": 0.5, "interval_max": 1},
+            **options,
         )
     except Exception as exc:   # kombu.exceptions.OperationalError 등 (브로커 연결 실패)
         job.status = InspectionJob.Status.FAILED

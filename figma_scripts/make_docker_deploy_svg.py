@@ -305,7 +305,7 @@ for i, s in enumerate((
     y += para(X0, y, s, 13, "#B45309" if i == 4 else "#4B5563", W, 22)
 y += 56
 y += para(X0, y, "출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · "
-          "docs/12_서비스배포및운영보고서.md (2026-12-21 코드 기준)", 12, "#9CA3AF", W, 18)
+          "docs/10_서비스배포및운영보고서.md (2026-12-21 코드 기준)", 12, "#9CA3AF", W, 18)
 H = round(y + 80)
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="{H}" viewBox="0 0 1600 {H}">\n'

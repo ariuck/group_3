@@ -234,5 +234,5 @@
 <text x="80.0" y="2395.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· 모니터링: Prometheus 수집 대상 5개 모두 UP · Grafana 데이터소스 · 대시보드 · 알림 자동 등록</text>
 <text x="80.0" y="2417.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">· 배포 범위: 로컬 통합 · 시연용. django 가 개발 서버(runserver --insecure)이고 포트가 127.0.0.1 에만 열려 있어 인터넷 공개 운영 서버로 쓰지 않는다.</text>
 <text x="80.0" y="2439.6" font-family="Noto Sans KR" font-size="13" fill="#B45309">· 예정: 운영 배포 전 Gunicorn · HTTPS 리버스 프록시 · 정적 파일 제공 · 비밀값 회전 · 백업 복구 절차, ens_v8 용 ai-server GPU 설정과 AI_ENSEMBLE_CONFIG (지금 compose 에는 없음)</text>
-<text x="80.0" y="2515.4" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/12_서비스배포및운영보고서.md (2026-12-21 코드 기준)</text>
+<text x="80.0" y="2515.4" font-family="Noto Sans KR" font-size="12" fill="#9CA3AF">출처: compose.yaml · compose.override.yaml · drf/Dockerfile · ai-server/Dockerfile · .env.example · docs/10_서비스배포및운영보고서.md (2026-12-21 코드 기준)</text>
 </svg>
