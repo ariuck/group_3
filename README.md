@@ -97,7 +97,7 @@ group_3/
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
-├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
+├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, 정상 · 지연 · 오류 기능 확인(smoke_test.py), Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
 └── ai/                                  # 라벨링 · YOLO 학습/평가
     ├── subject7/
     └── subject8/
@@ -237,6 +237,7 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 docker compose up --build -d                                # 7개 컨테이너 일괄 기동
 python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
 ```
+- **기능 확인 (정상 · 지연 · 강제 오류 1건씩)**: `.env` 에 `AI_ALLOW_EXPERIMENT_OPTIONS=1` 을 넣고 `docker compose up -d` 한 뒤 `python3 scripts/smoke_test.py --username <관리자> --password <비밀번호>` → `3/3 PASS`. 끝나면 `0` 으로 되돌리고 다시 `docker compose up -d` 합니다.
 - **실행 모드 구분**: 모니터링 없이 실행할 때는 `docker compose -f compose.yaml ...`, 모니터링 포함 시에는 `docker compose ...`를 사용합니다.
 - **Prometheus 수집 상태**: `http://127.0.0.1:9090/targets` (`prometheus`, `django`, `pipeline`, `ai-server`, `worker` 5개 전부 `UP`)
 - **Grafana 대시보드**: `http://127.0.0.1:3000/d/kimchi-ai-pipeline` (Prometheus 데이터소스 · `AI Pipeline Monitoring` 자동 프로비저닝, 기본 계정 `admin` / `.env`의 `GRAFANA_ADMIN_PASSWORD`)
@@ -266,6 +267,8 @@ python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K7: 자동 복구
 - **GPU 로 실행 (NVIDIA GPU 가 있을 때)**: 위 명령 대신 `./scripts/start_k8s.sh gpu`, 정지는 `./scripts/start_k8s.sh gpu stop` 입니다. 라인 3개(초당 3건)를 밀리지 않고 처리합니다. 별도 클러스터 `kimchi-k8s-gpu` 라 관리자 계정을 한 번 더 만들어야 하고(`--context=kimchi-k8s-gpu`), 시나리오는 `python3 scripts/k8s_scenario.py 7 --gpu` 처럼 실행합니다 (1 · 5 · 7). 포트가 같아 CPU 클러스터와 동시에 켤 수 없습니다.
 - **접속 주소**: Django `http://127.0.0.1:18000/login/` · FastAPI `:18001/health` · Prometheus `:19090/targets` · Grafana `:13000`
 - DB 는 Compose 와 따로라 검사 이력이 비어 있는 상태로 시작합니다. 비밀번호 · 키는 YAML 에 없고 `.env` 에서 읽어 Secret 으로 넣습니다.
+- **Pod 상태를 화면으로 보기**: `minikube -p kimchi-k8s dashboard --url` 이 출력하는 주소를 엽니다. 처음에는 설치 때문에 시간이 걸리고, 보는 동안 터미널을 켜 둡니다 (끝낼 때 `Ctrl+C`).
+- **배포 뒤 기능 확인**: `scripts/smoke_test.py` 가 정상 · 지연 · 강제 오류 검사를 1건씩 보내 결과와 저장을 확인합니다. 실행 순서는 [docs/12 6-9](docs/12_서비스배포및운영보고서.md) 에 있습니다.
 - 구성 · 자동 복구 · 확장 실험 · 운영 시나리오 결과: [docs/12 6장](docs/12_서비스배포및운영보고서.md)
 
 ### ⑦ API 확인 (Insomnia · Postman)
