@@ -1,0 +1,76 @@
+# Worker 가 추론을 요청하는 주소. AI Pod 가 여러 개면 준비된 Pod 로 나눠 보낸다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-server
+  namespace: kimchi
+spec:
+  selector:
+    app: ai-server
+  ports:
+    - port: 8001
+---
+# Prometheus 가 AI Pod 를 하나씩 찾는 주소 (Headless: Pod IP 목록을 돌려준다)
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-server-metrics
+  namespace: kimchi
+spec:
+  clusterIP: None
+  selector:
+    app: ai-server
+  ports:
+    - port: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-server
+  namespace: kimchi
+spec:
+  # replicas 는 적지 않는다 (기본 1). 적으면 다시 apply 할 때 수동 확장 · HPA 가 정한 수가 되돌아간다.
+  selector:
+    matchLabels:
+      app: ai-server
+  template:
+    metadata:
+      labels:
+        app: ai-server
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ai-server
+          image: kimchi-ai:k8s          # kimchi-ai:1.0 + 모델 가중치 (Dockerfile.ai)
+          imagePullPolicy: Never
+          command: [uvicorn, main:app, --host, 0.0.0.0, --port, "8001"]
+          envFrom:
+            - configMapRef: {name: kimchi-config}
+          env:
+            # 추론 스레드 수를 CPU 상한과 맞춘다. 안 맞추면 PC 전체 코어 수만큼 스레드를 만들어 서로 기다린다.
+            - name: OMP_NUM_THREADS
+              value: "6"
+            # 요청 스레드마다 메모리를 따로 쥐고 있어 80건 안에 상한 3Gi 를 넘겨 강제 종료됐다(OOMKilled). 2 로 묶으면 약 1.8GB 에서 멈춘다.
+            - name: MALLOC_ARENA_MAX
+              value: "2"
+          ports:
+            - containerPort: 8001
+          resources:
+            requests: {cpu: "3", memory: 1536Mi}   # HPA 사용률의 기준값
+            limits: {cpu: "6", memory: 3Gi}
+          # 모델 로딩 · 예열이 끝나야 /health 가 200 을 준다 (최대 5분)
+          startupProbe:
+            httpGet: {path: /health, port: 8001}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: 8001}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: {port: 8001}
+            periodSeconds: 10
+            failureThreshold: 6
+      terminationGracePeriodSeconds: 30

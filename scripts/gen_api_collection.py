@@ -298,7 +298,7 @@ collection = {
     },
     "item": [
         folder("00 시연 흐름 (로그인 → 검사 → 결과 → 대시보드)",
-               "docs/12 5-1절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.", flow_items),
+               "docs/12 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.", flow_items),
         folder("A 인증 (JWT)", "A-01 · A-02 · A-03 은 공개, 나머지는 Bearer 토큰.", auth_items),
         folder("L 라인 제어", "", line_items),
         folder("I 검사", "", inspect_items),
