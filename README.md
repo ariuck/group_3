@@ -229,6 +229,8 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 
 ### ⑤ 모니터링 실행 (Prometheus · Grafana)
+측정 결과 요약은 [monitoring/README.md](monitoring/README.md)에 있습니다.
+
 `docker compose up`은 `compose.override.yaml`을 자동 병합하므로 기본 5개 서비스에 Prometheus와 Grafana가 추가된 총 7개 컨테이너로 실행됩니다.
 
 ```bash
