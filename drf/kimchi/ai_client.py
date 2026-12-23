@@ -1,4 +1,5 @@
 """FastAPI AI 추론 서버 내부 HTTP 호출 클라이언트 (표준 라이브러리 urllib 사용)."""
+import http.client
 import json
 import logging
 import time
@@ -28,10 +29,16 @@ def _log_fastapi_error(job_id, code, t0, level=logging.WARNING, exc_info=False, 
 
 
 class AIServerError(Exception):
-    def __init__(self, code: str, message: str):
+    """retryable: 서버가 꺼졌거나 준비 중이라 잠시 뒤 다시 보내면 될 오류 (Worker 의 자동 재시도 대상).
+
+    시간 초과는 넣지 않는다. 서버가 밀려서 나는 오류라 다시 보내면 더 밀린다.
+    """
+
+    def __init__(self, code: str, message: str, retryable: bool = False):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retryable = retryable
 
 
 VALID_CLASS_IDS = range(0, 7)   # 학습 클래스 0~6 (DetectionClass 와 동일)
@@ -140,7 +147,7 @@ def call_fastapi_predict(
         else:
             code = "AI_SERVER_ERROR"
         _log_fastapi_error(job_id, code, t0, http_status=exc.code, detail=detail)
-        raise AIServerError(code, f"FastAPI HTTP {exc.code}: {detail}")
+        raise AIServerError(code, f"FastAPI HTTP {exc.code}: {detail}", retryable=exc.code == 503)
     except TimeoutError:
         _log_fastapi_error(job_id, "AI_TIMEOUT", t0, timeout_s=timeout)
         raise AIServerError("AI_TIMEOUT", f"FastAPI 응답 시간 초과 ({timeout}s)")
@@ -149,7 +156,10 @@ def call_fastapi_predict(
             _log_fastapi_error(job_id, "AI_TIMEOUT", t0, timeout_s=timeout)
             raise AIServerError("AI_TIMEOUT", f"FastAPI 응답 시간 초과 ({timeout}s)")
         _log_fastapi_error(job_id, "AI_SERVER_UNAVAILABLE", t0, reason=str(exc.reason))
-        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 실패: {exc.reason}")
+        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 실패: {exc.reason}", retryable=True)
+    except (ConnectionError, http.client.IncompleteRead) as exc:   # 추론 도중 서버가 꺼져 응답이 끊김
+        _log_fastapi_error(job_id, "AI_SERVER_UNAVAILABLE", t0, reason=str(exc))
+        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 끊김: {exc}", retryable=True)
     except ValueError as exc:   # JSON 이 아닌 응답 (JSONDecodeError · UnicodeDecodeError)
         _log_fastapi_error(job_id, "AI_BAD_RESPONSE", t0, detail=str(exc))
         raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아닙니다: {exc}")

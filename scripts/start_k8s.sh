@@ -45,13 +45,17 @@ minikube start -p "$PROFILE" --driver=docker --container-runtime=containerd --cp
 [ -z "$context" ] || kubectl config use-context "$context" >/dev/null
 minikube -p "$PROFILE" addons enable metrics-server >/dev/null
 
-echo "== 2. 이미지 (클러스터에 없는 것만 전달)"
-docker image inspect kimchi-ai:k8s >/dev/null 2>&1 ||
-  docker build -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/subject8/models/final
-loaded=$(minikube -p "$PROFILE" image ls)
+echo "== 2. 이미지 (없거나 새로 빌드한 것만 전달)"
+docker build -q -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/subject8/models/final >/dev/null   # 바뀐 것이 없으면 캐시로 바로 끝난다
+updated=()
 for image in kimchi-backend:1.0 kimchi-ai:k8s; do
-  grep -q "$image" <<<"$loaded" ||
+  id=$(docker image inspect -f '{{.Id}}' "$image")
+  mark=/var/lib/kimchi-image-${image%%:*}      # 클러스터에 마지막으로 넣은 이미지 ID
+  if [ "$(docker exec "$PROFILE" cat "$mark" 2>/dev/null)" != "$id" ]; then
     docker save "$image" | docker exec -i "$PROFILE" ctr -n k8s.io images import - >/dev/null
+    docker exec "$PROFILE" sh -c "echo '$id' > '$mark'"
+    updated+=("$image")
+  fi
 done
 
 echo "== 3. 설정 · 비밀값 · 저장공간"
@@ -79,6 +83,13 @@ k delete job migrate --ignore-not-found      # Job 은 수정할 수 없어 매�
 k apply -f "$DIR/06-migrate.yaml"
 k wait --for=condition=complete job/migrate --timeout=300s
 k apply -f "$DIR/07-django.yaml" -f "$DIR/08-worker.yaml" -f "$DIR/09-prometheus.yaml" -f "$DIR/10-grafana.yaml"
+# 태그가 같으면 이미지를 바꿔도 Pod 가 새로 뜨지 않으므로 직접 다시 시작한다
+for image in "${updated[@]}"; do
+  case $image in
+    kimchi-backend:*) k rollout restart deployment/django deployment/worker ;;
+    kimchi-ai:*) k rollout restart deployment/ai-server ;;
+  esac
+done
 for name in ai-server django worker prometheus grafana; do
   k rollout status "deployment/$name" --timeout=600s
 done
