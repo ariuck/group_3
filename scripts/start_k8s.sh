@@ -2,11 +2,21 @@
 # Kubernetes(Minikube) 로 7개 서비스를 켜고 PC 포트에 연결한다.
 #   ./scripts/start_k8s.sh          클러스터 시작 → 배포 → 포트 연결 (처음 · 매일 같은 명령)
 #   ./scripts/start_k8s.sh stop     포트 연결 해제 → 클러스터 정지 (데이터 유지)
+#   ./scripts/start_k8s.sh gpu      AI 서버를 GPU 로 실행 (NVIDIA GPU 필요). 정지는 gpu stop
+#     Minikube 는 클러스터를 만들 때만 GPU 를 붙일 수 있어 kimchi-k8s-gpu 라는 별도 클러스터를 쓴다 (DB 도 따로)
 # 준비물: minikube, 저장소 루트의 .env (비밀번호 · 키), 이미지 kimchi-backend:1.0 · kimchi-ai:1.0 (docker compose build)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PROFILE=kimchi-k8s
+CLUSTER_ARGS=(--container-runtime=containerd)
+GPU=
+if [ "${1:-}" = gpu ]; then
+  GPU=1
+  PROFILE=kimchi-k8s-gpu
+  CLUSTER_ARGS=(--container-runtime=docker --gpus=all)   # --gpus 는 docker 런타임에서만 된다
+  shift
+fi
 NS=kimchi
 DIR=k8s-monitoring
 RUN_DIR=/tmp/kimchi-k8s                      # 포트 연결 로그 · PID
@@ -41,18 +51,23 @@ done
 echo "== 1. 클러스터"
 # --keep-context 를 줘도 다시 켤 때 기본 클러스터가 바뀌어, 쓰던 값을 기억했다가 되돌린다
 context=$(kubectl config current-context 2>/dev/null || true)
-minikube start -p "$PROFILE" --driver=docker --container-runtime=containerd --cpus=14 --memory=8192 --keep-context
+minikube start -p "$PROFILE" --driver=docker "${CLUSTER_ARGS[@]}" --cpus=14 --memory=8192 --keep-context
 [ -z "$context" ] || kubectl config use-context "$context" >/dev/null
 minikube -p "$PROFILE" addons enable metrics-server >/dev/null
 
 echo "== 2. 이미지 (없거나 새로 빌드한 것만 전달)"
-docker build -q -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/subject8/models/final >/dev/null   # 바뀐 것이 없으면 캐시로 바로 끝난다
+# 바뀐 것이 없으면 캐시로 바로 끝난다. provenance(빌드 기록)를 끄지 않으면 내용이 같아도 ID 가 매번 달라져 다시 전달하게 된다
+docker build -q --provenance=false -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/subject8/models/final >/dev/null
+import_image() {
+  if [ -n "$GPU" ]; then docker exec -i "$PROFILE" docker load; else docker exec -i "$PROFILE" ctr -n k8s.io images import -; fi
+}
 updated=()
-for image in kimchi-backend:1.0 kimchi-ai:k8s; do
-  id=$(docker image inspect -f '{{.Id}}' "$image")
-  mark=/var/lib/kimchi-image-${image%%:*}      # 클러스터에 마지막으로 넣은 이미지 ID
+for image in kimchi-backend:1.0 kimchi-ai:k8s postgres:17-alpine redis:7-alpine prom/prometheus:v3.5.0 grafana/grafana:12.1.1-ubuntu; do
+  # 공개 이미지는 PC 에 있으면 넣어 주고, 없으면 클러스터가 직접 받는다
+  id=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null) || { [[ $image == kimchi-* ]] && { echo "이미지 $image 가 없습니다 (docker compose build)"; exit 1; }; continue; }
+  mark=/var/lib/kimchi-image-$(tr '/:' '--' <<<"$image")      # 클러스터에 마지막으로 넣은 이미지 ID
   if [ "$(docker exec "$PROFILE" cat "$mark" 2>/dev/null)" != "$id" ]; then
-    docker save "$image" | docker exec -i "$PROFILE" ctr -n k8s.io images import - >/dev/null
+    docker save "$image" | import_image >/dev/null
     docker exec "$PROFILE" sh -c "echo '$id' > '$mark'"
     updated+=("$image")
   fi
@@ -76,7 +91,13 @@ put_files grafana-alerting monitoring/grafana/provisioning/alerting
 put_files grafana-dashboards monitoring/grafana/dashboards
 
 echo "== 4. 순서대로 배포"
-k apply -f "$DIR/03-postgres.yaml" -f "$DIR/04-redis.yaml" -f "$DIR/05-ai.yaml"
+running=$(k get deployments -o name)      # 처음 배포면 비어 있다
+k apply -f "$DIR/03-postgres.yaml" -f "$DIR/04-redis.yaml"
+if [ -n "$GPU" ]; then
+  k kustomize --load-restrictor=LoadRestrictionsNone "$DIR/gpu" | k apply -f -
+else
+  k apply -f "$DIR/05-ai.yaml"
+fi
 k rollout status deployment/postgres --timeout=300s
 k rollout status deployment/redis --timeout=300s
 k delete job migrate --ignore-not-found      # Job 은 수정할 수 없어 매번 새로 만든다 (끝난 migrate 는 다시 해도 안전)
@@ -84,6 +105,7 @@ k apply -f "$DIR/06-migrate.yaml"
 k wait --for=condition=complete job/migrate --timeout=300s
 k apply -f "$DIR/07-django.yaml" -f "$DIR/08-worker.yaml" -f "$DIR/09-prometheus.yaml" -f "$DIR/10-grafana.yaml"
 # 태그가 같으면 이미지를 바꿔도 Pod 가 새로 뜨지 않으므로 직접 다시 시작한다
+[ -n "$running" ] || updated=()
 for image in "${updated[@]}"; do
   case $image in
     kimchi-backend:*) k rollout restart deployment/django deployment/worker ;;

@@ -1,0 +1,28 @@
+# AI 서버를 GPU 로 실행하는 선택 설정. 05-ai.yaml 을 그대로 읽고 다른 부분만 덧붙인다 (./scripts/start_k8s.sh gpu 가 사용).
+# 보통은 nvidia.com/gpu 자원을 요청하지만, Docker Desktop(WSL2) 안의 Minikube 에서는 NVIDIA device plugin 이 GPU 를 찾지 못한다
+# (NVML: Not Supported). 드라이버 파일 libdxcore.so 가 Pod 까지 전달되지 않기 때문이라, 그 파일을 직접 연결하고 환경변수로 GPU 를 받는다.
+# 스케줄러가 GPU 를 세지 않으므로 AI Pod 여러 개가 GPU 하나를 나눠 쓴다. 이 PC 의 실습용이며 운영 클러스터에서는 device plugin 을 쓴다.
+resources:
+  - ../05-ai.yaml
+patches:
+  - target: {kind: Deployment, name: ai-server}
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ai-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: ai-server
+                env:
+                  - name: NVIDIA_VISIBLE_DEVICES
+                    value: all
+                volumeMounts:
+                  - name: libdxcore
+                    mountPath: /usr/lib/x86_64-linux-gnu/libdxcore.so
+                    readOnly: true
+            volumes:
+              - name: libdxcore
+                hostPath: {path: /usr/lib/x86_64-linux-gnu/libdxcore.so, type: File}

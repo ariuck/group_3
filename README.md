@@ -95,7 +95,7 @@ group_3/
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
 │   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
-├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), AI 이미지 Dockerfile.ai
+├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
 ├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
 └── ai/                                  # 라벨링 · YOLO 학습/평가
@@ -258,9 +258,10 @@ Compose 와 같은 7개 서비스를 PC 안의 Kubernetes 에서 실행합니다
 docker compose stop            # 같은 CPU 를 나눠 쓰지 않도록 Compose 를 먼저 정지 (데이터 유지)
 ./scripts/start_k8s.sh         # 클러스터 시작 → 순서대로 배포 → 포트 연결 (매일 같은 명령)
 kubectl --context=kimchi-k8s -n kimchi exec -it deploy/django -- python manage.py createsuperuser   # 최초 1회
-python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K6: 자동 복구 · 확장 · 요청 분배 · 수집 · HPA (약 10분, 하나만 하려면 1~6)
+python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K7: 자동 복구 · 확장 · 요청 분배 · 수집 · HPA · 라인 3개 (약 15분, 하나만 하려면 1~7)
 ./scripts/start_k8s.sh stop    # 정지 (데이터 유지)
 ```
+- **GPU 로 실행 (NVIDIA GPU 가 있을 때)**: 위 명령 대신 `./scripts/start_k8s.sh gpu`, 정지는 `./scripts/start_k8s.sh gpu stop` 입니다. 라인 3개(초당 3건)를 밀리지 않고 처리합니다. 별도 클러스터 `kimchi-k8s-gpu` 라 관리자 계정을 한 번 더 만들어야 하고(`--context=kimchi-k8s-gpu`), 시나리오는 `python3 scripts/k8s_scenario.py 7 --gpu` 처럼 실행합니다 (1 · 5 · 7). 포트가 같아 CPU 클러스터와 동시에 켤 수 없습니다.
 - **접속 주소**: Django `http://127.0.0.1:18000/login/` · FastAPI `:18001/health` · Prometheus `:19090/targets` · Grafana `:13000`
 - DB 는 Compose 와 따로라 검사 이력이 비어 있는 상태로 시작합니다. 비밀번호 · 키는 YAML 에 없고 `.env` 에서 읽어 Secret 으로 넣습니다.
 - 구성 · 자동 복구 · 확장 실험 · 운영 시나리오 결과: [docs/12 6장](docs/12_서비스배포및운영보고서.md)
