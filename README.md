@@ -143,7 +143,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
 
-**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (작은 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
+**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (처음 보는 사진의 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
 ```bash
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
@@ -249,3 +249,4 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
 - [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
 - [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
+- [15_이물검출성능정리.md](docs/15_이물검출성능정리.md) — 이물 5종 검출 성능 · 모델 선택 근거 · 한계
