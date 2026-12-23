@@ -1,0 +1,23 @@
+# DB 테이블 · 기준 데이터를 만드는 일회성 작업. PostgreSQL 이 준비된 뒤, Django · Worker 보다 먼저 실행한다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: kimchi
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: migrate
+          image: kimchi-backend:1.0
+          imagePullPolicy: Never
+          command: [python, manage.py, migrate, --noinput]
+          envFrom:
+            - configMapRef: {name: kimchi-config}
+            - secretRef: {name: kimchi-secret}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}

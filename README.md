@@ -94,8 +94,9 @@ group_3/
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
 │   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
+├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
-├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정
+├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, Kubernetes 실행(start_k8s.sh)
 └── ai/                                  # 라벨링 · YOLO 학습/평가
     ├── subject7/
     └── subject8/
@@ -248,7 +249,20 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
   실제 사진으로 보내려면 `--image <사진 파일 또는 폴더>` 를 붙입니다. 없으면 무늬 이미지를 보냅니다.
 - **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
 
-### ⑥ API 확인 (Insomnia · Postman)
+### ⑥ Kubernetes 실행 (Minikube, 선택)
+Compose 와 같은 7개 서비스를 PC 안의 Kubernetes 에서 실행합니다. `minikube` · `kubectl` 과 ④ · ⑤ 에서 만든 `.env` · 이미지(`docker compose build`)가 필요하고, 클러스터에 CPU 14코어 · 메모리 8GiB 를 씁니다 (PC 가 작으면 `scripts/start_k8s.sh` 의 `--cpus` 와 `05-ai.yaml` 의 CPU 값을 함께 줄입니다).
+
+```bash
+docker compose stop            # 같은 CPU 를 나눠 쓰지 않도록 Compose 를 먼저 정지 (데이터 유지)
+./scripts/start_k8s.sh         # 클러스터 시작 → 순서대로 배포 → 포트 연결 (매일 같은 명령)
+kubectl --context=kimchi-k8s -n kimchi exec -it deploy/django -- python manage.py createsuperuser   # 최초 1회
+./scripts/start_k8s.sh stop    # 정지 (데이터 유지)
+```
+- **접속 주소**: Django `http://127.0.0.1:18000/login/` · FastAPI `:18001/health` · Prometheus `:19090/targets` · Grafana `:13000`
+- DB 는 Compose 와 따로라 검사 이력이 비어 있는 상태로 시작합니다. 비밀번호 · 키는 YAML 에 없고 `.env` 에서 읽어 Secret 으로 넣습니다.
+- 구성 · 자동 복구 · 확장 실험 결과: [docs/12 6장](docs/12_서비스배포및운영보고서.md)
+
+### ⑦ API 확인 (Insomnia · Postman)
 Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collection.json`](docs/api_collection/kimchi_api.postman_collection.json) 을 Import 하고 `username` · `password` 만 넣으면 됩니다.
 - **`00 시연 흐름`**: 로그인 → 검사 접수(`202`) → 작업 상태(`SUCCESS`) → 판정 결과 → 검사 사진을 위에서부터 Send 로 확인합니다. 로그인 토큰 · `job_id` · `event_id` 는 자동으로 다음 요청에 들어갑니다.
 - **`E Edge AI 서버`**: Jetson 이 받을 요청 그대로 FastAPI `POST /predict` 에 사진을 보내 검출 JSON 을 확인합니다.

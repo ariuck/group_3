@@ -1,0 +1,72 @@
+# Prometheus 가 Worker Pod 를 하나씩 찾는 주소. 검사 작업은 이 주소가 아니라 Redis 에서 가져온다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker-metrics
+  namespace: kimchi
+spec:
+  clusterIP: None
+  selector:
+    app: worker
+  ports:
+    - port: 9101
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kimchi
+spec:
+  # replicas 는 적지 않는다 (05-ai.yaml 과 같은 이유)
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: worker
+          image: kimchi-backend:1.0
+          imagePullPolicy: Never
+          command:
+            - sh
+            - -c
+            - exec celery -A mysite worker -l info -c "$CELERY_CONCURRENCY" --hostname=worker@%h
+          envFrom:
+            - configMapRef: {name: kimchi-config}
+            - secretRef: {name: kimchi-secret}
+          env:
+            - name: PROMETHEUS_MULTIPROC_DIR
+              value: /tmp/worker-prometheus
+          ports:
+            - containerPort: 9101
+          resources:
+            requests: {cpu: 200m, memory: 384Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          # 9101 이 열리면 Worker 가 시작된 것이다. 실제 처리는 검사를 보내 확인한다.
+          startupProbe:
+            tcpSocket: {port: 9101}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: 9101}
+            periodSeconds: 5
+          volumeMounts:
+            - name: metrics
+              mountPath: /tmp/worker-prometheus
+            - name: media
+              mountPath: /app/media
+            - name: lakehouse
+              mountPath: /app/lakehouse
+      # 종료 신호를 받으면 하던 작업을 끝내고 나간다 (AI 제한시간 30초보다 길게)
+      terminationGracePeriodSeconds: 45
+      volumes:
+        - name: metrics
+          emptyDir: {}
+        - name: media
+          persistentVolumeClaim: {claimName: media-data}
+        - name: lakehouse
+          persistentVolumeClaim: {claimName: lakehouse-data}

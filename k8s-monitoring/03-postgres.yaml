@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: kimchi
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: kimchi
+spec:
+  replicas: 1
+  # 같은 데이터 폴더를 두 DB 가 동시에 열지 않도록, 기존 Pod 를 끝낸 뒤 새로 만든다
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_DB
+              valueFrom: {configMapKeyRef: {name: kimchi-config, key: POSTGRES_DB}}
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secret, key: POSTGRES_PASSWORD}}
+            # init 스크립트가 만들 업무용 비-슈퍼유저 계정 (Django · Worker 전용)
+            - name: APP_DB_USER
+              valueFrom: {configMapKeyRef: {name: kimchi-config, key: POSTGRES_USER}}
+            - name: APP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secret, key: APP_DB_PASSWORD}}
+            # PVC 맨 위에 다른 파일이 있어도 초기화되도록 하위 폴더를 쓴다
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          # -h 127.0.0.1: 최초 초기화용 임시 서버(소켓만 사용)를 준비 완료로 오해하지 않게 한다
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres, -d, kimchi_db]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: 5432}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+        # drf/scripts/docker_init_postgres.sh (start_k8s.sh 가 ConfigMap 으로 넣는다)
+        - name: init
+          configMap:
+            name: postgres-init
