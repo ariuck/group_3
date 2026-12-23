@@ -170,7 +170,7 @@
 - **참조 기능 ID**: `F-003` (AI 검사 시작)
 - **Request**: `multipart/form-data`, `file` 필드에 검사 사진 1장 (JPEG/PNG/WEBP, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
 - **추론 설정 (학습 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
-- **조합 검출기 (선택)**: 서버를 `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v8.yaml` 로 켜면 모델 여러 개를 합친 `ens_v8` 로 추론한다. 요청·응답 형식은 같고 `model_version` 이 `ens_v8` 이다. 갈변은 `confidence >= 0.35`, 나머지 Class 는 `>= 0.25` 만 반환한다. 설정을 읽지 못하면 `exp050` 으로 바꾸지 않고 `503` 을 낸다.
+- **조합 검출기 (선택)**: 서버를 `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml` 로 켜면 모델 여러 개를 합친 최종 모델 `ens_v10_2` 로 추론한다. 요청·응답 형식은 같고 `model_version` 이 `ens_v10_2` 다. 갈변은 `confidence >= 0.35`, 나머지 Class 는 `>= 0.25` 만 반환한다. 설정을 읽지 못하면 `exp050` 으로 바꾸지 않고 `503` 을 낸다.
 - **Response (`200 OK`)**:
   ```json
   {
