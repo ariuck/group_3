@@ -5,6 +5,23 @@
 
 ---
 
+## 한눈에 보기
+
+| 구분 | 결과 (실측) | 근거 |
+| --- | --- | --- |
+| **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v10_2`). 갈변까지 넣은 6종 공식 점수는 68.7% → **73.7%** | [docs/15](docs/15_이물검출성능정리.md) |
+| **처리 속도** | 초당 2장까지 평균 0.6초 안에 결과가 나온다. 초당 3장이면 밀리기 시작하고, 병목은 AI 추론(CPU 1장 약 0.46초)이다 (서비스 기본 모델 `exp050`) | [docs/10 2-4](docs/10_시스템모니터링및최적화보고서.md) |
+| **이상 감지** | AI 서버를 끈 지 1분 36초 뒤 검사 실패율 알림이 울렸다. 알림은 Grafana 에서 Discord 로 보낸다 | [docs/10 2-4](docs/10_시스템모니터링및최적화보고서.md) |
+| **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
+
+**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, 실물 장비(Jetson · 컨베이어)는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
+
+| Class 별 Test 점수 | 초당 3장일 때 Grafana 대시보드 |
+| :---: | :---: |
+| ![Class 별 Test 점수와 작은 나뭇가지 비율](docs/images/foreign_object_summary.png) | ![초당 3장 부하의 Grafana 대시보드](docs/images/12-5_S3_dashboard.png) |
+
+---
+
 ## 1. 프로젝트 소개 및 개발 목적
 
 제조 라인에서 촬영된 배추(조각김치) 이미지의 이물을 YOLO 객체검출 AI 모델로 탐지하고, Django + DRF 백엔드가 업무 판정 규칙(`OK` / `NG` / `UNKNOWN`)을 적용해 운영 DB에 저장하며, Lakehouse(`Bronze → Silver → Gold Data Mart`) 집계를 통해 **교대별(주간·야간·교대 외) 품질 대시보드·인수인계 보고서·판정 검토**를 제공하는 End-to-End AI 서빙 웹 시스템입니다.
@@ -59,7 +76,7 @@ group_3/
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
-│   ├── 00_전체연결가이드.md ~ 14_스마트팩토리운영시나리오.md
+│   ├── 00_전체연결가이드.md ~ 15_이물검출성능정리.md
 │   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
 │   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
@@ -74,7 +91,7 @@ group_3/
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │       └── static/kimchi/               # css/common.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
-│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 조합 ens_v8 + OpenCV)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
 │   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
@@ -148,7 +165,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v10_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 `python manage.py migrate` 로 `0005_register_ens_v8` 을 적용한다. 관리자 화면에서 `ens_v8` 을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 는 `exp050` · `ens_v8` 만 등록하므로 관리자 화면(`/admin/kimchi/aimodel/`)에서 `yolo11s_cabbage` · `ens_v10_2` 를 추가한다. 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 기본값은 그대로 `exp050` 이다. Docker Compose 는 CPU 추론이고 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
