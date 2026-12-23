@@ -14,6 +14,8 @@
 
 공식 데이터는 `kimchi_v5`, 최종 실행은 `exp050`입니다. 갈변의 Test Recall은 0이며, 정상 김치에서의 오검출률은 아직 검증하지 못했습니다.
 
+이후 `kimchi_v10` 으로 개선한 모델의 이물 5종 성능과 한계는 [이물 검출 성능 정리](../../docs/15_이물검출성능정리.md)에 있습니다.
+
 [모델 선택 근거](reports/final_model_selection.md) · [최종 Test 결과](reports/05_final/final_metrics.csv) · [상세 한계](docs/project/handoff/subject14_handoff.md)
 
 ## 빠른 시작

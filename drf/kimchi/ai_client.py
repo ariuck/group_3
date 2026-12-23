@@ -1,4 +1,5 @@
 """FastAPI AI 추론 서버 내부 HTTP 호출 클라이언트 (표준 라이브러리 urllib 사용)."""
+import http.client
 import json
 import logging
 import time
@@ -8,16 +9,36 @@ import uuid
 
 from django.conf import settings
 
-from .pipeline_log import log_event
+from .experiment import experiment_headers
+from .pipeline_log import log_event, ms_since
 
 logger = logging.getLogger("kimchi.ai_client")
 
 
+def _log_fastapi_error(job_id, code, t0, level=logging.WARNING, exc_info=False, **fields):
+    """FastAPI 호출 실패를 event=fastapi.error 한 줄로 남긴다.
+
+    code 는 Job 에 저장되는 error_code 와 같은 값이라, 로그와 DB(검사 이력)를 같은 이름으로 찾을 수 있다.
+    서버가 돌려준 detail 은 한 줄 · 200자로 줄여 key=value 형식이 깨지지 않게 한다.
+    """
+    for key, value in fields.items():
+        if isinstance(value, str):
+            fields[key] = " ".join(value.split())[:200]
+    log_event(logger, "fastapi.error", level, exc_info=exc_info, job_id=job_id, code=code,
+              ai_http_ms=ms_since(t0), **fields)
+
+
 class AIServerError(Exception):
-    def __init__(self, code: str, message: str):
+    """retryable: 서버가 꺼졌거나 준비 중이라 잠시 뒤 다시 보내면 될 오류 (Worker 의 자동 재시도 대상).
+
+    시간 초과는 넣지 않는다. 서버가 밀려서 나는 오류라 다시 보내면 더 밀린다.
+    """
+
+    def __init__(self, code: str, message: str, retryable: bool = False):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retryable = retryable
 
 
 VALID_CLASS_IDS = range(0, 7)   # 학습 클래스 0~6 (DetectionClass 와 동일)
@@ -86,6 +107,7 @@ def call_fastapi_predict(
     filename: str = "image.jpg",
     content_type: str = "image/jpeg",
     job_id: str = "",
+    experiment: dict | None = None,
 ):
     """FastAPI POST /predict 를 동기 호출하여 (detections, details, ai_http_ms, model_ref)를 반환한다."""
     base_url = getattr(settings, "AI_SERVER_URL", "http://127.0.0.1:8001").rstrip("/")
@@ -98,7 +120,11 @@ def call_fastapi_predict(
         data=body,
         method="POST",
         # FastAPI 로그에도 같은 job_id 가 찍히도록 헤더로 넘긴다 (추론 결과에는 영향 없음)
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-Job-ID": str(job_id)},
+        headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "X-Job-ID": str(job_id),
+            **experiment_headers(experiment),
+        },
     )
 
     log_event(logger, "fastapi.request", job_id=job_id, url=url, bytes=len(file_bytes))
@@ -120,22 +146,25 @@ def call_fastapi_predict(
             code = "AI_MODEL_NOT_READY"
         else:
             code = "AI_SERVER_ERROR"
-        logger.warning("FastAPI HTTP 오류: job_id=%s status=%d detail=%s", job_id, exc.code, detail)
-        raise AIServerError(code, f"FastAPI HTTP {exc.code}: {detail}")
+        _log_fastapi_error(job_id, code, t0, http_status=exc.code, detail=detail)
+        raise AIServerError(code, f"FastAPI HTTP {exc.code}: {detail}", retryable=exc.code == 503)
     except TimeoutError:
-        logger.warning("FastAPI 타임아웃: job_id=%s timeout=%ss", job_id, timeout)
+        _log_fastapi_error(job_id, "AI_TIMEOUT", t0, timeout_s=timeout)
         raise AIServerError("AI_TIMEOUT", f"FastAPI 응답 시간 초과 ({timeout}s)")
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, TimeoutError):
-            logger.warning("FastAPI 타임아웃: job_id=%s timeout=%ss", job_id, timeout)
+            _log_fastapi_error(job_id, "AI_TIMEOUT", t0, timeout_s=timeout)
             raise AIServerError("AI_TIMEOUT", f"FastAPI 응답 시간 초과 ({timeout}s)")
-        logger.warning("FastAPI 연결 실패: job_id=%s reason=%s", job_id, exc.reason)
-        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 실패: {exc.reason}")
+        _log_fastapi_error(job_id, "AI_SERVER_UNAVAILABLE", t0, reason=str(exc.reason))
+        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 실패: {exc.reason}", retryable=True)
+    except (ConnectionError, http.client.IncompleteRead) as exc:   # 추론 도중 서버가 꺼져 응답이 끊김
+        _log_fastapi_error(job_id, "AI_SERVER_UNAVAILABLE", t0, reason=str(exc))
+        raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 끊김: {exc}", retryable=True)
     except ValueError as exc:   # JSON 이 아닌 응답 (JSONDecodeError · UnicodeDecodeError)
-        logger.warning("FastAPI 응답 형식 오류: job_id=%s error=%s", job_id, exc)
+        _log_fastapi_error(job_id, "AI_BAD_RESPONSE", t0, detail=str(exc))
         raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아닙니다: {exc}")
     except Exception as exc:
-        logger.exception("FastAPI 호출 중 예외: job_id=%s", job_id)
+        _log_fastapi_error(job_id, "AI_SERVER_ERROR", t0, logging.ERROR, exc_info=True, detail=f"{type(exc).__name__}: {exc}")
         raise AIServerError("AI_SERVER_ERROR", f"FastAPI 호출 오류: {exc}")
 
     ai_http_ms = round((time.perf_counter() - t0) * 1000.0, 1)

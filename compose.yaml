@@ -49,7 +49,7 @@ services:
     image: kimchi-ai:1.0
     command: uvicorn main:app --host 0.0.0.0 --port 8001
     ports:
-      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:${AI_HOST_PORT:-8001}:8001"
     environment:
       AI_WEIGHT_PATH: /app/models/best.pt
       AI_MODEL_KEY: ${AI_MODEL_KEY:-yolo11s_cabbage}
@@ -77,7 +77,7 @@ services:
     image: kimchi-backend:1.0
     command: python manage.py runserver --insecure 0.0.0.0:8000
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${DJANGO_HOST_PORT:-8000}:8000"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kimchi_db}
       POSTGRES_USER: ${POSTGRES_USER:-kimchi_user}
@@ -105,6 +105,9 @@ services:
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
       EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@localhost}
+      # 개발 서버는 HTTP 연결마다 스레드를 만든다. 닫히지 않고 남은 HTTP 연결이 DB 연결까지 쥐고 있어
+      # 요청이 몰리면 PostgreSQL 100개를 다 써 500 이 났다. 요청이 끝나면 바로 돌려준다 (Worker 는 60초 재사용 유지)
+      POSTGRES_CONN_MAX_AGE: ${POSTGRES_CONN_MAX_AGE:-0}
     volumes:
       # Django 가 저장한 검사 이미지를 Worker 가 읽을 수 있도록 공용 볼륨 사용
       - media_data:/app/media

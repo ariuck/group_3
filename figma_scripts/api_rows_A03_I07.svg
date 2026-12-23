@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2181.4" height="268.4" viewBox="0 0 2181.4 268.4">
+<rect id="A-03 행" x="0.0" y="0.0" width="2181.4" height="94.2" rx="0" fill="#FFFFFF"/>
+<text x="7.4" y="20.9" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">A-03</text>
+<text x="69.4" y="20.4" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#1F2328">토큰 재발급</text>
+<rect x="220.6" y="8.7" width="54.5" height="21.1" rx="4" fill="#F3F4F6"/>
+<text x="247.8" y="22.6" font-family="Roboto Mono" font-size="12" font-weight="700" fill="#1F2328" text-anchor="middle">POST</text>
+<text x="289.9" y="21.4" font-family="Roboto Mono" font-size="13" fill="#1F2328">/api/v1/auth/token/refresh/</text>
+<text x="637.0" y="21.4" font-family="Roboto Mono" font-size="13" fill="#4B5563">F-002</text>
+<text x="713.9" y="21.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">공통 (api.js)</text>
+<text x="837.8" y="21.6" font-family="Roboto Mono" font-size="12" fill="#4B5563">api_views.py · SafeTokenRefreshView.post</text>
+<text x="1160.1" y="21.6" font-family="Noto Sans KR" font-size="12" fill="#4B5563">R: User (활성 · 반려 확인)</text>
+<text x="1160.1" y="38.9" font-family="Noto Sans KR" font-size="12" fill="#4B5563">R: token_blacklist</text>
+<rect x="1395.6" y="7.5" width="47.1" height="22.3" rx="4" fill="#F3F4F6"/>
+<text x="1419.1" y="21.6" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">공개</text>
+<text x="1474.9" y="21.4" font-family="Noto Sans KR" font-size="13" fill="#4B5563">refresh → 200 access (Access 30분 · Refresh 12시간)</text>
+<text x="1474.9" y="41.2" font-family="Noto Sans KR" font-size="13" fill="#4B5563">401 token_not_valid: 만료 · 위조 · 로그아웃(블랙리스트) · 비활성 · 반려</text>
+<rect x="66.9" y="52.1" width="2104.5" height="29.7" rx="4" fill="#F9FAFB"/>
+<text x="79.3" y="69.1" font-family="Roboto Mono" font-size="12" fill="#6B7280">응답 200 {"access": "&lt;새 JWT&gt;"}   · api.js: 업무 API 가 401 이면 한 번만 재발급 → 같은 요청 다시 보냄, 실패하면 /login/?expired=1</text>
+<line x1="0" y1="94.2" x2="2181.4" y2="94.2" stroke="#E5E7EB" stroke-width="1"/>
+<rect id="I-07 행" x="0.0" y="174.2" width="2181.4" height="94.2" rx="0" fill="#FFFFFF"/>
+<text x="7.4" y="195.1" font-family="Roboto Mono" font-size="13" font-weight="700" fill="#2563EB">I-07</text>
+<text x="69.4" y="194.6" font-family="Noto Sans KR" font-size="13" font-weight="700" fill="#1F2328">검사 사진 조회</text>
+<rect x="220.6" y="182.9" width="54.5" height="21.1" rx="4" fill="#F3F4F6"/>
+<text x="247.8" y="196.8" font-family="Roboto Mono" font-size="12" font-weight="700" fill="#1F2328" text-anchor="middle">GET</text>
+<text x="289.9" y="195.6" font-family="Roboto Mono" font-size="13" fill="#1F2328">/api/v1/events/{event_id}/image/</text>
+<text x="637.0" y="195.6" font-family="Roboto Mono" font-size="13" fill="#4B5563">F-003</text>
+<text x="713.9" y="195.3" font-family="Noto Sans KR" font-size="12" fill="#4B5563">SCR-03</text>
+<text x="837.8" y="195.8" font-family="Roboto Mono" font-size="12" fill="#4B5563">api_views.py · EventImageView.get</text>
+<text x="1160.1" y="195.8" font-family="Noto Sans KR" font-size="12" fill="#4B5563">R: InferenceEvent · InspectionJob</text>
+<text x="1160.1" y="213.1" font-family="Noto Sans KR" font-size="12" fill="#4B5563">(input_ref 사진 파일)</text>
+<rect x="1395.6" y="181.7" width="60.7" height="22.3" rx="4" fill="#DBEAFE"/>
+<text x="1425.9" y="195.8" font-family="Noto Sans KR" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">작업자</text>
+<text x="1474.9" y="195.6" font-family="Noto Sans KR" font-size="13" fill="#4B5563">→ 200 사진 원본 바이트 (image/jpeg · png · webp · bmp, no-store)</text>
+<text x="1474.9" y="215.4" font-family="Noto Sans KR" font-size="13" fill="#4B5563">403 NOT_ASSIGNED_LINE · 404 IMAGE_NOT_FOUND</text>
+<rect x="66.9" y="226.3" width="2104.5" height="29.7" rx="4" fill="#F9FAFB"/>
+<text x="79.3" y="243.3" font-family="Roboto Mono" font-size="12" fill="#6B7280">응답 404 {"code": "IMAGE_NOT_FOUND", "message": "저장된 검사 사진이 없습니다."}   · 200 은 JSON 이 아닌 사진 바이트 — SCR-03 캔버스에 BBox 와 함께 표시</text>
+<line x1="0" y1="268.4" x2="2181.4" y2="268.4" stroke="#E5E7EB" stroke-width="1"/>
+</svg>

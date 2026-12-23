@@ -1,4 +1,4 @@
-"""학습 없이 모델을 합치는 두 방법: 가중치 평균(모델 1개로 합치기)과 WBF(여러 모델의 박스 합치기).
+"""학습 없이 모델을 합치는 방법: 가중치 평균(모델 1개로 합치기) · WBF(여러 모델의 박스 합치기) · 뒤집기(한 모델이 사진을 네 방향으로 보기).
 
 가중치 평균은 같은 Weight 에서 이어 학습한 모델끼리만 된다. 시작점이 다르면 (seed 가 다른 모델 등)
 평균한 모델이 망가지므로 (Val mAP50-95 0.05 수준) 학습 기록의 시작 Weight 를 비교해 막는다.
@@ -43,6 +43,24 @@ def average_weights(paths: Sequence, out) -> Path:
     base.update(model=model.half(), ema=None, averaged_from=[p.stem for p in paths])
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.save(base, out)
+    return out
+
+
+FLIPS = {"none": (), "h": (3,), "v": (2,), "hv": (2, 3)}  # 이름 → 뒤집을 축 (NCHW). 크기는 바꾸지 않는다 (축소하면 작은 갈변을 놓친다)
+
+
+def flip_images(img: torch.Tensor, flip: str) -> torch.Tensor:
+    """NCHW 사진 묶음을 좌우(h) · 상하(v) · 둘 다(hv) 뒤집는다"""
+    return torch.flip(img, FLIPS[flip]) if FLIPS[flip] else img
+
+
+def unflip_boxes(boxes, flip: str, height: int, width: int):
+    """뒤집은 사진에서 나온 xyxy 박스를 원래 방향 좌표로 되돌린다 (numpy · torch 모두)"""
+    out = boxes.clone() if isinstance(boxes, torch.Tensor) else np.array(boxes, copy=True)
+    if 3 in FLIPS[flip]:
+        out[:, 0], out[:, 2] = width - boxes[:, 2], width - boxes[:, 0]
+    if 2 in FLIPS[flip]:
+        out[:, 1], out[:, 3] = height - boxes[:, 3], height - boxes[:, 1]
     return out
 
 

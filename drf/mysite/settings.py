@@ -122,6 +122,8 @@ AI_SERVER_URL = os.environ.get('AI_SERVER_URL', 'http://127.0.0.1:8001')
 AI_SERVER_TIMEOUT = float(os.environ.get('AI_SERVER_TIMEOUT', '10.0'))
 # 요청 본문으로 검출 결과를 직접 넣는 시뮬레이터 입력 허용 여부 (테스트 전용, 운영 기본값 False)
 AI_ALLOW_MANUAL_DETECTIONS = os.environ.get('AI_ALLOW_MANUAL_DETECTIONS', '0') == '1'
+# 모니터링 실험용 요청별 지연 · 강제 오류 허용 여부 (운영 기본값 False, kimchi/experiment.py)
+AI_ALLOW_EXPERIMENT_OPTIONS = os.environ.get('AI_ALLOW_EXPERIMENT_OPTIONS', '0') == '1'
 
 # manage.py test 실행 여부 (테스트에서는 Celery 작업을 큐 없이 바로 실행하고, 로그를 줄인다)
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
@@ -132,6 +134,8 @@ TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 INSPECTION_ASYNC = os.environ.get('INSPECTION_ASYNC', '1') == '1'
 
 # Celery: 브로커 = Redis. 작업 상태 · 결과는 PostgreSQL(InspectionJob)에 저장하므로 결과 백엔드는 쓰지 않는다.
+# AI 서버에 연결하지 못한 검사를 다시 시도하기까지 기다리는 시간(초). 모두 실패하면 FAILED (합계 195초 — AI 서버가 3분쯤 꺼져도 검사를 잃지 않는다)
+AI_RETRY_DELAYS = (5, 10, 20, 40, 60, 60)
 CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_SERIALIZER = 'json'

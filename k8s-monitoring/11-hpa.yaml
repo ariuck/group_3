@@ -1,0 +1,24 @@
+# (심화) AI Pod 자동 확장. 기본 배포에는 넣지 않고 실험 K8S-H 때만 적용한다 (metrics-server 필요).
+# Pod 1개의 CPU 요청량은 3코어(05-ai.yaml)다. 평균 사용량이 그 70%(2.1코어)를 넘으면 2개까지 늘린다.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-server
+  namespace: kimchi
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ai-server
+  minReplicas: 1
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60   # 잠깐 한가해졌다고 바로 줄이지 않는다

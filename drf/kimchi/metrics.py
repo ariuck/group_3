@@ -16,6 +16,9 @@ FINISHED = Counter(
     ["outcome"],
 )
 
+# AI 서버에 연결하지 못해 다시 시도한 횟수. 재시도 중인 검사는 아직 실패가 아니라 M02 에 잡히지 않으므로 따로 센다
+RETRIED = Counter("lab_worker_ai_retries_total", "Inspection retries caused by an unavailable AI server")
+
 # M04 · M06. 구간별 소요시간 (queue_wait / end_to_end)
 STAGE = Histogram(
     "lab_stage_duration_seconds",
@@ -38,7 +41,14 @@ class HttpMetricsMiddleware:
         return response
 
 
+# 알림 · 패널이 rate() 로 보는 상태는 0 으로 미리 만들어 둔다.
+# 카운터가 첫 요청 때 1 로 처음 생기면 Prometheus 는 그 첫 증가를 rate() 에 넣지 못한다
+# (예: Redis 장애로 처음 생긴 503 이 검사 실패율 알림에 잡히지 않음).
+PRECREATED_INSPECTION_STATUSES = ("202", "503")
+
+
 def metrics_view(request):
     """Django /metrics 엔드포인트."""
-    HTTP_COUNT.labels("/api/v1/inspections/", "POST", "202")
+    for status_code in PRECREATED_INSPECTION_STATUSES:
+        HTTP_COUNT.labels("/api/v1/inspections/", "POST", status_code)
     return HttpResponse(generate_latest(), content_type=CONTENT_TYPE_LATEST)

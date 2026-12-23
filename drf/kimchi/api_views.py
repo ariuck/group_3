@@ -35,6 +35,7 @@ from .models import (
     InspectionJob,
     User,
 )
+from .experiment import ExperimentOptionError, read_experiment_options
 from .pagination import StandardPagination
 from .permissions import IsAdminStaff, accessible_device_ids, error_response, has_device_access
 from .serializers import (
@@ -305,6 +306,10 @@ class InspectionCreateView(APIView):
                     "검사 사진은 20MB 이하만 가능합니다.",
                     status.HTTP_400_BAD_REQUEST,
                 )
+            try:
+                experiment = read_experiment_options(request.headers)
+            except ExperimentOptionError as exc:
+                return error_response(exc.code, exc.message, status.HTTP_400_BAD_REQUEST)
             run_async = settings.INSPECTION_ASYNC
             request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
             log_event(logger, "inspection.received", request_id=request_id, user_id=request.user.id,
@@ -322,7 +327,7 @@ class InspectionCreateView(APIView):
             log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
 
             if run_async:
-                if not enqueue_inspection_job(job):
+                if not enqueue_inspection_job(job, experiment=experiment):
                     log_event(logger, "inspection.rejected", logging.ERROR, job_id=job.id, http_status=503,
                               response_ms=ms_since(t0))
                     return Response(
@@ -354,6 +359,7 @@ class InspectionCreateView(APIView):
                 image_bytes=image_bytes,
                 image_filename=uploaded.name,
                 image_content_type=getattr(uploaded, "content_type", None),
+                experiment=experiment,
             )
         elif manual_allowed:
             # 테스트·시뮬레이터 전용: 요청 본문의 검출 결과로 판정 (AI_ALLOW_MANUAL_DETECTIONS=True 일 때만)

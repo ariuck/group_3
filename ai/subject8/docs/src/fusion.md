@@ -10,12 +10,13 @@
 |---|---|
 | `average_weights(paths, out)` | 같은 Weight 에서 이어 학습한 모델들의 가중치를 평균해 모델 1개로 저장. 재료 이름은 파일 안 `averaged_from` 에 남긴다 |
 | `weighted_box_fusion(preds, iou=0.7, max_det=300)` | 모델별 `(박스, 신뢰도, Class)` → 같은 Class 의 겹친 박스를 신뢰도로 가중 평균 |
+| `FLIPS` · `flip_images(img, flip)` · `unflip_boxes(boxes, flip, h, w)` | 네 방향 뒤집기(`none` · `h` · `v` · `hv`)와 예측 박스 되돌리기 (입력은 바꾸지 않는다) |
 | `start_weight(ckpt)` | 학습을 시작한 Weight 이름 (PC 마다 폴더가 달라 이름만 비교) |
 
 ## 의존성
 
 - **사용하는 것**: `numpy`, `torch`
-- **사용하는 곳**: [`scripts/29_fuse_models_v6`](../scripts/29_fuse_models_v6.md), [`tests/test_fusion`](../tests/test_fusion.md)
+- **사용하는 곳**: [`scripts/29_fuse_models_v6`](../scripts/29_fuse_models_v6.md), [`src/ensemble`](ensemble.md), [`tests/test_fusion`](../tests/test_fusion.md)
 
 ## 주의사항
 

@@ -1,0 +1,12 @@
+# AI 서버를 GPU 로 실행하는 선택 설정 (NVIDIA GPU 가 있는 PC 전용). 이미지는 CPU 와 같은 kimchi-ai:1.0 이다.
+# .env 에 아래 한 줄을 넣으면 평소처럼 docker compose up -d 만 해도 GPU 로 켜진다. GPU 가 없는 PC 에서 넣으면 AI 서버가 켜지지 않는다.
+#   COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml
+services:
+  ai-server:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

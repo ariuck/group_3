@@ -12,3 +12,4 @@ python -m unittest discover -s tests -p 'test_fusion.py' -v
 
 - 평균값 · 반정밀도 저장 · 재료 기록, 시작 Weight 가 다를 때 · COCO 시작 · 구조가 다를 때 · 덮어쓰기 거부
 - 겹친 박스의 가중 평균, 일부 모델만 찾은 박스의 신뢰도, 다른 Class 유지, 빈 예측, 최대 박스 수
+- 뒤집은 사진의 박스를 되돌리면 원래 자리 (numpy · torch), 입력을 바꾸지 않음

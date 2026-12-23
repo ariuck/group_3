@@ -1,0 +1,38 @@
+# 일반 설정 (compose.yaml 의 environment 에 해당).
+# 비밀번호 · 키는 여기에 적지 않는다. scripts/start_k8s.sh 가 .env 에서 읽어 아래 Secret 을 만든다.
+#   kimchi-secret   : POSTGRES_PASSWORD · DJANGO_SECRET_KEY · JWT_SIGNING_KEY
+#   postgres-secret : POSTGRES_PASSWORD(DB 관리자) · APP_DB_PASSWORD(업무용 계정)
+#   grafana-secret  : GRAFANA_ADMIN_PASSWORD
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kimchi-config
+  namespace: kimchi
+data:
+  # 접속 주소 = 각 Service 이름 (Compose 서비스명과 같다)
+  POSTGRES_DB: kimchi_db
+  POSTGRES_USER: kimchi_user
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  REDIS_URL: redis://redis:6379/0
+  AI_SERVER_URL: http://ai-server:8001
+  AI_SERVER_TIMEOUT: "30.0"
+  INSPECTION_ASYNC: "1"
+  CELERY_CONCURRENCY: "4"
+  DJANGO_DEBUG: "0"
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,django
+  LOGIN_RATE: 10/min
+  # HTTPS 없이 포트포워딩(localhost)으로만 쓰는 구성이라 꺼 둔다
+  DJANGO_SECURE_SSL_REDIRECT: "0"
+  DJANGO_SECURE_HSTS_SECONDS: "0"
+  DJANGO_SESSION_COOKIE_SECURE: "0"
+  DJANGO_CSRF_COOKIE_SECURE: "0"
+  # AI 서버 (exp050, 이미지 안 가중치)
+  AI_WEIGHT_PATH: /app/models/best.pt
+  AI_MODEL_KEY: yolo11s_cabbage
+  AI_MODEL_VERSION: exp050
+  AI_CONF: "0.25"
+  AI_IMGSZ: "2240"
+  AI_SIMULATE_DELAY_SECONDS: "0"
+  # 부하 테스트의 지연 · 강제 오류 허용 (실험할 때만 1)
+  AI_ALLOW_EXPERIMENT_OPTIONS: "0"
