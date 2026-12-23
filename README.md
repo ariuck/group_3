@@ -10,8 +10,8 @@
 | 구분 | 결과 (실측) | 근거 |
 | --- | --- | --- |
 | **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v10_2`). 갈변까지 넣은 6종 공식 점수는 68.7% → **73.7%** | [docs/15](docs/15_이물검출성능정리.md) |
-| **처리 속도** | 초당 2장까지 평균 0.6초 안에 결과가 나온다. 초당 3장이면 밀리기 시작하고, 병목은 AI 추론(CPU 1장 약 0.46초)이다 (서비스 기본 모델 `exp050`) | [docs/10 2-4](docs/10_시스템모니터링및최적화보고서.md) |
-| **이상 감지** | AI 서버를 끈 지 1분 36초 뒤 검사 실패율 알림이 울렸다. 알림은 Grafana 에서 Discord 로 보낸다 | [docs/10 2-4](docs/10_시스템모니터링및최적화보고서.md) |
+| **처리 속도** | 라인 3개(초당 3장)에서 평균 완료시간 31.8초 → **0.22초**, 처리 한계 초당 약 2.2장 → **약 17장** (AI 추론을 CPU 에서 GPU 로, 모델은 같은 `exp050`). GPU 가 없으면 초당 2장까지다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
+| **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
 
 **아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, 실물 장비(Jetson · 컨베이어)는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
@@ -74,6 +74,7 @@ group_3/
 ├── README.md
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker (5개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
+├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
 │   ├── 00_전체연결가이드.md ~ 15_이물검출성능정리.md
@@ -167,7 +168,7 @@ cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml 
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v10_2` 이면 켜진 것이다.
 - 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 는 `exp050` · `ens_v8` 만 등록하므로 관리자 화면(`/admin/kimchi/aimodel/`)에서 `yolo11s_cabbage` · `ens_v10_2` 를 추가한다. 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
-- 기본값은 그대로 `exp050` 이다. Docker Compose 는 CPU 추론이고 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
+- 기본값은 그대로 `exp050` 이다. Docker Compose 는 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
 ```bash
@@ -223,6 +224,7 @@ docker compose -f compose.yaml exec django python manage.py migrate    # 최초 
 docker compose -f compose.yaml exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
 ```
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
+- **GPU 추론 (NVIDIA GPU 가 있을 때, 약 10배 빠름)**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml` 을 넣으면 `docker compose up -d` 만으로 AI 서버가 GPU 로 켜집니다 (Windows 터미널에서 실행하면 `:` 대신 `;`). 확인: `docker compose exec ai-server python -c "import torch; print(torch.cuda.is_available())"` 가 `True`. `-f` 로 파일을 직접 지정하면 이 설정은 무시됩니다.
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 

@@ -16,6 +16,9 @@ FINISHED = Counter(
     ["outcome"],
 )
 
+# AI 서버에 연결하지 못해 다시 시도한 횟수. 재시도 중인 검사는 아직 실패가 아니라 M02 에 잡히지 않으므로 따로 센다
+RETRIED = Counter("lab_worker_ai_retries_total", "Inspection retries caused by an unavailable AI server")
+
 # M04 · M06. 구간별 소요시간 (queue_wait / end_to_end)
 STAGE = Histogram(
     "lab_stage_duration_seconds",
