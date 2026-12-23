@@ -49,7 +49,7 @@ def _is_number(value):
 
 
 def validate_predict_response(data):
-    """FastAPI /predict 응답이 04_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
+    """FastAPI /predict 응답이 03_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
 
     잘못된 값이 판정·DB 저장까지 내려가 500 오류나 RUNNING 상태로 멈추는 것을 막는다.
     반환: (detections, details, model_ref) — model_ref 는 {"model_key", "model_version"}: 실제로 추론한 모델.

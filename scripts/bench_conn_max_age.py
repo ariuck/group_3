@@ -6,7 +6,7 @@ request_finished 시그널(close_old_connections)이 실제로 발생하도록 D
   for v in 0 60; do docker run --rm --network group_3_default --env-file /tmp/bench.env -e POSTGRES_CONN_MAX_AGE=$v \
     -v "$PWD/drf:/app:ro" -v "$PWD/scripts/bench_conn_max_age.py:/bench.py:ro" -w /app kimchi-backend:1.0 python /bench.py; done
   rm /tmp/bench.env   # DB 비밀번호가 들어 있으므로 바로 지운다
-결과 기록: docs/10 5장.
+결과 기록: docs/08 5장.
 """
 import io
 import os

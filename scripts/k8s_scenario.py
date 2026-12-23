@@ -14,7 +14,7 @@
 
 준비: ./scripts/start_k8s.sh 로 배포를 끝내고 관리자 계정을 만든다. 계정은 KIMCHI_USER · KIMCHI_PASSWORD 환경변수로
 주거나 실행할 때 입력한다. 끝나면(중간에 멈춰도) Worker 1 · AI 1 · HPA 없음으로 되돌린다.
-결과는 PASS / FAIL 로 표시한다. K2 · K3 은 1회 비교라 참고용이며, 3회 평균은 docs/12 6-5 에 있다.
+결과는 PASS / FAIL 로 표시한다. K2 · K3 은 1회 비교라 참고용이며, 3회 평균은 docs/10 6-5 에 있다.
 """
 import argparse
 import getpass
@@ -269,7 +269,7 @@ def k6():
 
 
 def k7():
-    """라인 3개(초당 3건)를 500건 넣는다. 기준은 docs/10 2-4 의 '감당 가능'과 같다: 큐 0 근처, 평균 3초 이하, 실패 0건."""
+    """라인 3개(초당 3건)를 500건 넣는다. 기준은 docs/08 2-4 의 '감당 가능'과 같다: 큐 0 근처, 평균 3초 이하, 실패 0건."""
     send(8, 4)
     e2e, infer = stage("worker", "end_to_end"), stage("ai-server", "ai_pipeline")
     t0 = time.monotonic()

@@ -5,7 +5,7 @@
 - Worker 중지: Job 은 PENDING 으로 남고, Worker 가 다시 실행하면 처리된다
 - 같은 Task 가 두 번 실행돼도 결과 · 검출 상세는 한 번만 저장된다
 - 로그: 같은 job_id 로 View → Task → FastAPI 호출 → 저장까지 이어진다
-실제 Redis · Worker · FastAPI 를 켠 검증은 docs/06 1-5 에 남긴다.
+실제 Redis · Worker · FastAPI 를 켠 검증은 docs/05 1-5 에 남긴다.
 """
 import http.client
 import shutil

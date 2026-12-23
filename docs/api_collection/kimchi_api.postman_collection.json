@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "김치워리어 API v1",
-    "description": "배추 이물검출 AI 서빙 — Django DRF REST API (docs/04_API명세서.md 기준 업무 API 28개: A · L · I · H · R · D).\n\nPostman · Insomnia 공용 (Postman Collection v2.1). 사용법은 docs/api_collection/README.md.\n\n1) 컬렉션 변수 username · password 입력 → 2) `A-02 로그인` 실행 → 토큰 자동 저장 → 나머지 요청 실행.",
+    "description": "배추 이물검출 AI 서빙 — Django DRF REST API (docs/03_API명세서.md 기준 업무 API 28개: A · L · I · H · R · D).\n\nPostman · Insomnia 공용 (Postman Collection v2.1). 사용법은 docs/api_collection/README.md.\n\n1) 컬렉션 변수 username · password 입력 → 2) `A-02 로그인` 실행 → 토큰 자동 저장 → 나머지 요청 실행.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
       "name": "00 시연 흐름 (로그인 → 검사 → 결과 → 대시보드)",
-      "description": "docs/12 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.",
+      "description": "docs/10 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.",
       "item": [
         {
           "name": "1. 로그인 (A-02)",

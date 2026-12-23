@@ -354,12 +354,12 @@ curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}' http://1
 | 같은 사진 → 같은 검출 수 | ✅ 일치 |
 
 - ② AI 서버가 돌려준 검출 7개와 ⑥ Django 가 저장한 검출 7개는 `class_id` · `confidence` · `bbox` 가 **값까지 같다** — AI JSON 이 바뀌지 않고 DB 까지 그대로 넘어갔다.
-- ⑥ 의 `decision: "NG"` 는 **오류가 아니라 판정 결과**다 (이 사진에는 나뭇잎·종이 · 플라스틱 · 나뭇가지가 섞여 있음). 통신 오류는 `FAILED` (Job) 와 `AI_SERVER_UNAVAILABLE` · `AI_TIMEOUT` · `AI_BAD_RESPONSE` 코드로 따로 기록되며 NG/OK 로 저장되지 않는다 (`docs/06` 1-2).
+- ⑥ 의 `decision: "NG"` 는 **오류가 아니라 판정 결과**다 (이 사진에는 나뭇잎·종이 · 플라스틱 · 나뭇가지가 섞여 있음). 통신 오류는 `FAILED` (Job) 와 `AI_SERVER_UNAVAILABLE` · `AI_TIMEOUT` · `AI_BAD_RESPONSE` 코드로 따로 기록되며 NG/OK 로 저장되지 않는다 (`docs/05` 1-2).
 - 다시 실행: 컬렉션 `00 시연 흐름` · `E Edge AI 서버` 폴더, 또는 이 문서의 curl 명령 (토큰은 A-02 응답의 `access`).
 
 ## Insomnia 화면 (같은 흐름, 2026-12-15 14:37~14:41)
 
-같은 사진을 Insomnia 컬렉션으로 실행한 화면은 [`docs/06` 1-7](../../06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15) 에 모았다.
+같은 사진을 Insomnia 컬렉션으로 실행한 화면은 [`docs/05` 1-7](../../05_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15) 에 모았다.
 
 - F-02 `GET :8001/health` → `200 OK`, `model_ready: true` · `exp050`, Tests 2/2 — [`01_f02_health.png`](../images/01_f02_health.png)
 - F-01 `POST :8001/predict` (배추 사진) → `200 OK` 1.75s, `detections` 7개 JSON, Tests 3/3 — [`02_f01_predict_json.png`](../images/02_f01_predict_json.png)

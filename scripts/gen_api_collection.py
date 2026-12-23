@@ -290,7 +290,7 @@ collection = {
     "info": {
         "name": "김치워리어 API v1",
         "description": (
-            "배추 이물검출 AI 서빙 — Django DRF REST API (docs/04_API명세서.md 기준 업무 API 28개: A · L · I · H · R · D).\n\n"
+            "배추 이물검출 AI 서빙 — Django DRF REST API (docs/03_API명세서.md 기준 업무 API 28개: A · L · I · H · R · D).\n\n"
             "Postman · Insomnia 공용 (Postman Collection v2.1). 사용법은 docs/api_collection/README.md.\n\n"
             "1) 컬렉션 변수 username · password 입력 → 2) `A-02 로그인` 실행 → 토큰 자동 저장 → 나머지 요청 실행."
         ),
@@ -298,7 +298,7 @@ collection = {
     },
     "item": [
         folder("00 시연 흐름 (로그인 → 검사 → 결과 → 대시보드)",
-               "docs/12 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.", flow_items),
+               "docs/10 4절 E2E 검증과 같은 순서. 위에서부터 차례로 실행.", flow_items),
         folder("A 인증 (JWT)", "A-01 · A-02 · A-03 은 공개, 나머지는 Bearer 토큰.", auth_items),
         folder("L 라인 제어", "", line_items),
         folder("I 검사", "", inspect_items),

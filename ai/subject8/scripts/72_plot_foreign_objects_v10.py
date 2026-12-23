@@ -1,4 +1,4 @@
-"""이물 검출 정리 문서(docs/15)의 그래프. 저장한 채점표와 라벨만 읽는다 (모델 실행 없음).
+"""이물 검출 정리 문서(docs/reference/이물검출성능정리)의 그래프. 저장한 채점표와 라벨만 읽는다 (모델 실행 없음).
 
     .venv/bin/python scripts/72_plot_foreign_objects_v10.py   → docs/images/foreign_object_summary.png
 """

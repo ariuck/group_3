@@ -1,8 +1,8 @@
-# 11. Edge AI 및 장비 연동 보고서
+# 09. Edge AI 및 장비 연동 보고서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
 > **현재 상태:** 소프트웨어 아키텍처 · 통신 인터페이스 설계 완료 / 실물 하드웨어(Jetson · Raspberry Pi · 컨베이어 벨트) 연동 측정은 **`⏳ 예정`**  
-> **작성 원칙 ([07_공통개발규약.md](07_공통개발규약.md)):** 실제 실행·측정하지 않은 항목은 완료로 표기하지 않고 `⏳ 예정`으로 구분합니다.
+> **작성 원칙 ([공통개발규약.md](reference/공통개발규약.md)):** 실제 실행·측정하지 않은 항목은 완료로 표기하지 않고 `⏳ 예정`으로 구분합니다.
 
 ---
 
@@ -33,7 +33,7 @@ flowchart LR
 ## 2. Jetson AI 추론 계획 및 점검 항목
 
 - **코드 호환성:** 현재 `ai-server/main.py`는 환경변수(`AI_WEIGHT_PATH`, `AI_IMGSZ`, `AI_CONF`)와 표준 HTTP 인터페이스(`/predict`, `/health`, `/metrics`)로 분리되어 있어, Django 쪽은 **`AI_SERVER_URL=http://<jetson-ip>:8001` 변경만으로** Jetson 추론 서버로 즉시 전환 가능합니다.
-- **Jetson 이 받을 요청 · 돌려줄 JSON 검증 (✅ PC Docker 검증):** 같은 `ai-server` 이미지에 `F-01 POST /predict` 를 Insomnia 로 보내 `200` · `detections` 7개 JSON 을 받았고, 같은 사진을 Django(`I-01` → Celery → AI 서버)로 보내 저장된 검출 7개가 값까지 같음을 확인했다 — [`06` 1-7](06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15), 컬렉션 `E` 폴더의 `ai_url` 을 Jetson IP 로 바꾸면 실물에서 같은 확인을 반복한다.
+- **Jetson 이 받을 요청 · 돌려줄 JSON 검증 (✅ PC Docker 검증):** 같은 `ai-server` 이미지에 `F-01 POST /predict` 를 Insomnia 로 보내 `200` · `detections` 7개 JSON 을 받았고, 같은 사진을 Django(`I-01` → Celery → AI 서버)로 보내 저장된 검출 7개가 값까지 같음을 확인했다 — [`05` 1-7](05_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15), 컬렉션 `E` 폴더의 `ai_url` 을 Jetson IP 로 바꾸면 실물에서 같은 확인을 반복한다.
 
   ![F-01 predict JSON (PC Docker)](api_collection/images/02_f01_predict_json.png)
 

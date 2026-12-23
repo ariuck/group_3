@@ -9,10 +9,10 @@
 
 | 구분 | 결과 (실측) | 근거 |
 | --- | --- | --- |
-| **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v10_2`). 갈변까지 넣은 6종 공식 점수는 68.7% → **73.7%** | [docs/15](docs/15_이물검출성능정리.md) |
-| **처리 속도** | 라인 3개(초당 3장)에서 평균 완료시간 31.8초 → **0.22초**, 처리 한계 초당 약 2.2장 → **약 17장** (AI 추론을 CPU 에서 GPU 로, 모델은 같은 `exp050`). GPU 가 없으면 초당 2장까지다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
-| **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
-| **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
+| **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v10_2`). 갈변까지 넣은 6종 공식 점수는 68.7% → **73.7%** | [docs/reference/이물검출성능정리](docs/reference/이물검출성능정리.md) |
+| **처리 속도** | 라인 3개(초당 3장)에서 평균 완료시간 31.8초 → **0.22초**, 처리 한계 초당 약 2.2장 → **약 17장** (AI 추론을 CPU 에서 GPU 로, 모델은 같은 `exp050`). GPU 가 없으면 초당 2장까지다 | [docs/08 2-5](docs/08_시스템모니터링및최적화보고서.md) |
+| **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/08 2-5](docs/08_시스템모니터링및최적화보고서.md) |
+| **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/08 5장](docs/08_시스템모니터링및최적화보고서.md) |
 
 **아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, 실물 장비(Jetson · 컨베이어)는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
 
@@ -77,7 +77,8 @@ group_3/
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
-│   ├── 00_전체연결가이드.md ~ 15_이물검출성능정리.md
+│   ├── 01_기능정의서.md ~ 10_서비스배포및운영보고서.md
+│   ├── reference/                       # 공통개발규약 · 전체연결가이드 등 참고 문서
 │   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
 │   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
@@ -138,7 +139,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"  # POSTGRES_PASSWOR
 # (postgres 슈퍼유저는 이 스크립트 안에서 계정을 만들 때만 쓰고, 앱은 kimchi_user 로 접속한다)
 bash drf/scripts/setup_postgres.sh
 ```
-- **apt 설치 · sudo 없이 Docker 로**: `docker run -d --name kimchi-postgres -p 127.0.0.1:5435:5432 -v kimchi-pgdata:/var/lib/postgresql/data -e POSTGRES_PASSWORD=<관리자 비밀번호> postgres:17-alpine` → `docker exec -i kimchi-postgres psql -U postgres` 로 `CREATE ROLE kimchi_user LOGIN CREATEDB PASSWORD '...'` · `CREATE DATABASE kimchi_db OWNER kimchi_user ENCODING 'UTF8' TEMPLATE template0` (`setup_postgres.sh` 와 같은 내용), `.env` 는 `POSTGRES_PORT=5435`. 다른 프로젝트 PostgreSQL 이 5432 · 5434 를 쓰는 PC 에서 겹치지 않게 5435 를 썼다 (docs/06 1-6 ⑨).
+- **apt 설치 · sudo 없이 Docker 로**: `docker run -d --name kimchi-postgres -p 127.0.0.1:5435:5432 -v kimchi-pgdata:/var/lib/postgresql/data -e POSTGRES_PASSWORD=<관리자 비밀번호> postgres:17-alpine` → `docker exec -i kimchi-postgres psql -U postgres` 로 `CREATE ROLE kimchi_user LOGIN CREATEDB PASSWORD '...'` · `CREATE DATABASE kimchi_db OWNER kimchi_user ENCODING 'UTF8' TEMPLATE template0` (`setup_postgres.sh` 와 같은 내용), `.env` 는 `POSTGRES_PORT=5435`. 다른 프로젝트 PostgreSQL 이 5432 · 5434 를 쓰는 PC 에서 겹치지 않게 5435 를 썼다 (docs/05 1-6 ⑨).
 - `drf/.env` 변수: `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_HOST`(기본 `127.0.0.1`) · `POSTGRES_PORT`(기본 `5432`). `POSTGRES_DB` 가 없으면 Django 는 테스트용 SQLite3 로 동작한다.
 - `CREATEDB` 는 `manage.py test` 가 테스트 DB(`test_kimchi_db`)를 만들 때 필요하다.
 - 연결 확인: `cd drf && python manage.py shell -c "from django.db import connection as c; print(c.vendor, c.settings_dict['NAME'])"` → `postgresql kimchi_db`
@@ -189,7 +190,7 @@ python manage.py runserver        # http://127.0.0.1:8000/login/
 ```bash
 cd drf
 # 가상환경 활성화 후 (requirements.txt 에 celery · redis 포함)
-celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가 많을 때 2개보다 마지막 결과가 빨랐다 (docs/06 1-5 ⑧)
+celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가 많을 때 2개보다 마지막 결과가 빨랐다 (docs/05 1-5 ⑧)
 # 'kimchi-worker ready.' 가 보이면 준비됨. 검사 버튼 → Django 202 → 이 터미널에 event=task.start / task.done 로그
 ```
 - **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
@@ -249,7 +250,7 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
   | D 오류 | `--count 30 --concurrency 4 --wait-seconds 180 --error-rate 0.3` |
 
   실제 사진으로 보내려면 `--image <사진 파일 또는 폴더>` 를 붙입니다. 없으면 무늬 이미지를 보냅니다.
-- **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
+- **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/08 2-1](docs/08_시스템모니터링및최적화보고서.md))
 
 ### ⑥ Kubernetes 실행 (Minikube, 선택)
 Compose 와 같은 7개 서비스를 PC 안의 Kubernetes 에서 실행합니다. `minikube` · `kubectl` 과 ④ · ⑤ 에서 만든 `.env` · 이미지(`docker compose build`)가 필요하고, 클러스터에 CPU 14코어 · 메모리 8GiB 를 씁니다 (PC 가 작으면 `scripts/start_k8s.sh` 의 `--cpus` 와 `05-ai.yaml` 의 CPU 값을 함께 줄입니다).
@@ -264,14 +265,14 @@ python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K7: 자동 복구
 - **GPU 로 실행 (NVIDIA GPU 가 있을 때)**: 위 명령 대신 `./scripts/start_k8s.sh gpu`, 정지는 `./scripts/start_k8s.sh gpu stop` 입니다. 라인 3개(초당 3건)를 밀리지 않고 처리합니다. 별도 클러스터 `kimchi-k8s-gpu` 라 관리자 계정을 한 번 더 만들어야 하고(`--context=kimchi-k8s-gpu`), 시나리오는 `python3 scripts/k8s_scenario.py 7 --gpu` 처럼 실행합니다 (1 · 5 · 7). 포트가 같아 CPU 클러스터와 동시에 켤 수 없습니다.
 - **접속 주소**: Django `http://127.0.0.1:18000/login/` · FastAPI `:18001/health` · Prometheus `:19090/targets` · Grafana `:13000`
 - DB 는 Compose 와 따로라 검사 이력이 비어 있는 상태로 시작합니다. 비밀번호 · 키는 YAML 에 없고 `.env` 에서 읽어 Secret 으로 넣습니다.
-- 구성 · 자동 복구 · 확장 실험 · 운영 시나리오 결과: [docs/12 6장](docs/12_서비스배포및운영보고서.md)
+- 구성 · 자동 복구 · 확장 실험 · 운영 시나리오 결과: [docs/10 6장](docs/10_서비스배포및운영보고서.md)
 
 ### ⑦ API 확인 (Insomnia · Postman)
 Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collection.json`](docs/api_collection/kimchi_api.postman_collection.json) 을 Import 하고 `username` · `password` 만 넣으면 됩니다.
 - **`00 시연 흐름`**: 로그인 → 검사 접수(`202`) → 작업 상태(`SUCCESS`) → 판정 결과 → 검사 사진을 위에서부터 Send 로 확인합니다. 로그인 토큰 · `job_id` · `event_id` 는 자동으로 다음 요청에 들어갑니다.
 - **`E Edge AI 서버`**: Jetson 이 받을 요청 그대로 FastAPI `POST /predict` 에 사진을 보내 검출 JSON 을 확인합니다.
 - **`S 보안 확인`**: 토큰 없음 `401` · 잘못된 메서드 `405` · API 밖 화면의 CSRF `403` 은 보안이 정상 동작한 결과입니다.
-- 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/06 1-7](docs/06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
+- 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/05 1-7](docs/05_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
 
 ---
 
@@ -280,8 +281,7 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 ## 8. 설계 문서 링크 (`docs/`)
 
 - [docs/README.md](docs/README.md) — 문서 전체 안내
-- [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
-- [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
-- [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
-- [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
-- [15_이물검출성능정리.md](docs/15_이물검출성능정리.md) — 이물 5종 검출 성능 · 모델 선택 근거 · 한계
+- **소프트웨어 설계 및 개발:** [01_기능정의서.md](docs/01_기능정의서.md) · [02_DB설계서.md](docs/02_DB설계서.md) · [03_API명세서.md](docs/03_API명세서.md) · [04_화면설계서.md](docs/04_화면설계서.md) · [05_실행검증및연결도.md](docs/05_실행검증및연결도.md)
+- **AI 모델 개발:** [06_AI모델개발계획및설계서.md](docs/06_AI모델개발계획및설계서.md) · [07_AI실험및성능개선보고서.md](docs/07_AI실험및성능개선보고서.md)
+- **모니터링 · 장비 연동 · 배포:** [08_시스템모니터링및최적화보고서.md](docs/08_시스템모니터링및최적화보고서.md) · [09_EdgeAI및장비연동보고서.md](docs/09_EdgeAI및장비연동보고서.md) · [10_서비스배포및운영보고서.md](docs/10_서비스배포및운영보고서.md)
+- **참고 문서:** [공통개발규약.md](docs/reference/공통개발규약.md) · [전체연결가이드.md](docs/reference/전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [스마트팩토리확장계획서.md](docs/reference/스마트팩토리확장계획서.md) · [스마트팩토리운영시나리오.md](docs/reference/스마트팩토리운영시나리오.md) · [이물검출성능정리.md](docs/reference/이물검출성능정리.md) — 이물 5종 검출 성능 · 모델 선택 근거 · 한계
