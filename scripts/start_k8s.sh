@@ -39,7 +39,10 @@ for key in POSTGRES_ADMIN_PASSWORD POSTGRES_PASSWORD DJANGO_SECRET_KEY JWT_SIGNI
 done
 
 echo "== 1. 클러스터"
+# --keep-context 를 줘도 다시 켤 때 기본 클러스터가 바뀌어, 쓰던 값을 기억했다가 되돌린다
+context=$(kubectl config current-context 2>/dev/null || true)
 minikube start -p "$PROFILE" --driver=docker --container-runtime=containerd --cpus=14 --memory=8192 --keep-context
+[ -z "$context" ] || kubectl config use-context "$context" >/dev/null
 minikube -p "$PROFILE" addons enable metrics-server >/dev/null
 
 echo "== 2. 이미지 (클러스터에 없는 것만 전달)"
@@ -79,6 +82,8 @@ k apply -f "$DIR/07-django.yaml" -f "$DIR/08-worker.yaml" -f "$DIR/09-prometheus
 for name in ai-server django worker prometheus grafana; do
   k rollout status "deployment/$name" --timeout=600s
 done
+# 다시 켠 직후에는 rollout 이 예전 상태로 성공이라 답한다. Pod 가 실제로 준비됐는지 한 번 더 기다린다 (Django 약 2분)
+k wait --for=condition=Ready pod -l 'app in (postgres,redis,ai-server,django,worker,prometheus,grafana)' --timeout=300s
 
 echo "== 5. 포트 연결"
 stop_forwards
