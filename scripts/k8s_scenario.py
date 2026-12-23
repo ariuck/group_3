@@ -1,7 +1,8 @@
-"""Kubernetes 운영 시나리오 K1~K6 실행기 (표준 라이브러리만 사용).
+"""Kubernetes 운영 시나리오 K1~K7 실행기 (표준 라이브러리만 사용).
 
-    python3 scripts/k8s_scenario.py 1        하나만 (1~6)
-    python3 scripts/k8s_scenario.py all      차례로 모두 (약 10분)
+    python3 scripts/k8s_scenario.py 1        하나만 (1~7)
+    python3 scripts/k8s_scenario.py all      차례로 모두 (약 15분)
+    python3 scripts/k8s_scenario.py 7 --gpu  GPU 클러스터(start_k8s.sh gpu)에서 실행 (1 · 5 · 7 만. 나머지는 CPU 가 모자란 상황을 전제로 한다)
 
     K1 AI 서버가 갑자기 종료됨    → 새 AI Pod 자동 생성      (Deployment)
     K2 Worker 처리 자원이 부족함  → Worker Pod 1 → 2         (Scale)
@@ -9,6 +10,7 @@
     K4 여러 AI 서버가 실행됨      → 준비된 Pod 로만 요청 전달 (Service)
     K5 서버 개수가 증가함         → 각 Pod 의 측정값 수집     (Prometheus)
     K6 CPU 사용량이 증가함        → AI Pod 개수 자동 조절     (HPA)
+    K7 라인 3개가 동시에 돌아감   → 초당 3건을 밀리지 않고 처리 (CPU 는 밀리고 GPU 는 감당)
 
 준비: ./scripts/start_k8s.sh 로 배포를 끝내고 관리자 계정을 만든다. 계정은 KIMCHI_USER · KIMCHI_PASSWORD 환경변수로
 주거나 실행할 때 입력한다. 끝나면(중간에 멈춰도) Worker 1 · AI 1 · HPA 없음으로 되돌린다.
@@ -29,7 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NS = "kimchi"
-KUBECTL = ["kubectl", "--context=kimchi-k8s", "-n", NS]     # 다른 클러스터에 잘못 실행하지 않도록 항상 지정
+GPU = "--gpu" in sys.argv
+KUBECTL = ["kubectl", f"--context=kimchi-k8s{'-gpu' if GPU else ''}", "-n", NS]     # 다른 클러스터에 잘못 실행하지 않도록 항상 지정
 HPA_FILE = ROOT / "k8s-monitoring/11-hpa.yaml"
 IMAGE_DIR = ROOT / "ai/subject8/data/yolo_v8/images/val"
 IMAGE_COUNT = 20
@@ -265,11 +268,28 @@ def k6():
     return r["ok"] == 400, f"1 → 2 → 1개, 부하가 끝난 뒤 {down:.0f}초 만에 줄어듦, {r['ok']}/400 성공"
 
 
+def k7():
+    """라인 3개(초당 3건)를 500건 넣는다. 기준은 docs/10 2-4 의 '감당 가능'과 같다: 큐 0 근처, 평균 3초 이하, 실패 0건."""
+    send(8, 4)
+    e2e, infer = stage("worker", "end_to_end"), stage("ai-server", "ai_pipeline")
+    t0 = time.monotonic()
+    r = send(500, 8, 0.33)
+    m06, m05 = mean(e2e, stage("worker", "end_to_end")), mean(infer, stage("ai-server", "ai_pipeline"))
+    time.sleep(11)                                          # 큐 길이 수집 주기(10초)를 한 번 지나게
+    depth = prometheus(f"max_over_time(lab_redis_queue_depth[{int(time.monotonic() - t0)}s])")
+    queue = max(int(float(x["value"][1])) for x in depth)
+    ok = r["ok"] == 500 and queue <= 10 and m06 <= 3
+    return ok, f"{r['ok']}/500 성공, 큐 최고 {queue}건, 평균 완료시간 {m06:.2f}초, 추론 {m05:.2f}초, 모두 끝난 시간 {r['seconds']:.0f}초"
+
+
 SCENARIOS = {
     "1": ("AI 서버가 갑자기 종료됨", "Deployment", k1), "2": ("Worker 의 처리 자원이 부족함", "Scale", k2),
     "3": ("AI 서버의 처리 자원이 부족함", "Scale", k3), "4": ("여러 AI 서버가 실행됨", "Service", k4),
     "5": ("서버 개수가 증가함", "Prometheus", k5), "6": ("CPU 사용량이 증가함", "HPA", k6),
+    "7": ("라인 3개가 동시에 돌아감", "GPU" if GPU else "CPU", k7),
 }
+if GPU:
+    SCENARIOS = {key: SCENARIOS[key] for key in "157"}
 
 
 def reset():
@@ -282,6 +302,7 @@ def setup():
     # 클러스터를 다시 켠 직후에는 Django 가 뜨는 데 2분 가까이 걸린다
     apps = ("postgres", "redis", "ai-server", "django", "worker", "prometheus")
     wait_until(lambda: all(pods(a) and all(pods(a).values()) for a in apps), 300, "모든 서비스 준비", 2)
+    kubectl("delete", "pod", "loadgen", "--ignore-not-found")     # 바로 앞 실행의 Pod 가 지워지는 중일 수 있다 (끝날 때까지 기다림)
     kubectl("apply", "-f", "-", stdin=LOADGEN)
     kubectl("wait", "--for=condition=Ready", "pod/loadgen", "--timeout=60s")
     kubectl("exec", "loadgen", "--", "mkdir", "-p", "/load/images")
@@ -300,6 +321,7 @@ def main():
     global account
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("scenario", choices=[*SCENARIOS, "all"])
+    p.add_argument("--gpu", action="store_true", help="GPU 클러스터(kimchi-k8s-gpu)에서 실행. 1 · 5 · 7 만 가능")
     chosen = p.parse_args().scenario
     account = (os.environ.get("KIMCHI_USER") or input("관리자 아이디: "),
                os.environ.get("KIMCHI_PASSWORD") or getpass.getpass("비밀번호: "))
