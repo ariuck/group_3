@@ -2,6 +2,7 @@
 
     .venv/bin/python scripts/80_zoom_first_look_v10.py <실행 이름> ...
 """
+import csv
 import importlib.util
 import pickle
 import sys
@@ -29,6 +30,13 @@ arr = lambda d, k: np.array(d.get(k, []), np.float32).reshape(-1, 4)  # noqa: E7
 G = [np.concatenate([g, arr(add, k)]) for g, k in zip(G0, stems)]
 
 
+# 라벨 없는 표시를 판정한 결과(scripts/82 · 83). 갈변 · 애매로 판정한 곳은 맞음으로도 틀림으로도 세지 않는다 (정답에 넣으면 그 모델 박스가 정답이 되어 유리해진다)
+skip = {k: list(v) for k, v in amb.items()}
+for q in csv.DictReader(open(ROOT / "reports/06_browning/false_marks_v10_answers.csv", encoding="utf-8-sig")):
+    if q["source"] == "mark" and q["answer"] != "아님":
+        skip.setdefault(q["stem"], []).append([float(q[k]) for k in ("x1", "y1", "x2", "y2")])
+
+
 def iou(p, q):
     import torch
     from torchvision.ops import box_iou
@@ -44,15 +52,18 @@ def join(A, B):
 
 
 def show(name, P):
-    Q = []
-    for (x, c), g, k in zip(P, G, stems):
-        a = arr(amb, k)
-        d = (iou(x, a).max(1) > .1) & ((iou(x, g).max(1) if len(g) else np.zeros(len(x))) < .5) if len(a) and len(x) else np.zeros(len(x), bool)
-        o = np.argsort(-c[~d])
-        Q.append((x[~d][o], c[~d][o]))
+    def keep(ignore):
+        Q = []
+        for (x, c), g, k in zip(P, G, stems):
+            a = arr(ignore, k)
+            d = (iou(x, a).max(1) > .1) & ((iou(x, g).max(1) if len(g) else np.zeros(len(x))) < .5) if len(a) and len(x) else np.zeros(len(x), bool)
+            o = np.argsort(-c[~d])
+            Q.append((x[~d][o], c[~d][o]))
+        return Q
+    Q, S = keep(amb), keep(skip)
     P = [(x[o], c[o]) for x, c in P for o in [np.argsort(-c)]]
-    e, o = b.ap(b.hits(Q, G), Q, G), b.ap(b.hits(P, G0), P, G0)
-    print(f"{name}: 확장 Val {e[0]:.4f} / mAP50 {e[1]:.4f} · 원래 Val {o[0]:.4f} · 전체 {(m68.OTHERS + o[0]) / 6:.4f}", flush=True)
+    e, f, o = b.ap(b.hits(Q, G), Q, G), b.ap(b.hits(S, G), S, G), b.ap(b.hits(P, G0), P, G0)
+    print(f"{name}: 확장 Val {e[0]:.4f} / mAP50 {e[1]:.4f} · 판정한 표시를 뺀 확장 Val {f[0]:.4f} / mAP50 {f[1]:.4f} · 원래 Val {o[0]:.4f} · 전체 {(m68.OTHERS + o[0]) / 6:.4f}", flush=True)
 
 
 old, fill = [get(n) for n in m68.OLD], [get(n) for n in m68.NEW]
