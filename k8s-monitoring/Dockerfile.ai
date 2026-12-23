@@ -1,0 +1,5 @@
+# Kubernetes 용 AI 이미지 — Compose 가 쓰는 kimchi-ai:1.0 에 모델 가중치만 더한다.
+# Compose 는 PC 의 가중치 파일을 연결해 쓰지만, 클러스터 안의 Pod 는 PC 폴더를 볼 수 없어 이미지에 넣는다.
+# 빌드 (저장소 루트): docker build -t kimchi-ai:k8s -f k8s-monitoring/Dockerfile.ai ai/subject8/models/final
+FROM kimchi-ai:1.0
+COPY final_best.pt /app/models/best.pt
