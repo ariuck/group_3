@@ -1,7 +1,7 @@
-"""Kubernetes 운영 시나리오 K1~K7 실행기 (표준 라이브러리만 사용).
+"""Kubernetes 운영 시나리오 K1~K8 실행기 (표준 라이브러리만 사용).
 
-    python3 scripts/k8s_scenario.py 1        하나만 (1~7)
-    python3 scripts/k8s_scenario.py all      차례로 모두 (약 15분)
+    python3 scripts/k8s_scenario.py 1        하나만 (1~8)
+    python3 scripts/k8s_scenario.py all      차례로 모두 (약 25분)
     python3 scripts/k8s_scenario.py 7 --gpu  GPU 클러스터(start_k8s.sh gpu)에서 실행 (1 · 5 · 7 만. 나머지는 CPU 가 모자란 상황을 전제로 한다)
 
     K1 AI 서버가 갑자기 종료됨    → 새 AI Pod 자동 생성      (Deployment)
@@ -11,12 +11,15 @@
     K5 서버 개수가 증가함         → 각 Pod 의 측정값 수집     (Prometheus)
     K6 CPU 사용량이 증가함        → AI Pod 개수 자동 조절     (HPA)
     K7 라인 3개가 동시에 돌아감   → 초당 3건을 밀리지 않고 처리 (CPU 는 밀리고 GPU 는 감당)
+    K8 악조건이 한꺼번에 겹침     → 1 → 2개로 늘고, 하나가 사라져도 다시 2개 (HPA + Deployment)
 
 준비: ./scripts/start_k8s.sh 로 배포를 끝내고 관리자 계정을 만든다. 계정은 KIMCHI_USER · KIMCHI_PASSWORD 환경변수로
 주거나 실행할 때 입력한다. 끝나면(중간에 멈춰도) Worker 1 · AI 1 · HPA 없음으로 되돌린다.
+K8 은 Django · AI 서버를 다시 띄우므로 PC 포트 연결이 끊긴다. 화면을 다시 보려면 start_k8s.sh 를 한 번 더 실행한다.
 결과는 PASS / FAIL 로 표시한다. K2 · K3 은 1회 비교라 참고용이며, 3회 평균은 docs/12 6-5 에 있다.
 """
 import argparse
+import contextlib
 import getpass
 import json
 import os
@@ -29,14 +32,18 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
+from load_test_monitoring import pick_errors
+
 ROOT = Path(__file__).resolve().parents[1]
 NS = "kimchi"
 GPU = "--gpu" in sys.argv
 KUBECTL = ["kubectl", f"--context=kimchi-k8s{'-gpu' if GPU else ''}", "-n", NS]     # 다른 클러스터에 잘못 실행하지 않도록 항상 지정
 HPA_FILE = ROOT / "k8s-monitoring/11-hpa.yaml"
-IMAGE_DIR = ROOT / "ai/subject8/data/yolo_v8/images/val"
+IMAGE_DIR = ROOT / "ai/subject8/data/yolo_v10/images/val"
 IMAGE_COUNT = 20
 GOAL = 20                                                   # K2 · K3 성공 기준: 평균 완료시간 20% 이상 감소
+# K8 의 악조건. 모니터링 실험 C(지연) · D(오류)와 같은 값을 한 번에 넣는다. seed 2 는 30건 중 8건이 오류
+BAD = {"count": 30, "concurrency": 4, "delay_ms": 2000, "error_rate": 0.3, "seed": 2}
 METRICS_PORT = {"ai-server": 8001, "worker": 9101}
 LOADGEN = """
 apiVersion: v1
@@ -114,12 +121,25 @@ def prometheus(query):
     return json.loads(kubectl("get", "--raw", path))["data"]["result"]
 
 
-def send(count, concurrency=8, interval=0.0):
+def restarts(app):
+    items = json.loads(kubectl("get", "pods", "-l", f"app={app}", "-o", "json"))["items"]
+    return sum(c["restartCount"] for p in items for c in p["status"].get("containerStatuses", []))
+
+
+def queue_max(t0):
+    """t0 부터 지금까지 Redis 큐에 가장 많이 쌓인 건수 (M03)"""
+    time.sleep(11)                                          # 큐 길이 수집 주기(10초)를 한 번 지나게
+    depth = prometheus(f"max_over_time(lab_redis_queue_depth[{int(time.monotonic() - t0)}s])")
+    return max(int(float(x["value"][1])) for x in depth)
+
+
+def send(count, concurrency=8, interval=0.0, delay_ms=0, error_rate=0.0, seed=0):
     """클러스터 안에서 검사 요청을 보내고 끝까지 기다린다. {ok, failed, left, seconds}"""
     script = ('read -r u; read -r p; img=; [ -d /load/images ] && img="--image /load/images"; '
               'exec python /load/load.py --base-url http://django:8000 --username "$u" --password "$p" $img "$@"')
     out = kubectl("exec", "-i", "loadgen", "--", "sh", "-c", script, "sh", "--count", str(count), "--concurrency",
-                  str(concurrency), "--interval", str(interval), "--wait-seconds", "600",
+                  str(concurrency), "--interval", str(interval), "--delay-ms", str(delay_ms), "--error-rate", str(error_rate),
+                  "--seed", str(seed), "--wait-seconds", "600",
                   stdin="\n".join(account) + "\n", check=False)
     m = re.search(r"성공 (\d+) · 작업 실패 (\d+) · 미완료 (\d+) · 전체 ([\d.]+)초", out)
     if not m:
@@ -242,26 +262,37 @@ def k5():
     return len(values) == 2, f"수집 대상 1 → 2 → 1개, 준비 뒤 {found:.0f}초 만에 발견, 줄인 뒤 {gone:.0f}초 만에 제외"
 
 
-def k6():
-    """HPA 를 켜고 초당 3건을 넣어 Pod 수가 스스로 바뀌는지 본다."""
+def hpa():
+    """(AI Pod 평균 CPU 사용률 %, HPA 가 정한 Pod 수)"""
+    h = json.loads(kubectl("get", "hpa", "ai-server", "-o", "json"))
+    cpu = [m["resource"]["current"].get("averageUtilization") for m in h["status"].get("currentMetrics") or [] if "resource" in m]
+    return (cpu[0] if cpu else None), h["status"].get("desiredReplicas", 0)
+
+
+def start_hpa():
+    """HPA 를 켜고, 앞선 부하의 CPU 사용량이 남지 않은 AI 1개 상태까지 기다린다."""
     kubectl("apply", "-f", str(HPA_FILE))
 
-    def state():
-        h = json.loads(kubectl("get", "hpa", "ai-server", "-o", "json"))
-        cpu = [m["resource"]["current"].get("averageUtilization") for m in h["status"].get("currentMetrics") or [] if "resource" in m]
-        return (cpu[0] if cpu else None), h["status"].get("desiredReplicas", 0)
-
     def calm():
-        cpu, want = state()
+        cpu, want = hpa()
         return cpu is not None and cpu < 35 and want == 1 and len(pods("ai-server")) == 1
     say("앞선 부하의 CPU 사용량이 가라앉기를 기다림")
     wait_until(calm, 300, "AI 1개 · CPU 35% 미만", 3)
-    say("초당 3건 · 400건 시작 (AI 1개)")
-    finish = send_in_background(400, 8, 0.33)
-    (cpu, _), _ = wait_until(lambda: (lambda s: s if s[1] == 2 else None)(state()), 150, "HPA 가 2개로 늘림", 2)
-    t0 = time.monotonic()
+
+
+def wait_scale_up():
+    (cpu, _), _ = wait_until(lambda: (lambda s: s if s[1] == 2 else None)(hpa()), 150, "HPA 가 2개로 늘림", 2)
     _, ready = wait_until(lambda: sum(pods("ai-server").values()) == 2, 60, "두 번째 AI Pod 준비", 1)
     say(f"CPU {cpu}% → 2개로 늘림, 준비까지 {ready:.0f}초")
+
+
+def k6():
+    """HPA 를 켜고 초당 3건을 넣어 Pod 수가 스스로 바뀌는지 본다."""
+    start_hpa()
+    say("초당 3건 · 400건 시작 (AI 1개)")
+    finish = send_in_background(400, 8, 0.33)
+    wait_scale_up()
+    t0 = time.monotonic()
     r = finish()
     say(f"400건 처리 끝: 성공 {r['ok']} · 실패 {r['failed']} (늘어난 뒤 {time.monotonic() - t0:.0f}초)")
     _, down = wait_until(lambda: len(pods("ai-server")) == 1, 420, "1개로 돌아옴", 2)
@@ -275,11 +306,69 @@ def k7():
     t0 = time.monotonic()
     r = send(500, 8, 0.33)
     m06, m05 = mean(e2e, stage("worker", "end_to_end")), mean(infer, stage("ai-server", "ai_pipeline"))
-    time.sleep(11)                                          # 큐 길이 수집 주기(10초)를 한 번 지나게
-    depth = prometheus(f"max_over_time(lab_redis_queue_depth[{int(time.monotonic() - t0)}s])")
-    queue = max(int(float(x["value"][1])) for x in depth)
+    queue = queue_max(t0)
     ok = r["ok"] == 500 and queue <= 10 and m06 <= 3
     return ok, f"{r['ok']}/500 성공, 큐 최고 {queue}건, 평균 완료시간 {m06:.2f}초, 추론 {m05:.2f}초, 모두 끝난 시간 {r['seconds']:.0f}초"
+
+
+@contextlib.contextmanager
+def experiment_options():
+    """지연 · 강제 오류 요청을 받도록 잠시 켠다. 중간에 멈춰도 원래 설정(01-config.yaml 의 0)으로 되돌린다."""
+    apps = ("deployment/django", "deployment/ai-server")
+
+    def switch(value):
+        kubectl("set", "env", *apps, value)
+        for app in apps:
+            kubectl("rollout", "status", app, "--timeout=300s")
+        for app in ("django", "ai-server"):                 # 예전 Pod 가 남아 있으면 요청이 그쪽으로 갈 수 있다
+            scale(app, 1)
+    try:
+        switch("AI_ALLOW_EXPERIMENT_OPTIONS=1")
+        yield
+    finally:
+        switch("AI_ALLOW_EXPERIMENT_OPTIONS-")
+
+
+def k8():
+    """지연 · 500 오류를 견디는지 보고, 요청을 늘려 2개가 되게 한 뒤 그중 하나를 강제로 없앤다.
+
+    지연과 요청 증가를 나눈 이유: 지연은 CPU 를 쓰지 않고 기다리기만 해서, 함께 넣으면 HPA 가 늘릴 이유가 줄어든다.
+    Pod 를 직접 지우는 이유: 500 은 오류 응답일 뿐 서버는 살아 있어 Kubernetes 가 새로 만들지 않는다.
+    """
+    forced = sum(pick_errors(BAD["count"], BAD["error_rate"], BAD["seed"]))
+    with experiment_options():
+        before, count = set(pods("ai-server")), restarts("ai-server")
+        say(f"1) 악조건 {BAD['count']}건: 지연 {BAD['delay_ms'] / 1000:.0f}초 · 강제 500 오류 {forced}건")
+        bad = send(**BAD)
+        alive = set(pods("ai-server")) == before and restarts("ai-server") == count
+    bad_ok = alive and (bad["ok"], bad["failed"], bad["left"]) == (BAD["count"] - forced, forced, 0)
+    say(f"   성공 {bad['ok']} · 실패 {bad['failed']} · 미완료 {bad['left']}, AI Pod {'그대로' if alive else '바뀜'}")
+
+    start_hpa()
+    first = next(iter(pods("ai-server")))                   # 옵션을 끄면서 새로 뜬 Pod
+    say("2) 요청 증가: 초당 3건 · 500건 시작 (AI 1개)")
+    t0 = time.monotonic()
+    finish = send_in_background(500, 8, 0.33)
+    wait_scale_up()
+    up = time.monotonic() - t0
+
+    say(f"3) 처리 중에 처음부터 일하던 {first} 강제 종료")
+    kubectl("delete", "pod", first, "--grace-period=0", "--force")
+
+    def recovered():
+        now = pods("ai-server")
+        return first not in now and sum(now.values()) == 2
+    _, back = wait_until(recovered, 120, "다시 AI 2개", 0.3)
+    say(f"   다시 2개 준비: {back:.1f}초")
+
+    r = finish()
+    queue = queue_max(t0)
+    say(f"   500건 처리 끝: 성공 {r['ok']} · 실패 {r['failed']} · 미완료 {r['left']}, 처리량 {r['ok'] / r['seconds']:.2f}건/초, 큐 최고 {queue}건")
+    say("4) 부하가 끝난 뒤 1개로 돌아오는지 확인")
+    wait_until(lambda: len(pods("ai-server")) == 1, 420, "1개로 돌아옴", 2)
+    return bad_ok and r["ok"] == 500, (
+        f"악조건 {bad['ok']}/{BAD['count'] - forced} 성공(강제 오류 {bad['failed']}/{forced}건만 실패), "
+        f"부하 {up:.0f}초 뒤 1 → 2개, 삭제 {back:.1f}초 뒤 다시 2개, {r['ok']}/500 성공, 끝난 뒤 1개로 복귀")
 
 
 SCENARIOS = {
@@ -287,6 +376,7 @@ SCENARIOS = {
     "3": ("AI 서버의 처리 자원이 부족함", "Scale", k3), "4": ("여러 AI 서버가 실행됨", "Service", k4),
     "5": ("서버 개수가 증가함", "Prometheus", k5), "6": ("CPU 사용량이 증가함", "HPA", k6),
     "7": ("라인 3개가 동시에 돌아감", "GPU" if GPU else "CPU", k7),
+    "8": ("지연 · 500 오류 · 요청 증가 · 서버 종료가 겹침", "HPA + Deployment", k8),
 }
 if GPU:
     SCENARIOS = {key: SCENARIOS[key] for key in "157"}
