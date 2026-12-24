@@ -261,7 +261,7 @@ Compose 와 같은 7개 서비스를 PC 안의 Kubernetes 에서 실행합니다
 docker compose stop            # 같은 CPU 를 나눠 쓰지 않도록 Compose 를 먼저 정지 (데이터 유지)
 ./scripts/start_k8s.sh         # 클러스터 시작 → 순서대로 배포 → 포트 연결 (매일 같은 명령)
 kubectl --context=kimchi-k8s -n kimchi exec -it deploy/django -- python manage.py createsuperuser   # 최초 1회
-python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K7: 자동 복구 · 확장 · 요청 분배 · 수집 · HPA · 라인 3개 (약 15분, 하나만 하려면 1~7)
+python3 scripts/k8s_scenario.py all   # 운영 시나리오 K1~K8: 자동 복구 · 확장 · 요청 분배 · 수집 · HPA · 라인 3개 · 복합 장애 (약 25분, 하나만 하려면 1~8)
 ./scripts/start_k8s.sh stop    # 정지 (데이터 유지)
 ```
 - **GPU 로 실행 (NVIDIA GPU 가 있을 때)**: 위 명령 대신 `./scripts/start_k8s.sh gpu`, 정지는 `./scripts/start_k8s.sh gpu stop` 입니다. 라인 3개(초당 3건)를 밀리지 않고 처리합니다. 별도 클러스터 `kimchi-k8s-gpu` 라 관리자 계정을 한 번 더 만들어야 하고(`--context=kimchi-k8s-gpu`), 시나리오는 `python3 scripts/k8s_scenario.py 7 --gpu` 처럼 실행합니다 (1 · 5 · 7). 포트가 같아 CPU 클러스터와 동시에 켤 수 없습니다.
