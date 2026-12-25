@@ -33,7 +33,7 @@ v7로 학습한 갈변 전담 모델 3개(exp236~238) 중 2개 이상이 확신�
 
 ```bash
 cd ai/subject8
-git pull                                          # feat/hyesung (또는 main 에 합쳐진 뒤 main)
+git pull
 .venv/bin/python scripts/35_build_kimchi_v7.py   # data/yolo_v7 이 이미 있으면 건너뛴다
 .venv/bin/python scripts/39_build_kimchi_v8.py   # 마지막에 V8_BUILD_OK
 .venv/bin/python scripts/42_build_kimchi_v8_test.py   # Test 라벨. 마지막에 V8_TEST_BUILD_OK
