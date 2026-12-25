@@ -1,7 +1,7 @@
 """kimchi_v11 갈변 라벨과 검사 기준. 사진과 분할(Train 659 · Val 104 · Test 81)은 v10 그대로, 갈변 라벨만 새로 만든다. CPU 만 쓴다.
 
     .venv/bin/python scripts/104_kimchi_v11_labels.py   → manifests/kimchi_v11/browning_labels.csv · reports/06_browning/kimchi_v11_score.csv
-라벨: Claude 가 한 기준으로 다시 판정 (사람 확인 전). Test 는 사람 표시 371 + 모델 표시 742 (출처를 가리고) + 색으로만 찾은 300곳에서 판정.
+라벨: Claude 가 한 기준으로 다시 판정 (사람 확인 전). Test 는 사람 표시 371 + 모델 표시 742 (출처를 가리고) + 색으로만 찾은 300곳 + 새 모델만 찾은 178곳에서 판정.
 검사 기준 (2026-12-25)
   갈변   : 뚜렷한 갈변이고 긴 변 10px 이상
   세지 않음: 애매 · 시든 잎 · 10px 미만. 정답으로도 틀린 표시로도 세지 않는다 (COCO 크기 구간 채점과 같은 방식)
@@ -74,11 +74,38 @@ def main():
             if new:
                 q[1], used = new, used + 1
         v[:] = [q for q in v if q[1] != "아님"]
+        for q in v:
+            if q[2] == "틀린 표시":      # scripts/82 가 모델 박스의 소수점을 버리고 저장해 평균 0.5px 왼쪽 위로 밀려 있다
+                q[0] = [c + .5 for c in q[0]]
     assert used == len(fix), (used, len(fix))
     for r in t.rows("reports/06_browning/unlabelled_v11.csv"):    # Train · Val 에서 라벨이 없던 모델 표시를 판정해 채운다
         assert split[r["stem"]][0] == r["split"] != "test"
         if r["answer"] != "아님":
             L.setdefault(r["stem"], []).append([t.xy(r), r["answer"], "라벨 없던 표시"])
+    for r in t.rows("reports/06_browning/pooled_v11.csv"):        # 새 모델(exp361~366)만 찾은 Val · Test 표시도 같은 기준으로 판정해 채운다
+        if r["answer"] != "아님":
+            L.setdefault(r["stem"], []).append([t.xy(r), r["answer"], "새 모델 표시"])
+    for sp in ("val", "test"):    # 모델이 그린 박스는 clean 6 + 새 6 의 평균 박스로 바꾼다. 한쪽 모델의 박스가 정답이면 그 모델에 유리하기 때문이다
+        st, P = t.predict(sp)
+        new = [n for n in P if "relabel" in n]
+        for k, (x, _) in zip(st, t.b.fuse([P[n] for n in t.CLEAN + new], .7)):
+            for q in L.get(k, []):
+                if q[2] in ("라벨 없던 표시", "새 모델 표시", "model") and len(x):
+                    v = t.iou(t.arr([q[0]]), x)[0]
+                    if v.max() >= .5:
+                        q[0] = [float(z) for z in x[int(v.argmax())]]
+    for r in t.rows("reports/06_browning/train_round2_v11.csv"):  # Train 2차: 새 모델만 찾은 자리를 더하고, 새 모델이 거의 믿지 않는 기존 라벨을 다시 판정한다
+        assert split[r["stem"]][0] == r["split"] == "train"
+        v = L.setdefault(r["stem"], [])
+        if r["kind"] == "새 자리":
+            if r["answer"] != "아님":
+                v.append([t.xy(r), r["answer"], "새 모델 표시"])
+            continue
+        hit = [q for q in v if q[1] == "갈변" and max(abs(c - d) for c, d in zip(q[0], t.xy(r))) < .02]
+        assert hit, r
+        for q in hit:
+            q[1] = r["answer"]
+        v[:] = [q for q in v if q[1] != "아님"]
     for v in L.values():      # 같은 곳에 겹친 갈변 박스는 큰 것 하나만 정답, 나머지는 세지 않는다
         v.sort(key=lambda q: -(q[0][2] - q[0][0]) * (q[0][3] - q[0][1]))
         for i, q in enumerate(v):

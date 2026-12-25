@@ -1,6 +1,6 @@
-"""ens_v11 (또는 fast: ens_v11_fast) 을 실제 검출기로 Test 81장에 돌려 6종 점수와 속도를 확인한다 (참고 점수).
+"""ens_v11 (또는 fast: ens_v11_fast, 2: ens_v11_2) 을 실제 검출기로 Test 81장에 돌려 6종 점수와 속도를 확인한다 (참고 점수).
 
-    .venv/bin/python scripts/103_check_v11.py [fast]   → reports/test_v11[_fast].txt
+    .venv/bin/python scripts/103_check_v11.py [fast|2]   → reports/test_v11[_fast|_2].txt
 원래 라벨과 kimchi_v11 라벨(data/yolo_v11, 갈변의 애매한 곳은 세지 않음)로 함께 잰다.
 """
 import csv
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = "_fast" if "fast" in sys.argv[1:] else ""
+TAG = "".join(f"_{a}" for a in sys.argv[1:2])      # fast | 2
 s = importlib.util.spec_from_file_location("m69", ROOT / "scripts/69_check_v10_3.py")
 c = importlib.util.module_from_spec(s)
 s.loader.exec_module(c)

@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>갈변 마지막 확인</title>
+<style>body{font:18px sans-serif;margin:16px;text-align:center;background:#fafafa;color:#222}img{width:min(44vw,420px);border:1px solid #bbb}
+button{font-size:20px;padding:12px 24px;margin:8px 4px;border:1px solid #888;border-radius:6px;background:#fff;cursor:pointer}button.on{background:#2563eb;color:#fff}</style>
+<h2 id="n"></h2><p>파란 네모 안이 갈변인가요? 왼쪽은 확대, 오른쪽은 주변입니다.</p>
+<div><img id="a"> <img id="b"></div>
+<div id="c"><button data-v="갈변">1 갈변</button><button data-v="애매">2 애매</button><button data-v="아님">3 아님</button></div>
+<div><button id="p">← 이전</button><button id="q">다음 →</button><button id="s">결과 저장</button></div>
+<script>
+const D=/*DATA*/[],K="kimchi_v11_review",$=i=>document.getElementById(i);let A=JSON.parse(localStorage.getItem(K)||"{}"),i=0;
+while(i<D.length-1&&A[i+1])i++;
+function show(){$("n").textContent=`${i+1} / ${D.length} (답한 곳 ${Object.keys(A).length})`;$("a").src=D[i][0];$("b").src=D[i][1];
+document.querySelectorAll("#c button").forEach(b=>b.classList.toggle("on",A[i+1]===b.dataset.v))}
+function go(d){i=Math.max(0,Math.min(D.length-1,i+d));show()}
+function set(v){A[i+1]=v;localStorage.setItem(K,JSON.stringify(A));i<D.length-1?go(1):show()}
+document.querySelectorAll("#c button").forEach(b=>b.onclick=()=>set(b.dataset.v));$("p").onclick=()=>go(-1);$("q").onclick=()=>go(1);
+onkeydown=e=>{const v={1:"갈변",2:"애매",3:"아님"}[e.key];if(v)set(v);if(e.key==="ArrowLeft")go(-1);if(e.key==="ArrowRight")go(1)};
+$("s").onclick=()=>{const t="\ufeffno,answer\n"+D.map((_,k)=>`${k+1},${A[k+1]||""}`).join("\n");const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([t]));l.download="review_v11.csv";l.click()};
+show()</script></html>

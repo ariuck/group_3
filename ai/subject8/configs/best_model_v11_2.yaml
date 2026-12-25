@@ -1,0 +1,33 @@
+# 갈변 개선 후보 2 (2026-12-25): 이물 모델은 best_model_v10_2.yaml 과 같고 갈변 전담은 고친 kimchi_v11 라벨로 다시 배운 6개(scripts/106)
+# 모델과 확신도 기준은 고친 Val 로 골랐다. Test 를 여러 번 본 뒤 만든 모델이라 Test 점수는 참고 점수다.
+version: ens_v11_2
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none]
+wbf_iou: 0.7
+specialist:
+  class_id: 5
+  models:
+    - exp361_v11_relabel_from333_seed42
+    - exp362_v11_relabel_from335_seed123
+    - exp363_v11_relabel_from336_seed7
+    - exp364_v11_relabel_from337_seed42
+    - exp365_v11_relabel_from338_seed123
+    - exp366_v11_relabel_from339_seed7
+  tile: 1408
+  merge_iou: 0.6
+  wbf_iou: 0.7
+conf: 0.25
+class_conf:
+  5: 0.2        # 새 Val 의 F1 로 고른 값 (고친 라벨)
+box_shift: [-0.46, -0.84, -0.75, -0.95]
+helper:              # 잎/종이(Class 0)만 v8 라벨 모델 3개를 더해 합친다
+  class_id: 0
+  models:
+    - exp266_v8_cp2_ep80_ftsyn50_seed42
+    - exp267_v8_cp2_ep80_ftsyn50_seed123
+    - exp268_v8_cp2_ep80_ftsyn50_seed7
+  wbf_iou: 0.8
